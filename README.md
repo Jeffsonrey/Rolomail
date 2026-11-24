@@ -1,138 +1,111 @@
-RoloMail
+# RoloMail
 
-A bilingual client relationship and order management system for L'Équipeur, a workwear and corporate uniform retailer on the South Shore of Montréal.
+**A bilingual client relationship and order management platform for a workwear and uniform retailer.**
 
-RoloMail was developed as the External Client Project (ECP) for the Fall 2026 term at Champlain College Saint-Lambert, under the supervision of Prof. Bahman Zamani.
+RoloMail helps a retail team keep business clients, products, estimates, and embroidery jobs in one place instead of scattered across personal inboxes. It was designed for L'Équipeur, a workwear and corporate uniform supplier on the South Shore of Montréal, and built as a college software engineering project.
 
-Table of Contents
-Background
-Objectives
-System Users
-Core Features
-Architecture and Technology Stack
-Domain Model
-Design Decisions and Scope
-Getting Started
-Project Documentation
-Team
-Use of AI Tools
-Acknowledgements
-Background
+---
 
-L'Équipeur (South Shore franchise) supplies workwear and uniforms to businesses such as construction companies and police stations, whose needs differ considerably. Until now, the franchise has had no dedicated contact management application. Client information lives in employees' personal email accounts, where it is mixed with unrelated messages, is difficult to filter by client needs, and has occasionally been lost when a computer failed.
+## Overview
 
-RoloMail replaces this scattered arrangement with a single, centralized platform that employees across the franchise's locations can share.
+Businesses such as construction companies and police stations buy workwear with very different requirements. When client details, requests, and conversations live in individual email accounts, they are hard to search, easy to lose, and impossible to share across a team.
 
-Objectives
-Organize client information outside of general-purpose email, with reliable storage and easy retrieval.
-Improve communication by reducing repetitive emailing while keeping messages personalized.
-Simplify needs and billing so that representatives can identify what a client requires, prepare estimates, and calculate order totals.
-Streamline internal workflow between sales representatives and the embroidery department.
-Strengthen client relationships by recording needs, preferences, previous interactions, and feedback.
-System Users
+RoloMail gives staff and clients a common platform where:
 
-RoloMail uses role-based access, with one role per user.
+- client information is stored, organized, and searchable;
+- clients describe what they need and follow their orders;
+- sales staff prepare estimates from the product catalog;
+- the embroidery team sees incoming jobs and reports their progress;
+- feedback from clients is collected and moderated.
 
-Role	Responsibilities
-Guest	Not signed in. May request an account, log in, and switch language.
-Business Client	Maintains company information, submits needs, places and follows orders, and leaves reviews.
-Sales Representative	Manages clients, the product catalog, estimates and billing totals, and client communication.
-Embroidery Employee	Views incoming embroidery jobs and updates their status.
-Administrator	Manages employee accounts, roles, permissions, and client reviews.
-Core Features
-Client management: create, search, and update client records; organize clients with flairs (custom labels) and filters.
-Client needs: clients describe the products and customizations they require through a needs sheet.
-Product catalog: sales representatives add, edit, and remove products and track stock.
-Estimates and billing: estimates are built from the client's needs and the catalog prices. Payment itself happens outside the application.
-Embroidery tracking: jobs move forward through the statuses PENDING, IN_PROGRESS, and COMPLETED, so sales staff can follow progress.
-Reviews: clients submit feedback, which administrators moderate.
-Account management: administrators create accounts and assign roles.
-Bilingual interface: English and French, with a language switch available on every page.
-Architecture and Technology Stack
-Layer	Technology
-Frontend	Angular
-Backend	Spring Boot
-Database	PostgreSQL
-Authentication	Auth0 (single shared login page that redirects by role)
-Location lookup	Browser geolocation with OpenStreetMap Nominatim (Geoapify as a fallback)
-CI/CD	GitHub Actions
-Hosting	DigitalOcean
+## Features
 
-The system follows a three-tier architecture, documented with C4 diagrams at levels 1 to 3 in the project report.
+- **Client management.** Create and update client records, then group and find them using custom labels ("flairs") and filters.
+- **Needs and orders.** Clients submit the products and customizations they need and track the order through its stages.
+- **Product catalog.** Add, edit, and remove products, and keep stock up to date.
+- **Estimates and billing.** Totals are calculated from requested items and catalog prices. Payment is handled outside the application; invoices are tracked by status.
+- **Embroidery tracking.** Jobs move forward through `PENDING`, `IN_PROGRESS`, and `COMPLETED`, so sales staff always know where a request stands.
+- **Reviews.** Clients leave feedback, and administrators moderate it.
+- **Account and role management.** Administrators create accounts and assign roles.
+- **English and French.** The interface can be switched between both languages on every page.
 
-Domain Model
+## Who uses it
 
-The domain was designed using Domain-Driven Design. Eight bounded contexts group the model by responsibility:
+Access is role-based, with one role per user.
 
-Identity & Access
-Client Management
-Communication
-Billing
-Reviews
-Embroidery
-Needs & Contract
-Product Management
+| Role | What they do |
+| --- | --- |
+| Guest | Requests an account, logs in, and switches language |
+| Business Client | Maintains company details, submits needs, places and follows orders, leaves reviews |
+| Sales Representative | Manages clients, catalog, estimates, and communication |
+| Embroidery Employee | Views embroidery jobs and updates their status |
+| Administrator | Manages accounts, roles, and client reviews |
 
-Separating these contexts keeps unrelated business rules apart and makes the model easier to maintain and extend. For example, Billing builds on estimates produced in Needs & Contract, and relies on Client Management for client details.
+Everyone signs in through a single login page, which redirects each user to the part of the application that matches their role.
 
-Design Decisions and Scope
-RoloMail has no public homepage. Clients receive a link directly from their sales representative.
-Payment is not processed by the system. Invoices are tracked by status, and payment is handled manually.
-The development team does not have access to L'Équipeur's product database, so the catalog is populated from items listed on the client's public website.
-Use cases are numbered only at the main level; included and extending sub-use cases are left unnumbered.
-Getting Started
+## Technology
 
-Note: this section describes the intended setup for the stack above. Adjust the paths and commands to match the repository's actual structure before publishing.
+| Layer | Technology |
+| --- | --- |
+| Frontend | Angular |
+| Backend | Spring Boot |
+| Database | PostgreSQL |
+| Authentication | Auth0 |
+| Location lookup | Browser geolocation with OpenStreetMap Nominatim (Geoapify as fallback) |
+| CI/CD | GitHub Actions |
+| Hosting | DigitalOcean |
 
-Prerequisites
-Node.js and the Angular CLI
-JDK (a recent LTS release) and Maven or Gradle
-PostgreSQL
-An Auth0 tenant with an application configured for the project
-Running locally
-bash
-# 1. Clone the repository
+The system uses a three-tier architecture. Nearby pickup stores are listed from closest to furthest using the user's location or the address on file.
+
+## Design approach
+
+The domain was modelled with Domain-Driven Design and divided into eight bounded contexts, each owning one area of the business:
+
+| Context | Responsibility |
+| --- | --- |
+| Identity & Access | Users, roles, authentication |
+| Client Management | Client records, contact details, flairs |
+| Communication | Messages with clients |
+| Needs & Contract | Client needs, orders, estimates |
+| Product Management | Catalog, prices, stock |
+| Billing | Invoices and their status |
+| Embroidery | Embroidery jobs and their status |
+| Reviews | Client feedback and moderation |
+
+Keeping these areas separate means unrelated business rules do not mix, which makes the system easier to understand, change, and extend.
+
+## Getting started
+
+### Prerequisites
+
+- Node.js and the Angular CLI
+- A recent JDK (LTS) with Maven or Gradle
+- PostgreSQL
+- An Auth0 application for authentication
+
+### Run locally
+
+```bash
 git clone https://github.com/Jeffsonrey/Rolomail.git
 cd Rolomail
+```
 
-# 2. Backend (Spring Boot)
-#    Configure the database and Auth0 settings, then start the API.
+1. **Database.** Create a PostgreSQL database for the application.
+2. **Configuration.** Provide the database connection and Auth0 settings through environment variables or an untracked local configuration file. Never commit credentials.
+3. **Backend.** Start the Spring Boot application.
+4. **Frontend.** Install dependencies and start the Angular development server:
 
-# 3. Frontend (Angular)
-#    Install dependencies and start the development server.
-npm install
-ng serve
+   ```bash
+   npm install
+   ng serve
+   ```
 
-Database credentials and Auth0 keys should be supplied through environment variables or a local, untracked configuration file. They must never be committed to the repository.
+5. Open the address printed by the Angular server in your browser.
 
-Project Documentation
+## Project status
 
-The full analysis and design work is maintained in the team's project reports. These include:
+RoloMail is an academic project and is under active development. Features and structure may change as the project evolves.
 
-Statement of scope, problem, business goals, personas, and product vision
-Use case diagram and fully developed use cases (FDUC)
-C4 diagrams (levels 1 to 3)
-DDD domain model with bounded contexts
-System sequence diagrams and Figma user interface flows for each owned use case
-Team
+## License
 
-Team 4, Champlain College Saint-Lambert.
-
-Member	Owned use case
-Etienne Khalil	Manage Clients
-Maxime Bergeron	Manage Billing
-Elias Larhdaf	Manage Embroidery
-Dennis Kanatselis	Manage Products
-
-Client: Mathieu Atallah, Manager, L'Équipeur (South Shore franchise)
-Instructor: Bahman Zamani
-
-Use of AI Tools
-
-In line with course requirements, the team used Claude and ChatGPT for research, brainstorming, and help with drafting diagrams in PlantUML. All AI-assisted material was reviewed by team members.
-
-Acknowledgements
-
-We thank Mathieu Atallah and the L'Équipeur team for their time and feedback throughout the project, and Prof. Bahman Zamani for his guidance.
-
-This project was produced for academic purposes as part of a college course.
+No license has been specified for this repository yet. Until one is added, all rights are reserved by the authors.
