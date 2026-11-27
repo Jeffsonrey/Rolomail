@@ -107,4 +107,67 @@ cd Rolomail
 1. **Database.** Create a PostgreSQL database for the application.
 2. **Configuration.** Provide the database connection and Auth0 settings through environment variables or an untracked local configuration file. Never commit credentials.
 3. **Backend.** Start the Spring Boot application.
-4. **Frontend.** Install dependencies and start the Angular development
+4. **Frontend.** Install dependencies and start the Angular development server:
+
+   ```bash
+   npm install
+   ng serve
+   ```
+
+5. Open the address printed by the Angular server in your browser.
+
+## Contributing
+
+We work in two-week and one-week sprints, and every change is tracked by a Jira ticket in the `ROL` project.
+
+**Branches.** One branch per ticket, named `<type>/<SERVICE>/<ROL-key>_Title`:
+
+```
+feat/ACC/ROL-12_Log_in
+chore/OPS/ROL-23_Project_setup
+```
+
+**Commits.** Start with the type and the Jira key, then add the pull request number:
+
+```
+Feat(ROL-12): Added login page #55
+```
+
+**Pull requests.** One pull request per ticket. The title uses the story code:
+
+```
+Feat(RM-ACC-01): Log in
+```
+
+**Review.** At least one other team member reviews every pull request before it is merged, and the CI checks must pass. Nobody merges their own pull request without a review.
+
+Service prefixes: `ACC` accounts, `CLI` clients, `PRD` products, `STO` stores, `ORD` orders, `BIL` billing, `EMB` embroidery, `TRF` transfers, `REV` reviews, `COM` communication, `STA` statistics, `OPS` operations.
+
+## Roadmap
+
+| Sprint | Dates | Focus |
+| --- | --- | --- |
+| 1 | Nov 27 to Dec 10, 2026 | Login, accounts, product catalog, clients, and the project foundation |
+| 2 | Dec 11 to Dec 17, 2026 | Price levels, catalog browsing, needs sheets, and placing orders |
+| 3 | Jan 13 to Jan 19, 2027 | MVP: estimates, invoices, embroidery jobs, and deployment with CI/CD |
+| 4 | Jan 19 to Feb 1, 2027 | Order tracking, store transfers, reviews, and English and French |
+| 5 | Feb 1 to Feb 15, 2027 | Dashboard, emails, polish, and the final release |
+
+## Team
+
+| Name | Role |
+| --- | --- |
+| Elias Larhdaf | Product Owner |
+| Etienne Khalil | Scrum Master |
+| Maxime Bergeron | Developer |
+| Dennis Kanatselis | Developer |
+
+Team 4, Champlain College Saint-Lambert, course 420-N52-LA (Final Project 1, Fall 2026).
+
+## Project status
+
+RoloMail is an academic project and is under active development. Features and structure may change as the project evolves.
+
+## License
+
+No license has been specified for this repository yet. Until one is added, all rights are reserved by the authors.
