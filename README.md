@@ -6,6 +6,20 @@ RoloMail helps a retail team keep business clients, products, estimates, and emb
 
 ---
 
+## Table of contents
+
+- [Overview](#overview)
+- [Features](#features)
+- [Who uses it](#who-uses-it)
+- [Technology](#technology)
+- [Design approach](#design-approach)
+- [Getting started](#getting-started)
+- [Contributing](#contributing)
+- [Roadmap](#roadmap)
+- [Team](#team)
+- [Project status](#project-status)
+- [License](#license)
+
 ## Overview
 
 Businesses such as construction companies and police stations buy workwear with very different requirements. When client details, requests, and conversations live in individual email accounts, they are hard to search, easy to lose, and impossible to share across a team.
@@ -22,11 +36,11 @@ RoloMail gives staff and clients a common platform where:
 
 - **Client management.** Create and update client records, then group and find them using custom labels ("flairs") and filters.
 - **Needs and orders.** Clients submit the products and customizations they need and track the order through its stages.
-- **Product catalog.** Add, edit, and remove products, and keep stock up to date.
+- **Product catalog.** Add, edit, activate, and deactivate products, with sizes, colours, and discounts.
 - **Estimates and billing.** Totals are calculated from requested items and catalog prices. Payment is handled outside the application; invoices are tracked by status.
 - **Embroidery tracking.** Jobs move forward through `PENDING`, `IN_PROGRESS`, and `COMPLETED`, so sales staff always know where a request stands.
 - **Reviews.** Clients leave feedback, and administrators moderate it.
-- **Account and role management.** Administrators create accounts and assign roles.
+- **Account and role management.** Administrators create accounts, assign roles, and deactivate accounts.
 - **English and French.** The interface can be switched between both languages on every page.
 
 ## Who uses it
@@ -93,19 +107,4 @@ cd Rolomail
 1. **Database.** Create a PostgreSQL database for the application.
 2. **Configuration.** Provide the database connection and Auth0 settings through environment variables or an untracked local configuration file. Never commit credentials.
 3. **Backend.** Start the Spring Boot application.
-4. **Frontend.** Install dependencies and start the Angular development server:
-
-   ```bash
-   npm install
-   ng serve
-   ```
-
-5. Open the address printed by the Angular server in your browser.
-
-## Project status
-
-RoloMail is an academic project and is under active development. Features and structure may change as the project evolves.
-
-## License
-
-No license has been specified for this repository yet. Until one is added, all rights are reserved by the authors.
+4. **Frontend.** Install dependencies and start the Angular development
