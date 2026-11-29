@@ -1,0 +1,10 @@
+{
+  "locale": "en",
+  "translations": {
+    "app.name": "RoloMail",
+    "app.switchLanguage": "Change language",
+    "home.title": "Welcome to RoloMail",
+    "notFound.title": "Page not found",
+    "notFound.backHome": "Back to the home page"
+  }
+}
