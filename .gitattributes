@@ -1,0 +1,7 @@
+# Keep line endings the same on every computer.
+# Shell scripts must keep LF: on Windows, Git would otherwise convert them to CRLF,
+# and Linux containers (docker compose) can't run them ("bad interpreter").
+* text=auto
+*.sh  text eol=lf
+mvnw  text eol=lf
+*.cmd text eol=crlf
