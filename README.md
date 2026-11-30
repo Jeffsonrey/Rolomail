@@ -92,29 +92,52 @@ Keeping these areas separate means unrelated business rules do not mix, which ma
 
 ### Prerequisites
 
-- Node.js and the Angular CLI
-- A recent JDK (LTS) with Maven or Gradle
-- PostgreSQL
-- An Auth0 application for authentication
+- Docker Desktop (runs everything below)
+- For running tests outside Docker: JDK 21 and Node.js 24 (no global Maven needed, the project has `./mvnw`)
 
-### Run locally
+### Run locally (one command)
 
 ```bash
 git clone https://github.com/Jeffsonrey/Rolomail.git
 cd Rolomail
+cp .env.example .env
+docker compose up
 ```
 
-1. **Database.** Create a PostgreSQL database for the application.
-2. **Configuration.** Provide the database connection and Auth0 settings through environment variables or an untracked local configuration file. Never commit credentials.
-3. **Backend.** Start the Spring Boot application.
-4. **Frontend.** Install dependencies and start the Angular development server:
+The first start downloads libraries and takes a few minutes. Then:
 
-   ```bash
-   npm install
-   ng serve
-   ```
+| What | Address |
+| --- | --- |
+| Web app (Angular) | http://localhost:4200 |
+| API (Spring Boot) | http://localhost:8080 (health: `/actuator/health`) |
+| Caught emails (Mailpit) | http://localhost:8025 |
+| PostgreSQL | `localhost:5432`, user and password from `.env` |
 
-5. Open the address printed by the Angular server in your browser.
+Flyway creates the tables and the six stores when the server starts. `docker compose down -v` deletes the local database.
+
+### Project layout
+
+| Folder | Content |
+| --- | --- |
+| `backend/` | Spring Boot (Java 21, Maven). One package per area: `account`, `client`, `product`, `store`, `order`, `billing`, `embroidery`, `transfer`, `review`, `communication`, `statistics` |
+| `backend/src/main/resources/db/migration/` | Flyway migrations (`V1__create_tables.sql`, ...). Never edit a merged migration, add a new one |
+| `frontend/` | Angular 22. English source texts with translation keys (`i18n="@@home.title"`), French in `public/i18n/fr.json` |
+| `e2e/` | Playwright end-to-end tests (desktop Chrome and mobile Safari) |
+| `.github/workflows/ci.yml` | CI: builds, tests and coverage on every pull request and every push to `main` |
+
+### Tests and coverage
+
+```bash
+cd backend && ./mvnw verify          # JUnit 5 + Mockito, report in target/site/jacoco/index.html
+cd frontend && npm run test:ci       # Vitest, report in coverage/frontend/index.html
+cd e2e && npm install && npx playwright install && npx playwright test
+```
+
+Backend and frontend builds fail under 80% line coverage. The backend tests need Docker running (Testcontainers starts a PostgreSQL).
+
+### Translations
+
+Add `i18n="@@area.key"` to any text, run `npm run extract-i18n` in `frontend/` to update `src/locale/messages.json`, then add the French text with the same key to `public/i18n/fr.json`. A unit test fails if a French key is missing.
 
 ## Contributing
 

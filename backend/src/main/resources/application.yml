@@ -1,0 +1,35 @@
+# Every secret or machine-specific value comes from an environment variable.
+# Local values live in the untracked .env file (copy .env.example), which Docker Compose reads.
+server:
+  port: 8080
+
+spring:
+  application:
+    name: rolomail
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Flyway owns the schema; Hibernate only checks that the entities match it.
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration
+  mail:
+    # Mailpit locally (port 1025, no login). Resend SMTP in production.
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+
+management:
+  health:
+    # The server is still usable when the mail server is down, so mail does not count in /actuator/health.
+    mail:
+      enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health

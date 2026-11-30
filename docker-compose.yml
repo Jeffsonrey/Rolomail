@@ -1,0 +1,70 @@
+# Local development: "docker compose up" starts the whole application.
+#   Angular  http://localhost:4200    Spring Boot  http://localhost:8080
+#   Mailpit  http://localhost:8025    PostgreSQL   localhost:5432
+# Values come from .env (copy .env.example). No image is built here: the backend and frontend
+# run from the source folders, so a code change only needs a restart. Production images are ROL-43.
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_NAME}"]
+      interval: 5s
+      retries: 10
+
+  # Catches every email the server sends, so nothing reaches a real inbox locally.
+  mailpit:
+    image: axllent/mailpit:v1.33.1
+    ports:
+      - "8025:8025" # web inbox
+      - "1025:1025" # SMTP
+
+  backend:
+    image: eclipse-temurin:21-jdk
+    working_dir: /app
+    command: ./mvnw -B spring-boot:run
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${DB_NAME}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./backend:/app
+      - maven-cache:/root/.m2 # keeps downloaded libraries between restarts
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/actuator/health || exit 1"]
+      interval: 10s
+      start_period: 120s
+
+  frontend:
+    image: node:24-alpine
+    working_dir: /app
+    command: sh -c "npm ci && npx ng serve --host 0.0.0.0 --port 4200 --poll 2000"
+    ports:
+      - "4200:4200"
+    volumes:
+      - ./frontend:/app
+      - frontend-node-modules:/app/node_modules # Linux packages stay in the container, not on your laptop
+    depends_on:
+      - backend
+
+volumes:
+  db-data:
+  maven-cache:
+  frontend-node-modules:
