@@ -123,7 +123,7 @@ Flyway creates the tables and the six stores when the server starts. `docker com
 | `backend/src/main/resources/db/migration/` | Flyway migrations (`V1__create_tables.sql`, ...). Never edit a merged migration, add a new one |
 | `frontend/` | Angular 22. English source texts with translation keys (`i18n="@@home.title"`), French in `public/i18n/fr.json` |
 | `e2e/` | Playwright end-to-end tests (desktop Chrome and mobile Safari) |
-| `.github/workflows/ci.yml` | CI: builds, tests and coverage on every push and pull request |
+| `.github/workflows/ci.yml` | CI: builds, tests and coverage on every pull request and every push to `main` |
 
 ### Tests and coverage
 

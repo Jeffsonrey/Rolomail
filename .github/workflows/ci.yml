@@ -1,4 +1,5 @@
-# First CI (ROL-23): build both projects and run all tests on every push and pull request.
+# First CI (ROL-23): build both projects and run all tests on every pull request and every push to main.
+# Pushes to other branches don't start a run of their own: their pull request runs CI, so nothing runs twice.
 # Each job fails if its coverage is under the threshold (80%, set in backend/pom.xml and frontend/angular.json).
 # The coverage numbers appear in the run's Summary tab; the full HTML reports are downloadable artifacts.
 # Docker images and DigitalOcean deployment come later (ROL-43).
@@ -6,6 +7,7 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
