@@ -5,6 +5,8 @@ import { App } from './app';
 import { routes } from './app.routes';
 import { LANGUAGE_STORAGE_KEY } from './i18n/language';
 import { RELOAD_PAGE } from './i18n/language.service';
+import { ProductService } from './products/product.service';
+import { of } from 'rxjs';
 
 describe('App shell', () => {
   let reload: ReturnType<typeof vi.fn>;
@@ -14,7 +16,11 @@ describe('App shell', () => {
     reload = vi.fn();
     TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes), { provide: RELOAD_PAGE, useValue: reload }],
+      providers: [
+        provideRouter(routes),
+        { provide: RELOAD_PAGE, useValue: reload },
+        { provide: ProductService, useValue: { list: () => of([]) } },
+      ],
     });
   });
 
@@ -39,10 +45,16 @@ describe('App shell', () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
-  it('shows the home page at /', async () => {
+  it('keeps the home page at /', async () => {
     const harness = await RouterTestingHarness.create('/');
 
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Welcome to RoloMail');
+  });
+
+  it('shows the catalog at /products', async () => {
+    const harness = await RouterTestingHarness.create('/products');
+
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Catalog');
   });
 
   it('shows the not-found page for an unknown address', async () => {
