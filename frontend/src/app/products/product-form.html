@@ -1,6 +1,6 @@
 <section class="form-heading">
   <div>
-    <a class="back-link" routerLink="/" i18n="@@products.backToCatalog">← Catalog</a>
+    <a class="back-link" routerLink="/products" i18n="@@products.backToCatalog">← Catalog</a>
     <h1>
       @if (productId === null) {
         <span i18n="@@products.addProductTitle">Add product</span>
@@ -11,7 +11,7 @@
     <p i18n="@@products.formDescription">Enter the product details for your catalog.</p>
   </div>
   <div class="form-actions">
-    <a class="button button-secondary" routerLink="/" i18n="@@products.cancel">Cancel</a>
+    <a class="button button-secondary" routerLink="/products" i18n="@@products.cancel">Cancel</a>
     <button class="button button-primary" type="submit" form="product-form" [disabled]="saving || loading">
       @if (saving) {
         <span i18n="@@products.saving">Saving...</span>
@@ -91,10 +91,12 @@
 
       <div class="field field-wide">
         <label for="image" i18n="@@products.image">Product image</label>
-        <input id="image" type="file" accept="image/*" (change)="selectImage($event)" />
-        <span class="field-hint" i18n="@@products.imageHint">Choose an image file (5 MB maximum).</span>
-        @if (imageError) {
-          <span class="field-error" role="alert" i18n="@@products.imageInvalid">Choose an image smaller than 5 MB.</span>
+        <input id="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif" (change)="selectImage($event)" />
+        <span class="field-hint" i18n="@@products.imageHint">Choose a PNG, JPEG, WebP, or GIF image (1 MB maximum).</span>
+        @if (imageError === 'invalid') {
+          <span class="field-error" role="alert" i18n="@@products.imageTypeInvalid">Choose a supported image file.</span>
+        } @else if (imageError === 'tooLarge') {
+          <span class="field-error" role="alert" i18n="@@products.imageTooLarge">Choose an image smaller than 1 MB.</span>
         } @else if (fieldInvalid('imageDataUrl')) {
           <span class="field-error" role="alert" i18n="@@products.imageRequired">Choose an image.</span>
         }

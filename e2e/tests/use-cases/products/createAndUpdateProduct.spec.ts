@@ -30,7 +30,7 @@ test('creates a product with an image and then updates it', async ({ page }) => 
     }
   });
 
-  await page.goto('/');
+  await page.goto('/products');
   await page.getByRole('link', { name: 'Add product' }).click();
   await page.getByLabel('Name').fill('Polo shirt');
   await page.getByLabel('Style number').fill('PS-101');
@@ -52,4 +52,33 @@ test('creates a product with an image and then updates it', async ({ page }) => 
   await page.getByRole('button', { name: 'Save product' }).click();
 
   await expect(page.getByRole('link', { name: /Updated polo shirt/ })).toBeVisible();
+});
+
+test('shows a conflict when creating a duplicate style number', async ({ page }) => {
+  await page.route('**/api/products**', async (route) => {
+    if (route.request().method() === 'POST') {
+      await route.fulfill({
+        status: 409,
+        json: { code: 'duplicate_style_number', fieldErrors: {} },
+      });
+    } else {
+      await route.fulfill({ json: [] });
+    }
+  });
+
+  await page.goto('/products');
+  await page.getByRole('link', { name: 'Add product' }).click();
+  await page.getByLabel('Name').fill('Polo shirt');
+  await page.getByLabel('Style number').fill('PS-101');
+  await page.getByLabel('Category').selectOption('TOPS');
+  await page.getByLabel('Base price (CAD)').fill('24.00');
+  await page.getByLabel('Embroidery place').selectOption('FRONT_TOP_LEFT');
+  await page.locator('#image').setInputFiles({
+    name: 'shirt.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jC1sAAAAASUVORK5CYII=', 'base64'),
+  });
+  await page.getByRole('button', { name: 'Save product' }).click();
+
+  await expect(page.getByText('this product already exists.')).toBeVisible();
 });

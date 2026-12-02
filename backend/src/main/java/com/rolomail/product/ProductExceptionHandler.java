@@ -2,6 +2,7 @@ package com.rolomail.product;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -15,6 +16,15 @@ class ProductExceptionHandler {
     ResponseEntity<ApiError> duplicateStyleNumber() {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ApiError("duplicate_style_number", Map.of()));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<ApiError> constraintViolation(DataIntegrityViolationException exception) {
+        String causeMessage = String.valueOf(exception.getMostSpecificCause().getMessage());
+        if (causeMessage.contains("uq_product_style_number_ci")) {
+            return duplicateStyleNumber();
+        }
+        throw exception;
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

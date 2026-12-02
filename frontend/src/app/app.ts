@@ -7,6 +7,7 @@ import { LanguageService } from './i18n/language.service';
   selector: 'app-root',
   imports: [RouterOutlet, RouterLink],
   templateUrl: './app.html',
+  styleUrl: './app.css',
 })
 export class App {
   protected readonly language = inject(LanguageService);

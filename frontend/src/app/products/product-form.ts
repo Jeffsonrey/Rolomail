@@ -4,13 +4,14 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ProductInput, ProductService } from './product.service';
 
-// Keep uploaded images small because the form stores their data URL in the product request.
-const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+const MAX_IMAGE_SIZE = 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 
 @Component({
   selector: 'app-product-form',
   imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './product-form.html',
+  styleUrl: './product-form.css',
 })
 export class ProductForm implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
@@ -33,7 +34,7 @@ export class ProductForm implements OnInit {
   protected saving = false;
   protected submitted = false;
   protected duplicateStyleNumber = false;
-  protected imageError = false;
+  protected imageError: 'invalid' | 'tooLarge' | null = null;
   protected requestError = false;
 
   ngOnInit(): void {
@@ -71,14 +72,20 @@ export class ProductForm implements OnInit {
   }
 
   protected selectImage(event: Event): void {
-    this.imageError = false;
+    this.imageError = null;
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) {
       return;
     }
-    if (!file.type.startsWith('image/') || file.size > MAX_IMAGE_SIZE) {
-      this.imageError = true;
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+      this.imageError = 'invalid';
+      this.productForm.controls.imageDataUrl.setValue('');
+      input.value = '';
+      return;
+    }
+    if (file.size > MAX_IMAGE_SIZE) {
+      this.imageError = 'tooLarge';
       this.productForm.controls.imageDataUrl.setValue('');
       input.value = '';
       return;
@@ -95,7 +102,7 @@ export class ProductForm implements OnInit {
       }
     });
     reader.addEventListener('error', () => {
-      this.imageError = true;
+      this.imageError = 'invalid';
       this.changeDetector.markForCheck();
     });
     reader.readAsDataURL(file);
@@ -122,7 +129,7 @@ export class ProductForm implements OnInit {
       : this.productsApi.update(this.productId, product);
 
     request.subscribe({
-      next: () => void this.router.navigate(['/']),
+      next: () => void this.router.navigate(['/products']),
       error: (error: HttpErrorResponse) => {
         this.saving = false;
         if (error.status === 409 && error.error?.code === 'duplicate_style_number') {

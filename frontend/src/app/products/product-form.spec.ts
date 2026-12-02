@@ -66,7 +66,7 @@ describe('ProductForm', () => {
     TestBed.configureTestingModule({
       imports: [ProductForm],
       providers: [
-        provideRouter([]),
+        provideRouter([{ path: 'products', component: ProductForm }]),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => routeId } } } },
         { provide: ProductService, useValue: api },
       ],
@@ -128,7 +128,7 @@ describe('ProductForm', () => {
     expect(api.update).toHaveBeenCalledWith(3, expect.objectContaining({ name: 'Updated polo shirt' }));
   });
 
-  it('rejects non-image files', () => {
+  it('rejects non-image files with a type-specific error', () => {
     const fixture = createForm();
     const input: HTMLInputElement = fixture.nativeElement.querySelector('#image');
     const textFile = new File(['text'], 'shirt.txt', { type: 'text/plain' });
@@ -136,7 +136,18 @@ describe('ProductForm', () => {
     input.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Choose an image smaller than 5 MB.');
+    expect(fixture.nativeElement.textContent).toContain('Choose a supported image file.');
+  });
+
+  it('rejects image files larger than 1 MB', () => {
+    const fixture = createForm();
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('#image');
+    const largeImage = new File([new Uint8Array(1024 * 1024 + 1)], 'shirt.png', { type: 'image/png' });
+    Object.defineProperty(input, 'files', { configurable: true, value: [largeImage] });
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Choose an image smaller than 1 MB.');
   });
 
   it('reads accepted image files into the product preview', () => {

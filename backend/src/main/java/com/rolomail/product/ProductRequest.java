@@ -24,6 +24,9 @@ public record ProductRequest(
         @Digits(integer = 8, fraction = 2, message = "Enter a valid price.")
         BigDecimal basePrice,
         @NotBlank(message = "Choose an image.")
+        @Size(max = 1_398_128, message = "Choose an image smaller than 1 MB.")
+        @Pattern(regexp = "data:image/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}",
+                message = "Choose a supported image file.")
         String imageDataUrl,
         @NotBlank(message = "Choose an embroidery place.")
         @Pattern(regexp = "NONE|FRONT_TOP_LEFT|FRONT_TOP_RIGHT|LEFT_SLEEVE|RIGHT_SLEEVE|BACK",

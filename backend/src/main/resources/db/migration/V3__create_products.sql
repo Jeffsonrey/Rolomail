@@ -8,5 +8,4 @@ CREATE TABLE product (
     embroidery_place   VARCHAR(30) NOT NULL CHECK (embroidery_place IN ('NONE', 'FRONT_TOP_LEFT', 'FRONT_TOP_RIGHT', 'LEFT_SLEEVE', 'RIGHT_SLEEVE', 'BACK'))
 );
 
--- Product style numbers are unique even when entered with different letter casing.
 CREATE UNIQUE INDEX uq_product_style_number_ci ON product (lower(style_number));

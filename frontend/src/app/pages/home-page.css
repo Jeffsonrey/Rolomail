@@ -1,0 +1,34 @@
+:host {
+  color: #201918;
+  display: block;
+  font-family: Arial, sans-serif;
+  margin: 10px auto 60px;
+  max-width: 1520px;
+  padding: 0 40px;
+}
+
+.home-page {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 32px 0;
+}
+
+h1 { font-size: clamp(32px, 4vw, 44px); letter-spacing: -1.5px; margin: 0; }
+p { color: #716664; margin: 0; }
+.button {
+  background: #201918;
+  border-radius: 32px;
+  color: white;
+  display: inline-flex;
+  font-weight: 700;
+  justify-content: center;
+  min-height: 50px;
+  padding: 15px 28px;
+  text-decoration: none;
+}
+
+@media (max-width: 760px) {
+  :host { margin-top: 8px; padding: 0 16px; }
+}

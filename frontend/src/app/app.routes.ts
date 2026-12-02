@@ -15,6 +15,10 @@ export const routes: Routes = [
     loadComponent: () => import('./products/product-form').then((m) => m.ProductForm),
   },
   {
+    path: 'products',
+    loadComponent: () => import('./products/product-catalog-page').then((m) => m.ProductCatalogPage),
+  },
+  {
     path: '**',
     loadComponent: () => import('./pages/not-found-page').then((m) => m.NotFoundPage),
   },

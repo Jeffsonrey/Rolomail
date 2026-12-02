@@ -45,8 +45,14 @@ describe('App shell', () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
-  it('shows the catalog at /', async () => {
+  it('keeps the home page at /', async () => {
     const harness = await RouterTestingHarness.create('/');
+
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Welcome to RoloMail');
+  });
+
+  it('shows the catalog at /products', async () => {
+    const harness = await RouterTestingHarness.create('/products');
 
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Catalog');
   });

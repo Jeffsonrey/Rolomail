@@ -15,6 +15,7 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
@@ -86,6 +87,44 @@ class ProductControllerTests {
                         .content(validRequest()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("duplicate_style_number"));
+    }
+
+    @Test
+    void mapsTheDatabaseDuplicateConstraintToTheSameConflict() throws Exception {
+        doThrow(new DataIntegrityViolationException(
+                "insert failed", new RuntimeException("violates uq_product_style_number_ci")))
+                .when(service).create(any(ProductRequest.class));
+
+        mvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validRequest()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("duplicate_style_number"));
+    }
+
+    @Test
+    void rejectsUnsupportedImageData() throws Exception {
+        String unsupportedImage = validRequest().replace(
+                "data:image/png;base64,abc", "data:text/plain;base64,abc");
+
+        mvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(unsupportedImage))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.imageDataUrl").value("Choose a supported image file."));
+    }
+
+    @Test
+    void rejectsImageDataLargerThanOneMegabyte() throws Exception {
+        String oversizedImage = validRequest().replace(
+                "data:image/png;base64,abc",
+                "data:image/png;base64," + "A".repeat(1_398_107));
+
+        mvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(oversizedImage))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.imageDataUrl").value("Choose an image smaller than 1 MB."));
     }
 
     private ProductResponse response() {
