@@ -21,6 +21,11 @@ class ProductService {
     }
 
     @Transactional(readOnly = true)
+    List<ProductResponse> findAllActive() {
+        return products.findAllByActiveTrueOrderByNameAsc().stream().map(ProductResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
     ProductResponse findById(Long id) {
         return ProductResponse.from(findProduct(id));
     }
@@ -37,6 +42,13 @@ class ProductService {
         Product product = findProduct(id);
         ensureStyleNumberIsUnique(request.styleNumber(), id);
         product.updateFrom(request);
+        return ProductResponse.from(products.save(product));
+    }
+
+    @Transactional
+    ProductResponse setActive(Long id, boolean active) {
+        Product product = findProduct(id);
+        product.setActive(active);
         return ProductResponse.from(products.save(product));
     }
 

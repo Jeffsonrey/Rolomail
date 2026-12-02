@@ -15,6 +15,8 @@ export class ProductCatalogPage implements OnInit {
   protected products: Product[] = [];
   protected loading = true;
   protected loadError = false;
+  protected statusChangeError = false;
+  protected changingStatusId: number | null = null;
 
   ngOnInit(): void {
     this.loadProducts();
@@ -49,6 +51,25 @@ export class ProductCatalogPage implements OnInit {
       error: () => {
         this.loadError = true;
         this.loading = false;
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  protected setActive(product: Product, input: HTMLInputElement): void {
+    const active = input.checked;
+    this.statusChangeError = false;
+    this.changingStatusId = product.id;
+    this.productsApi.setActive(product.id, active).subscribe({
+      next: (updated) => {
+        product.active = updated.active;
+        this.changingStatusId = null;
+        this.changeDetector.markForCheck();
+      },
+      error: () => {
+        input.checked = product.active;
+        this.statusChangeError = true;
+        this.changingStatusId = null;
         this.changeDetector.markForCheck();
       },
     });

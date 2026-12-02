@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -27,6 +28,11 @@ class ProductController {
         return products.findAll();
     }
 
+    @GetMapping("/active")
+    List<ProductResponse> findAllActive() {
+        return products.findAllActive();
+    }
+
     @GetMapping("/{id}")
     ProductResponse findById(@PathVariable Long id) {
         return products.findById(id);
@@ -42,4 +48,10 @@ class ProductController {
     ProductResponse update(@PathVariable Long id, @Valid @RequestBody ProductRequest request) {
         return products.update(id, request);
     }
+
+    @PatchMapping("/{id}/status")
+    ProductResponse setStatus(@PathVariable Long id, @Valid @RequestBody ProductStatusRequest request) {
+        return products.setActive(id, request.active());
+    }
+
 }

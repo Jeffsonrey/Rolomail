@@ -10,9 +10,10 @@ export interface Product {
   basePrice: number;
   imageDataUrl: string;
   embroideryPlace: string;
+  active: boolean;
 }
 
-export type ProductInput = Omit<Product, 'id'>;
+export type ProductInput = Omit<Product, 'id' | 'active'>;
 
 @Injectable({ providedIn: 'root' })
 export class ProductService {
@@ -33,5 +34,9 @@ export class ProductService {
 
   update(id: number, product: ProductInput): Observable<Product> {
     return this.http.put<Product>(`${this.url}/${id}`, product);
+  }
+
+  setActive(id: number, active: boolean): Observable<Product> {
+    return this.http.patch<Product>(`${this.url}/${id}/status`, { active });
   }
 }

@@ -34,6 +34,9 @@ public class Product {
     @Column(name = "embroidery_place", nullable = false, length = 30)
     private String embroideryPlace;
 
+    @Column(nullable = false)
+    private boolean active = true;
+
     protected Product() {}
 
     Product(ProductRequest request) {
@@ -47,6 +50,10 @@ public class Product {
         basePrice = request.basePrice();
         imageDataUrl = request.imageDataUrl();
         embroideryPlace = request.embroideryPlace();
+    }
+
+    void setActive(boolean active) {
+        this.active = active;
     }
 
     public Long getId() {
@@ -75,5 +82,9 @@ public class Product {
 
     public String getEmbroideryPlace() {
         return embroideryPlace;
+    }
+
+    public boolean isActive() {
+        return active;
     }
 }

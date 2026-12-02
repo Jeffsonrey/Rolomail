@@ -123,9 +123,40 @@
         </select>
       </div>
     </aside>
+
+    @if (productId !== null) {
+      <section class="form-card availability-card">
+        <div>
+          <h2 i18n="@@products.availabilityTitle">Availability</h2>
+          <p i18n="@@products.availabilityDescription">An unavailable product cannot be added to a new order.</p>
+        </div>
+        <label class="availability-switch availability-switch-large">
+          <input
+            type="checkbox"
+            role="switch"
+            [checked]="active"
+            [disabled]="changingStatus"
+            i18n-aria-label="@@products.productAvailability"
+            aria-label="Product availability"
+            (change)="setActive($any($event.target))"
+          />
+          <span class="switch-track" aria-hidden="true"></span>
+          <span class="availability-text">
+            @if (active) {
+              <span i18n="@@products.availableInCatalog">Available in the client catalog</span>
+            } @else {
+              <span i18n="@@products.unavailableInCatalog">Unavailable in the client catalog</span>
+            }
+          </span>
+        </label>
+      </section>
+    }
   </form>
 
   @if (requestError) {
     <p class="status-message error-message" role="alert" i18n="@@products.saveError">Could not save the product. Please try again.</p>
+  }
+  @if (statusChangeError) {
+    <p class="status-message error-message" role="alert" i18n="@@products.statusChangeError">Could not change the product status. Please try again.</p>
   }
 }

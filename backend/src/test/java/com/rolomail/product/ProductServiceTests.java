@@ -82,6 +82,29 @@ class ProductServiceTests {
                 .hasMessageContaining("404 NOT_FOUND");
     }
 
+    @Test
+    void deactivatesAndReactivatesAProduct() {
+        Product product = new Product(request("PS-101"));
+        when(products.findById(3L)).thenReturn(Optional.of(product));
+        when(products.save(product)).thenReturn(product);
+
+        assertThat(service.setActive(3L, false).active()).isFalse();
+        assertThat(product.isActive()).isFalse();
+        assertThat(service.setActive(3L, true).active()).isTrue();
+        assertThat(product.isActive()).isTrue();
+    }
+
+    @Test
+    void listsOnlyActiveProductsForClientQueries() {
+        Product active = new Product(request("PS-101"));
+        when(products.findAllByActiveTrueOrderByNameAsc()).thenReturn(List.of(active));
+
+        assertThat(service.findAllActive()).hasSize(1);
+        assertThat(service.findAllActive().get(0).active()).isTrue();
+        verify(products, org.mockito.Mockito.times(2))
+                .findAllByActiveTrueOrderByNameAsc();
+    }
+
     private ProductRequest request(String styleNumber) {
         return new ProductRequest(
                 "Polo shirt", styleNumber, "TOPS", new BigDecimal("24.00"),

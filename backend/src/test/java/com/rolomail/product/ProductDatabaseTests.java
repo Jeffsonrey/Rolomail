@@ -2,6 +2,8 @@ package com.rolomail.product;
 
 import static org.hamcrest.Matchers.is;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -46,6 +48,27 @@ class ProductDatabaseTests {
                         .content(productRequest("ps-101")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code", is("duplicate_style_number")));
+    }
+
+    @Test
+    void hidesInactiveProductsFromActiveClientQueries() throws Exception {
+        mvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productRequest("PS-101")))
+                .andExpect(status().isCreated());
+
+        Long id = products.findAll().getFirst().getId();
+        mvc.perform(patch("/api/products/" + id + "/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"active\":false}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/products"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].active", is(false)));
+        mvc.perform(get("/api/products/active"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", is(java.util.Collections.emptyList())));
     }
 
     private String productRequest(String styleNumber) {
