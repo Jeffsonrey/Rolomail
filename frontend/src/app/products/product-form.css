@@ -77,6 +77,18 @@ p { color: #716664; margin: 4px 0 0; }
 .status-message { padding: 28px 8px; }
 .error-message { color: #b42318; }
 .back-link { color: #716664; display: inline-block; font-weight: 600; margin-bottom: 12px; text-decoration: none; }
+.availability-card { align-items: center; display: flex; grid-column: 1 / -1; justify-content: space-between; }
+.availability-card h2 { font-size: 20px; margin: 0 0 4px; }
+.availability-switch { align-items: center; cursor: pointer; display: inline-flex; height: 28px; position: relative; }
+.availability-switch input { height: 1px; opacity: 0; position: absolute; width: 1px; }
+.availability-switch .switch-track { background: #9a8d88; border-radius: 999px; display: block; flex: 0 0 48px; height: 28px; position: relative; transition: background .15s ease; width: 48px; }
+.availability-switch .switch-track::after { background: white; border-radius: 50%; box-shadow: 0 1px 3px rgb(32 25 24 / 25%); content: ''; height: 22px; left: 3px; position: absolute; top: 3px; transition: transform .15s ease; width: 22px; }
+.availability-switch input:checked + .switch-track { background: #df3b00; }
+.availability-switch input:checked + .switch-track::after { transform: translateX(20px); }
+.availability-switch input:focus-visible + .switch-track { outline: 3px solid rgb(223 59 0 / 25%); outline-offset: 2px; }
+.availability-switch input:disabled + .switch-track { cursor: wait; opacity: .65; }
+.availability-switch-large { gap: 12px; }
+.availability-text { color: #716664; font-weight: 600; }
 
 @media (max-width: 760px) {
   :host { margin-top: 8px; padding: 0 16px; }
@@ -85,4 +97,5 @@ p { color: #716664; margin: 4px 0 0; }
   .form-actions .button { flex: 1; padding: 0 12px; }
   .product-form, .form-fields { grid-template-columns: 1fr; }
   .field-wide { grid-column: auto; }
+  .availability-card { align-items: flex-start; flex-direction: column; gap: 18px; grid-column: auto; }
 }

@@ -36,6 +36,9 @@ export class ProductForm implements OnInit {
   protected duplicateStyleNumber = false;
   protected imageError: 'invalid' | 'tooLarge' | null = null;
   protected requestError = false;
+  protected active = true;
+  protected changingStatus = false;
+  protected statusChangeError = false;
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
@@ -47,6 +50,7 @@ export class ProductForm implements OnInit {
     this.loading = true;
     this.productsApi.get(this.productId).subscribe({
       next: (product) => {
+        this.active = product.active;
         this.productForm.patchValue({
           name: product.name,
           styleNumber: product.styleNumber,
@@ -106,6 +110,28 @@ export class ProductForm implements OnInit {
       this.changeDetector.markForCheck();
     });
     reader.readAsDataURL(file);
+  }
+
+  protected setActive(active: boolean): void {
+    if (this.productId === null) {
+      this.active = active;
+      return;
+    }
+
+    this.statusChangeError = false;
+    this.changingStatus = true;
+    this.productsApi.setActive(this.productId, active).subscribe({
+      next: (product) => {
+        this.active = product.active;
+        this.changingStatus = false;
+        this.changeDetector.markForCheck();
+      },
+      error: () => {
+        this.statusChangeError = true;
+        this.changingStatus = false;
+        this.changeDetector.markForCheck();
+      },
+    });
   }
 
   protected save(): void {

@@ -15,6 +15,7 @@ const savedProduct: Product = {
   basePrice: 24,
   imageDataUrl: 'data:image/png;base64,abc',
   embroideryPlace: 'FRONT_TOP_LEFT',
+  active: true,
 };
 
 describe('ProductForm', () => {
@@ -22,6 +23,7 @@ describe('ProductForm', () => {
     get: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
+    setActive: ReturnType<typeof vi.fn>;
   };
   let routeId: string | null;
 
@@ -62,6 +64,9 @@ describe('ProductForm', () => {
       get: vi.fn().mockReturnValue(of(savedProduct)),
       create: vi.fn().mockReturnValue(of(savedProduct)),
       update: vi.fn().mockReturnValue(of(savedProduct)),
+      setActive: vi.fn().mockImplementation((_id: number, active: boolean) =>
+        of({ ...savedProduct, active }),
+      ),
     };
     TestBed.configureTestingModule({
       imports: [ProductForm],
@@ -126,6 +131,19 @@ describe('ProductForm', () => {
 
     expect(api.get).toHaveBeenCalledWith(3);
     expect(api.update).toHaveBeenCalledWith(3, expect.objectContaining({ name: 'Updated polo shirt' }));
+  });
+
+  it('changes availability with a switch when updating a product', () => {
+    routeId = '3';
+    const fixture = createForm();
+    fixture.detectChanges();
+
+    const switchInput: HTMLInputElement = fixture.nativeElement.querySelector('input[role="switch"]');
+    switchInput.checked = false;
+    switchInput.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(api.setActive).toHaveBeenCalledWith(3, false);
   });
 
   it('rejects non-image files with a type-specific error', () => {

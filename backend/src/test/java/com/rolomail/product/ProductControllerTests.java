@@ -5,6 +5,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -90,6 +91,24 @@ class ProductControllerTests {
     }
 
     @Test
+    void returnsActiveProductsForClientQueriesAndChangesProductStatus() throws Exception {
+        ProductResponse active = response();
+        when(service.findAllActive()).thenReturn(List.of(active));
+        when(service.setActive(1L, false)).thenReturn(new ProductResponse(
+                1L, "Polo shirt", "PS-101", "TOPS", new BigDecimal("24.00"),
+                "data:image/png;base64,abc", "FRONT_TOP_LEFT", false));
+
+        mvc.perform(get("/api/products/active"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].active").value(true));
+        mvc.perform(patch("/api/products/1/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"active\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(false));
+    }
+
+    @Test
     void mapsTheDatabaseDuplicateConstraintToTheSameConflict() throws Exception {
         doThrow(new DataIntegrityViolationException(
                 "insert failed", new RuntimeException("violates uq_product_style_number_ci")))
@@ -130,7 +149,7 @@ class ProductControllerTests {
     private ProductResponse response() {
         return new ProductResponse(
                 1L, "Polo shirt", "PS-101", "TOPS", new BigDecimal("24.00"),
-                "data:image/png;base64,abc", "FRONT_TOP_LEFT");
+                "data:image/png;base64,abc", "FRONT_TOP_LEFT", true);
     }
 
     private String validRequest() {

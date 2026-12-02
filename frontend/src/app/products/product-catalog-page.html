@@ -29,6 +29,7 @@
             <th scope="col" i18n="@@products.category">Category</th>
             <th scope="col" i18n="@@products.price">Price (CAD)</th>
             <th scope="col" i18n="@@products.styleNumber">Style number</th>
+            <th scope="col" i18n="@@products.status">Status</th>
             <th scope="col"><span i18n="@@products.actions">Actions</span></th>
           </tr>
         </thead>
@@ -45,6 +46,20 @@
               <td>{{ product.basePrice | currency: 'CAD' : 'symbol' : '1.2-2' }}</td>
               <td>{{ product.styleNumber }}</td>
               <td>
+                <label class="availability-switch">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    [checked]="product.active"
+                    [disabled]="changingStatusId === product.id"
+                    i18n-aria-label="@@products.productAvailability"
+                    aria-label="Product availability"
+                    (change)="setActive(product, $any($event.target).checked)"
+                  />
+                  <span class="switch-track" aria-hidden="true"></span>
+                </label>
+              </td>
+              <td>
                 <a class="text-button" [routerLink]="['/products', product.id, 'edit']" i18n="@@products.edit">Edit</a>
               </td>
             </tr>
@@ -53,5 +68,8 @@
       </table>
     </div>
     <p class="catalog-count">{{ products.length }} {{ productCountLabel(products.length) }}</p>
+  }
+  @if (statusChangeError) {
+    <p class="status-message error-message" role="alert" i18n="@@products.statusChangeError">Could not change the product status. Please try again.</p>
   }
 </section>

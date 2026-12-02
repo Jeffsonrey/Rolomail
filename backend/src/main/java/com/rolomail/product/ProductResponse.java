@@ -9,7 +9,8 @@ public record ProductResponse(
         String category,
         BigDecimal basePrice,
         String imageDataUrl,
-        String embroideryPlace
+        String embroideryPlace,
+        boolean active
 ) {
     static ProductResponse from(Product product) {
         return new ProductResponse(
@@ -19,6 +20,7 @@ public record ProductResponse(
                 product.getCategory(),
                 product.getBasePrice(),
                 product.getImageDataUrl(),
-                product.getEmbroideryPlace());
+                product.getEmbroideryPlace(),
+                product.isActive());
     }
 }

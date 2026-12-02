@@ -9,6 +9,7 @@ test('creates a product with an image and then updates it', async ({ page }) => 
     basePrice: number;
     imageDataUrl: string;
     embroideryPlace: string;
+    active: boolean;
   } | null = null;
 
   await page.route('**/*', async (route) => {
@@ -18,7 +19,7 @@ test('creates a product with an image and then updates it', async ({ page }) => 
       return;
     }
     if (request.method() === 'POST') {
-      product = { id: 1, ...request.postDataJSON() };
+      product = { id: 1, active: true, ...request.postDataJSON() };
       await route.fulfill({ status: 201, json: product });
     } else if (request.method() === 'PUT') {
       product = { ...product!, ...request.postDataJSON() };
@@ -81,4 +82,35 @@ test('shows a conflict when creating a duplicate style number', async ({ page })
   await page.getByRole('button', { name: 'Save product' }).click();
 
   await expect(page.getByText('this product already exists.')).toBeVisible();
+});
+
+test('deactivates and reactivates a product', async ({ page }) => {
+  let product = {
+    id: 1,
+    name: 'Polo shirt',
+    styleNumber: 'PS-101',
+    category: 'TOPS',
+    basePrice: 24,
+    imageDataUrl: 'data:image/png;base64,abc',
+    embroideryPlace: 'FRONT_TOP_LEFT',
+    active: true,
+  };
+
+  await page.route('**/api/products**', async (route) => {
+    if (route.request().method() === 'PATCH') {
+      product = { ...product, ...route.request().postDataJSON() };
+      await route.fulfill({ json: product });
+    } else if (route.request().method() === 'GET') {
+      await route.fulfill({ json: [product] });
+    } else {
+      await route.fulfill({ json: product });
+    }
+  });
+
+  await page.goto('/products');
+  const availabilitySwitch = page.getByRole('switch', { name: 'Product availability' });
+  await availabilitySwitch.uncheck();
+  await expect(availabilitySwitch).not.toBeChecked();
+  await availabilitySwitch.check();
+  await expect(availabilitySwitch).toBeChecked();
 });

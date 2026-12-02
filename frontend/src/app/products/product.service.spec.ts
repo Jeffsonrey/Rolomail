@@ -26,6 +26,7 @@ describe('ProductService', () => {
       basePrice: 24,
       imageDataUrl: 'data:image/png;base64,abc',
       embroideryPlace: 'FRONT_TOP_LEFT',
+      active: true,
     };
 
     service.list().subscribe((products) => expect(products).toEqual([product]));
@@ -40,5 +41,8 @@ describe('ProductService', () => {
 
     service.update(1, input).subscribe((result) => expect(result).toEqual(product));
     http.expectOne({ method: 'PUT', url: '/api/products/1' }).flush(product);
+
+    service.setActive(1, false).subscribe((result) => expect(result.active).toBe(false));
+    http.expectOne({ method: 'PATCH', url: '/api/products/1/status' }).flush({ ...product, active: false });
   });
 });
