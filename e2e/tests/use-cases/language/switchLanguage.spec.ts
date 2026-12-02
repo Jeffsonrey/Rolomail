@@ -14,7 +14,7 @@ test.describe('Language switch', () => {
 
   test('switches the page from English to French and remembers it', async ({ page, shellPage }) => {
     await page.route('**/api/products', (route) => route.fulfill({ json: [] }));
-    await shellPage.goto();
+    await shellPage.goto('/products');
     await shellPage.assertLanguage('en');
     await expect(shellPage.heading()).toHaveText('Catalog');
 
