@@ -1,7 +1,55 @@
-import { Component } from '@angular/core';
+import { CurrencyPipe } from '@angular/common';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Product, ProductService } from '../products/product.service';
 
 @Component({
   selector: 'app-home-page',
-  template: `<h1 i18n="@@home.title">Welcome to RoloMail</h1>`,
+  imports: [CurrencyPipe, RouterLink],
+  templateUrl: './home-page.html',
 })
-export class HomePage {}
+export class HomePage implements OnInit {
+  private readonly productsApi = inject(ProductService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
+  protected products: Product[] = [];
+  protected loading = true;
+  protected loadError = false;
+
+  ngOnInit(): void {
+    this.loadProducts();
+  }
+
+  protected categoryName(category: string): string {
+    const labels: Record<string, string> = {
+      TOPS: $localize`:@@products.categoryTops:Tops`,
+      BOTTOMS: $localize`:@@products.categoryBottoms:Bottoms`,
+      OUTERWEAR: $localize`:@@products.categoryOuterwear:Outerwear`,
+      ACCESSORIES: $localize`:@@products.categoryAccessories:Accessories`,
+      FOOTWEAR: $localize`:@@products.categoryFootwear:Footwear`,
+    };
+    return labels[category] ?? category;
+  }
+
+  protected productCountLabel(count: number): string {
+    return count === 1
+      ? $localize`:@@products.oneProduct:product`
+      : $localize`:@@products.manyProducts:products`;
+  }
+
+  protected loadProducts(): void {
+    this.loading = true;
+    this.loadError = false;
+    this.productsApi.list().subscribe({
+      next: (products) => {
+        this.products = products;
+        this.loading = false;
+        this.changeDetector.markForCheck();
+      },
+      error: () => {
+        this.loadError = true;
+        this.loading = false;
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+}

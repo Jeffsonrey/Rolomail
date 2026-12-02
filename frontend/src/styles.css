@@ -1,1 +1,156 @@
-/* You can add global styles to this file, and also import other style files */
+:root {
+  font-family: Arial, sans-serif;
+  color: #201918;
+  background: #f5f2f0;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+button, input, select { font: inherit; }
+a { color: inherit; text-decoration: none; }
+
+header {
+  align-items: center;
+  background: #f5f2f0;
+  display: flex;
+  justify-content: space-between;
+  margin: 0 auto;
+  max-width: 1600px;
+  padding: 28px 40px;
+}
+.brand {
+  align-items: center;
+  background: white;
+  border-radius: 40px;
+  display: inline-flex;
+  font-size: 18px;
+  font-weight: 700;
+  min-height: 54px;
+  padding: 0 24px;
+}
+.brand::before {
+  align-items: center;
+  background: #df3b00;
+  border-radius: 50%;
+  color: white;
+  content: 'R';
+  display: inline-flex;
+  height: 38px;
+  justify-content: center;
+  margin-right: 12px;
+  width: 38px;
+}
+.main-nav {
+  background: white;
+  border-radius: 36px;
+  display: flex;
+  padding: 6px;
+}
+.main-nav a { border-radius: 30px; padding: 12px 24px; }
+.main-nav .active { background: #201918; color: white; }
+.language-switch {
+  background: white;
+  border: 0;
+  border-radius: 28px;
+  cursor: pointer;
+  font-weight: 600;
+  padding: 14px 22px;
+}
+main { margin: 10px auto 60px; max-width: 1520px; padding: 0 40px; }
+h1 { font-size: clamp(32px, 4vw, 44px); letter-spacing: -1.5px; margin: 0 0 4px; }
+h2 { font-size: 24px; margin: 0 0 8px; }
+p { color: #716664; margin: 4px 0 0; }
+.page-heading, .form-heading {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin: 22px 0 26px;
+}
+.button {
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 32px;
+  cursor: pointer;
+  display: inline-flex;
+  font-weight: 700;
+  justify-content: center;
+  min-height: 50px;
+  padding: 0 28px;
+}
+.button-primary { background: #201918; color: white; }
+.button-primary:disabled { cursor: wait; opacity: .65; }
+.button-secondary { background: white; border-color: #ded5d1; }
+.catalog-card, .form-card {
+  background: white;
+  border-radius: 32px;
+  box-shadow: 0 12px 32px rgb(52 38 32 / 5%);
+}
+.catalog-card { min-height: 280px; padding: 26px; }
+.table-scroll { overflow-x: auto; }
+table { border-collapse: collapse; min-width: 700px; text-align: left; width: 100%; }
+th { background: #f3efed; color: #716664; font-size: 14px; font-weight: 500; padding: 13px 16px; }
+td { border-bottom: 1px solid #e8e1de; padding: 8px 14px; }
+tbody tr:last-child td { border-bottom: 0; }
+.product-link { align-items: center; display: inline-flex; font-weight: 600; gap: 16px; }
+.product-thumbnail { background: #f3efed; border-radius: 14px; height: 52px; object-fit: cover; width: 60px; }
+.catalog-count { font-size: 14px; margin-top: 20px; }
+.text-button { background: none; border: 0; color: #a72c00; cursor: pointer; font-weight: 700; padding: 4px; }
+.empty-state { padding: 66px 20px; text-align: center; }
+.empty-state .button { margin-top: 24px; }
+.status-message { padding: 28px 8px; }
+.error-message, .field-error { color: #b42318; }
+.back-link { color: #716664; display: inline-block; font-weight: 600; margin-bottom: 12px; }
+.form-heading { align-items: flex-end; }
+.form-actions { display: flex; gap: 12px; }
+.product-form { align-items: start; display: grid; gap: 20px; grid-template-columns: minmax(0, 2fr) minmax(280px, .9fr); }
+.form-card { padding: 26px; }
+.form-fields { display: grid; gap: 22px 18px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.field label { font-size: 15px; font-weight: 600; }
+.field input, .field select {
+  background: #f8f6f5;
+  border: 1px solid #9a8d88;
+  border-radius: 16px;
+  color: #201918;
+  min-height: 58px;
+  padding: 0 16px;
+  width: 100%;
+}
+.field input[type='file'] { background: white; border-style: dashed; padding: 14px; }
+.field input:focus, .field select:focus { border-color: #df3b00; outline: 2px solid rgb(223 59 0 / 16%); }
+.field-wide { grid-column: span 2; }
+.field-hint { color: #716664; font-size: 13px; }
+.field-error { font-size: 13px; }
+.image-card { display: flex; flex-direction: column; gap: 18px; }
+.image-preview {
+  align-items: center;
+  background: #f3efed;
+  border-radius: 18px;
+  color: #716664;
+  display: flex;
+  justify-content: center;
+  min-height: 180px;
+  overflow: hidden;
+  padding: 16px;
+}
+.image-preview img { height: 180px; max-width: 100%; object-fit: contain; }
+
+@media (max-width: 760px) {
+  header { gap: 12px; padding: 16px; }
+  .brand { font-size: 0; min-height: 46px; padding: 4px; }
+  .brand::before { margin: 0; }
+  .main-nav { padding: 4px; }
+  .main-nav a { padding: 10px 16px; }
+  .language-switch { padding: 12px; }
+  main { margin-top: 8px; padding: 0 16px; }
+  .page-heading, .form-heading { align-items: flex-start; gap: 18px; }
+  .page-heading { flex-direction: column; }
+  .form-heading { flex-direction: column; }
+  .form-actions { width: 100%; }
+  .form-actions .button { flex: 1; padding: 0 12px; }
+  .product-form { grid-template-columns: 1fr; }
+  .form-fields { grid-template-columns: 1fr; }
+  .field-wide { grid-column: auto; }
+}

@@ -2,7 +2,7 @@ import { Component, inject } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { LanguageService } from './i18n/language.service';
 
-/** Empty shell: header with the language switch, then the routed page. Styling comes from Figma (ROL-12+). */
+/** Shared application shell and language switcher. */
 @Component({
   selector: 'app-root',
   imports: [RouterOutlet, RouterLink],

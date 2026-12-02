@@ -1,0 +1,37 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+
+export interface Product {
+  id: number;
+  name: string;
+  styleNumber: string;
+  category: string;
+  basePrice: number;
+  imageDataUrl: string;
+  embroideryPlace: string;
+}
+
+export type ProductInput = Omit<Product, 'id'>;
+
+@Injectable({ providedIn: 'root' })
+export class ProductService {
+  private readonly http = inject(HttpClient);
+  private readonly url = '/api/products';
+
+  list(): Observable<Product[]> {
+    return this.http.get<Product[]>(this.url);
+  }
+
+  get(id: number): Observable<Product> {
+    return this.http.get<Product>(`${this.url}/${id}`);
+  }
+
+  create(product: ProductInput): Observable<Product> {
+    return this.http.post<Product>(this.url, product);
+  }
+
+  update(id: number, product: ProductInput): Observable<Product> {
+    return this.http.put<Product>(`${this.url}/${id}`, product);
+  }
+}

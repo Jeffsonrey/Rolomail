@@ -1,0 +1,44 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { ProductService } from './product.service';
+
+describe('ProductService', () => {
+  let service: ProductService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(ProductService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('uses the product API for list, get, create, and update requests', () => {
+    const product = {
+      id: 1,
+      name: 'Polo shirt',
+      styleNumber: 'PS-101',
+      category: 'TOPS',
+      basePrice: 24,
+      imageDataUrl: 'data:image/png;base64,abc',
+      embroideryPlace: 'FRONT_TOP_LEFT',
+    };
+
+    service.list().subscribe((products) => expect(products).toEqual([product]));
+    http.expectOne({ method: 'GET', url: '/api/products' }).flush([product]);
+
+    service.get(1).subscribe((result) => expect(result).toEqual(product));
+    http.expectOne({ method: 'GET', url: '/api/products/1' }).flush(product);
+
+    const { id: _id, ...input } = product;
+    service.create(input).subscribe((result) => expect(result).toEqual(product));
+    http.expectOne({ method: 'POST', url: '/api/products' }).flush(product);
+
+    service.update(1, input).subscribe((result) => expect(result).toEqual(product));
+    http.expectOne({ method: 'PUT', url: '/api/products/1' }).flush(product);
+  });
+});

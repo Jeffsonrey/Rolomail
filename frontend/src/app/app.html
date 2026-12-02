@@ -1,6 +1,10 @@
 <header>
-  <a routerLink="/" i18n="@@app.name">RoloMail</a>
+  <a class="brand" routerLink="/" i18n="@@app.name">RoloMail</a>
+  <nav class="main-nav" aria-label="Main navigation" i18n-aria-label="@@app.mainNavigation">
+    <a class="active" routerLink="/" i18n="@@app.catalogNavigation">Catalog</a>
+  </nav>
   <button
+    class="language-switch"
     type="button"
     data-testid="language-switch"
     [attr.lang]="language.other"

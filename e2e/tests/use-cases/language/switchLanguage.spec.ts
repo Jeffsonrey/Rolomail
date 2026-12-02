@@ -13,18 +13,19 @@ test.describe('Language switch', () => {
   });
 
   test('switches the page from English to French and remembers it', async ({ page, shellPage }) => {
+    await page.route('**/api/products', (route) => route.fulfill({ json: [] }));
     await shellPage.goto();
     await shellPage.assertLanguage('en');
-    await expect(shellPage.heading()).toHaveText('Welcome to RoloMail');
+    await expect(shellPage.heading()).toHaveText('Catalog');
 
     await shellPage.switchLanguage();
 
     await shellPage.assertLanguage('fr');
-    await expect(shellPage.heading()).toHaveText('Bienvenue dans RoloMail');
+    await expect(shellPage.heading()).toHaveText('Catalogue');
     await expect(shellPage.languageSwitch()).toHaveText('English');
 
     await page.reload();
-    await expect(shellPage.heading()).toHaveText('Bienvenue dans RoloMail');
+    await expect(shellPage.heading()).toHaveText('Catalogue');
   });
 
   test('shows the not-found page for an unknown address', async ({ shellPage }) => {
