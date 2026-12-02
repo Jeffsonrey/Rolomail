@@ -54,7 +54,7 @@
                     [disabled]="changingStatusId === product.id"
                     i18n-aria-label="@@products.productAvailability"
                     aria-label="Product availability"
-                    (change)="setActive(product, $any($event.target).checked)"
+                    (change)="setActive(product, $any($event.target))"
                   />
                   <span class="switch-track" aria-hidden="true"></span>
                 </label>

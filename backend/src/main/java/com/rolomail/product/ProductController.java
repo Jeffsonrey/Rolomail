@@ -54,8 +54,4 @@ class ProductController {
         return products.setActive(id, request.active());
     }
 
-    @PutMapping("/{id}/status")
-    ProductResponse replaceStatus(@PathVariable Long id, @Valid @RequestBody ProductStatusRequest request) {
-        return products.setActive(id, request.active());
-    }
 }

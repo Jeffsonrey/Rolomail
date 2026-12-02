@@ -72,4 +72,18 @@ describe('ProductCatalogPage', () => {
     switchInput!.dispatchEvent(new Event('change'));
     expect(setActive).toHaveBeenCalledWith(1, false);
   });
+
+  it('restores the switch state when changing availability fails', () => {
+    list.mockReturnValue(of([{ ...product }]));
+    setActive.mockReturnValue(throwError(() => new Error('offline')));
+    const page = render();
+
+    const switchInput = page.querySelector<HTMLInputElement>('input[role="switch"]');
+    expect(switchInput?.checked).toBe(true);
+    switchInput!.checked = false;
+    switchInput!.dispatchEvent(new Event('change'));
+
+    expect(setActive).toHaveBeenCalledWith(1, false);
+    expect(switchInput!.checked).toBe(true);
+  });
 });

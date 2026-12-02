@@ -146,6 +146,21 @@ describe('ProductForm', () => {
     expect(api.setActive).toHaveBeenCalledWith(3, false);
   });
 
+  it('restores availability after a status update fails', () => {
+    routeId = '3';
+    api.setActive.mockReturnValue(throwError(() => new Error('offline')));
+    const fixture = createForm();
+    fixture.detectChanges();
+
+    const switchInput: HTMLInputElement = fixture.nativeElement.querySelector('input[role="switch"]');
+    switchInput.checked = false;
+    switchInput.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(switchInput.checked).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Could not change the product status.');
+  });
+
   it('rejects non-image files with a type-specific error', () => {
     const fixture = createForm();
     const input: HTMLInputElement = fixture.nativeElement.querySelector('#image');

@@ -56,7 +56,8 @@ export class ProductCatalogPage implements OnInit {
     });
   }
 
-  protected setActive(product: Product, active: boolean): void {
+  protected setActive(product: Product, input: HTMLInputElement): void {
+    const active = input.checked;
     this.statusChangeError = false;
     this.changingStatusId = product.id;
     this.productsApi.setActive(product.id, active).subscribe({
@@ -66,6 +67,7 @@ export class ProductCatalogPage implements OnInit {
         this.changeDetector.markForCheck();
       },
       error: () => {
+        input.checked = product.active;
         this.statusChangeError = true;
         this.changingStatusId = null;
         this.changeDetector.markForCheck();

@@ -112,21 +112,18 @@ export class ProductForm implements OnInit {
     reader.readAsDataURL(file);
   }
 
-  protected setActive(active: boolean): void {
-    if (this.productId === null) {
-      this.active = active;
-      return;
-    }
-
+  protected setActive(input: HTMLInputElement): void {
+    const active = input.checked;
     this.statusChangeError = false;
     this.changingStatus = true;
-    this.productsApi.setActive(this.productId, active).subscribe({
+    this.productsApi.setActive(this.productId!, active).subscribe({
       next: (product) => {
         this.active = product.active;
         this.changingStatus = false;
         this.changeDetector.markForCheck();
       },
       error: () => {
+        input.checked = this.active;
         this.statusChangeError = true;
         this.changingStatus = false;
         this.changeDetector.markForCheck();
