@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ProductInput, ProductService } from './product.service';
 
+// Keep uploaded images small because the form stores their data URL in the product request.
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
 @Component({
@@ -84,6 +85,7 @@ export class ProductForm implements OnInit {
     }
 
     this.productForm.controls.imageDataUrl.setValue('');
+    // Store a self-contained preview with the product so it remains available after navigation.
     const reader = new FileReader();
     reader.addEventListener('load', () => {
       if (typeof reader.result === 'string') {
@@ -114,6 +116,7 @@ export class ProductForm implements OnInit {
       basePrice: Number(values.basePrice),
     };
     this.saving = true;
+    // The same form handles both creation and editing; the route determines which API operation to use.
     const request = this.productId === null
       ? this.productsApi.create(product)
       : this.productsApi.update(this.productId, product);
@@ -123,6 +126,7 @@ export class ProductForm implements OnInit {
       error: (error: HttpErrorResponse) => {
         this.saving = false;
         if (error.status === 409 && error.error?.code === 'duplicate_style_number') {
+          // Map the backend conflict to the field-level message required by the product story.
           this.duplicateStyleNumber = true;
           this.productForm.controls.styleNumber.markAsTouched();
         } else {

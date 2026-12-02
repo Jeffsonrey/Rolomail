@@ -12,6 +12,7 @@ public record ProductRequest(
         @NotBlank(message = "Name is required.")
         @Size(max = 120, message = "Name must be 120 characters or fewer.")
         String name,
+        // The user story limits style numbers to 40 characters; uniqueness is enforced in the service and database.
         @NotBlank(message = "Style number is required.")
         @Size(max = 40, message = "Style number must be 40 characters or fewer.")
         String styleNumber,

@@ -27,6 +27,7 @@ class ProductService {
 
     @Transactional
     ProductResponse create(ProductRequest request) {
+        // Check before saving so the API can return the ticket's friendly duplicate-style-number error.
         ensureStyleNumberIsUnique(request.styleNumber(), null);
         return ProductResponse.from(products.save(new Product(request)));
     }
@@ -45,6 +46,7 @@ class ProductService {
     }
 
     private void ensureStyleNumberIsUnique(String styleNumber, Long id) {
+        // Ignore case for user-facing duplicates; the database index also protects against concurrent requests.
         boolean exists = id == null
                 ? products.existsByStyleNumberIgnoreCase(styleNumber.trim())
                 : products.existsByStyleNumberIgnoreCaseAndIdNot(styleNumber.trim(), id);
