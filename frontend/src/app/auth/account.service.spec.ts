@@ -1,0 +1,126 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { AuthService } from '@auth0/auth0-angular';
+import { FakeAuth0, SALES } from '../../testing/fake-auth0';
+import { LANGUAGE_STORAGE_KEY } from '../i18n/language';
+import { RELOAD_PAGE } from '../i18n/language.service';
+import { AccountService, SIGN_IN_PROBLEM_KEY } from './account.service';
+
+describe('AccountService', () => {
+  let auth0: FakeAuth0;
+  let http: HttpTestingController;
+
+  function createService(authenticated: boolean, language: 'en' | 'fr' = 'en'): AccountService {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+    auth0 = new FakeAuth0(authenticated);
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: auth0 },
+        { provide: RELOAD_PAGE, useValue: () => {} },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    return TestBed.inject(AccountService);
+  }
+
+  afterEach(() => {
+    http.verify();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('gives no account and asks nothing when nobody is signed in to Auth0', async () => {
+    const service = createService(false);
+
+    expect(await service.current()).toBeNull();
+    expect(service.account()).toBeNull();
+  });
+
+  it('loads the account and role from /api/me, then remembers it', async () => {
+    const service = createService(true);
+
+    const loading = service.current();
+    await vi.waitFor(() => http.expectOne('/api/me').flush(SALES));
+
+    expect(await loading).toEqual(SALES);
+    expect(service.account()).toEqual(SALES);
+    expect(await service.current()).toEqual(SALES);
+  });
+
+  it('asks the server only once when two pages ask at the same time', async () => {
+    const service = createService(true);
+
+    const first = service.current();
+    const second = service.current();
+    await vi.waitFor(() => http.expectOne('/api/me').flush(SALES));
+
+    expect(await first).toEqual(SALES);
+    expect(await second).toEqual(SALES);
+  });
+
+  it('waits until Auth0 has finished loading', async () => {
+    const service = createService(true);
+    auth0.isLoading$.next(true);
+
+    const loading = service.current();
+    await Promise.resolve();
+    http.expectNone('/api/me');
+
+    auth0.isLoading$.next(false);
+    await vi.waitFor(() => http.expectOne('/api/me').flush(SALES));
+    expect(await loading).toEqual(SALES);
+  });
+
+  it('signs a deactivated account out of Auth0 and keeps the reason for the login page', async () => {
+    const service = createService(true);
+
+    const loading = service.current();
+    await vi.waitFor(() =>
+      http.expectOne('/api/me').flush({ code: 'ACCOUNT_DEACTIVATED' }, { status: 403, statusText: 'Forbidden' }),
+    );
+
+    expect(await loading).toBeNull();
+    expect(service.signingOut).toBe(true);
+    expect(service.signInProblem()).toBe('deactivated');
+    expect(auth0.logoutCalls).toEqual([{ logoutParams: { returnTo: `${location.origin}/login` } }]);
+  });
+
+  it('gives no account, without signing out, when the server fails', async () => {
+    const service = createService(true);
+
+    const loading = service.current();
+    await vi.waitFor(() => http.expectOne('/api/me').flush(null, { status: 500, statusText: 'Server Error' }));
+
+    expect(await loading).toBeNull();
+    expect(service.signingOut).toBe(false);
+    expect(auth0.logoutCalls).toEqual([]);
+  });
+
+  it('opens the Auth0 page in English and forgets the last problem', () => {
+    const service = createService(false, 'en');
+    sessionStorage.setItem(SIGN_IN_PROBLEM_KEY, 'deactivated');
+
+    service.signIn();
+
+    expect(auth0.loginCalls).toEqual([{ authorizationParams: { ui_locales: 'en' } }]);
+    expect(service.signInProblem()).toBeNull();
+  });
+
+  it('opens the Auth0 page in French when the app is in French', () => {
+    const service = createService(false, 'fr');
+
+    service.signIn();
+
+    expect(auth0.loginCalls).toEqual([{ authorizationParams: { ui_locales: 'fr-CA fr' } }]);
+  });
+
+  it('ignores an unknown sign-in problem', () => {
+    const service = createService(false);
+    sessionStorage.setItem(SIGN_IN_PROBLEM_KEY, 'something-else');
+
+    expect(service.signInProblem()).toBeNull();
+  });
+});
