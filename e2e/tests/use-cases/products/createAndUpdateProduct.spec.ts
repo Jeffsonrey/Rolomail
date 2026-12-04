@@ -57,9 +57,15 @@ test('creates a product with an image and then updates it', async ({ page }) => 
   await expect(page.getByRole('link', { name: /Polo shirt/ })).toBeVisible();
   await page.getByRole('link', { name: 'Edit', exact: true }).click();
   await page.getByLabel('Name').fill('Updated polo shirt');
+  await page.locator('[data-size="XL"]').click();
+  await page.getByLabel(/Extra price for XL/).fill('4.00');
   await page.getByRole('button', { name: 'Save product' }).click();
 
   await expect(page.getByRole('link', { name: /Updated polo shirt/ })).toBeVisible();
+  expect(product?.sizes).toEqual([
+    { name: 'M', extraPrice: 0 },
+    { name: 'XL', extraPrice: 4 },
+  ]);
 });
 
 test('shows a conflict when creating a duplicate style number', async ({ page }) => {

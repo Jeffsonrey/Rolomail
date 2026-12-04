@@ -149,14 +149,18 @@
           <option value="BACK" i18n="@@products.embroideryBack">Back</option>
         </select>
       </div>
-      <div class="field">
-        <label for="size-price-0" i18n="@@products.extraPrice">Extra price for oversized sizes (CAD)</label>
-        <input id="size-price-0" type="number" min="0" step="0.01"
-               formControlName="sizeExtraPrice" />
-        @if (fieldInvalid('sizeExtraPrice')) {
-          <span class="field-error" role="alert" i18n="@@products.extraPriceInvalid">Price cannot be below 0.</span>
-        }
-      </div>
+      @for (size of selectedSizes; track size) {
+        <div class="field">
+          <label [for]="'size-price-' + size">
+            <ng-container i18n="@@products.extraPriceForSize">Extra price for {{ size }} (CAD)</ng-container>
+          </label>
+          <input [id]="'size-price-' + size" [attr.data-size-price]="size" type="number" min="0" step="0.01"
+                 [value]="sizePrice(size)" (input)="updateSizePrice(size, $event)" />
+          @if (sizePriceInvalid(size)) {
+            <span class="field-error" role="alert" i18n="@@products.extraPriceInvalid">Price cannot be below 0.</span>
+          }
+        </div>
+      }
       <div class="field">
         <label for="standard-discount" i18n="@@products.standardDiscount">Standard discount (%)</label>
         <input id="standard-discount" type="number" min="0" max="100" step="0.01"

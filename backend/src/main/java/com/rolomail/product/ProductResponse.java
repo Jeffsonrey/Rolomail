@@ -2,7 +2,6 @@ package com.rolomail.product;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Map;
 
 public record ProductResponse(
         Long id,
@@ -12,7 +11,7 @@ public record ProductResponse(
         BigDecimal basePrice,
         String imageDataUrl,
         String embroideryPlace,
-        List<ProductRequest.SizeVariantRequest> sizes,
+        List<ProductSizeResponse> sizes,
         List<String> colours,
         BigDecimal standardDiscount,
         boolean active
@@ -34,10 +33,15 @@ public record ProductResponse(
                 product.getImageDataUrl(),
                 product.getEmbroideryPlace(),
                 product.getSizePrices().entrySet().stream()
-                        .map(entry -> new ProductRequest.SizeVariantRequest(entry.getKey(), entry.getValue()))
+                        .map(entry -> new ProductSizeResponse(
+                                entry.getKey(),
+                                entry.getValue(),
+                                product.standardClientPrice(entry.getKey())))
                         .toList(),
                 product.getColours(),
                 product.getStandardDiscount(),
                 product.isActive());
     }
 }
+
+record ProductSizeResponse(String name, BigDecimal extraPrice, BigDecimal standardClientPrice) {}

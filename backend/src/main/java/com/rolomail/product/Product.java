@@ -12,6 +12,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.MapKeyColumn;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -126,5 +127,16 @@ public class Product {
 
     public List<String> getColours() {
         return colours;
+    }
+
+    BigDecimal standardClientPrice(String size) {
+        BigDecimal extraPrice = sizePrices.get(size);
+        if (extraPrice == null) {
+            throw new IllegalArgumentException("The selected size is not available for this product.");
+        }
+        BigDecimal undiscountedPrice = basePrice.add(extraPrice);
+        BigDecimal discountMultiplier = BigDecimal.ONE.subtract(
+                standardDiscount.movePointLeft(2));
+        return undiscountedPrice.multiply(discountMultiplier).setScale(2, RoundingMode.HALF_UP);
     }
 }

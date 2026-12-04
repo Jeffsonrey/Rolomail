@@ -80,6 +80,7 @@
     "products.size": "Size",
     "products.sizeRequired": "Enter a size.",
     "products.extraPrice": "Extra price (CAD)",
+    "products.extraPriceForSize": "Extra price for {$INTERPOLATION} (CAD)",
     "products.extraPriceInvalid": "Price cannot be below 0.",
     "products.removeSize": "Remove size",
     "products.sizesRequired": "Add at least one size.",

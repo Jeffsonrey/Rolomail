@@ -71,6 +71,40 @@ class ProductDatabaseTests {
                 .andExpect(jsonPath("$", is(java.util.Collections.emptyList())));
     }
 
+    @Test
+    void persistsDifferentSizePricesAndCalculatesStandardClientPrices() throws Exception {
+        mvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Polo shirt",
+                                  "styleNumber": "PS-102",
+                                  "category": "TOPS",
+                                  "basePrice": 24.00,
+                                  "imageDataUrl": "data:image/png;base64,abc",
+                                  "embroideryPlace": "FRONT_TOP_LEFT",
+                                  "sizes": [
+                                    {"name":"M","extraPrice":0},
+                                    {"name":"XL","extraPrice":4}
+                                  ],
+                                  "colours": ["Blue"],
+                                  "standardDiscount": 10
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.sizes[?(@.name == 'M')].extraPrice")
+                        .value(org.hamcrest.Matchers.contains(0)))
+                .andExpect(jsonPath("$.sizes[?(@.name == 'XL')].extraPrice")
+                        .value(org.hamcrest.Matchers.contains(4)))
+                .andExpect(jsonPath("$.sizes[?(@.name == 'XL')].standardClientPrice")
+                        .value(org.hamcrest.Matchers.contains(25.2)));
+
+        mvc.perform(get("/api/products/active"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].sizes[?(@.name == 'XL')].standardClientPrice")
+                        .value(org.hamcrest.Matchers.contains(25.2)));
+    }
+
     private String productRequest(String styleNumber) {
         return """
                 {

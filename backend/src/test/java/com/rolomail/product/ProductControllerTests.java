@@ -100,7 +100,8 @@ class ProductControllerTests {
 
         mvc.perform(get("/api/products/active"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].active").value(true));
+                .andExpect(jsonPath("$[0].active").value(true))
+                .andExpect(jsonPath("$[0].sizes[0].standardClientPrice").value(21.6));
         mvc.perform(patch("/api/products/1/status")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"active\":false}"))
@@ -152,6 +153,14 @@ class ProductControllerTests {
                         .content(invalidRules))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.standardDiscount").value("Discount must be between 0 and 100."));
+
+        String invalidExtraPrice = validRequest().replace("\"extraPrice\":0", "\"extraPrice\":-1");
+        mvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidExtraPrice))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors['sizes[0].extraPrice']")
+                        .value("Price cannot be below 0."));
     }
 
     @Test
@@ -170,7 +179,9 @@ class ProductControllerTests {
     private ProductResponse response() {
         return new ProductResponse(
                 1L, "Polo shirt", "PS-101", "TOPS", new BigDecimal("24.00"),
-                "data:image/png;base64,abc", "FRONT_TOP_LEFT", true);
+                "data:image/png;base64,abc", "FRONT_TOP_LEFT",
+                List.of(new ProductSizeResponse("M", BigDecimal.ZERO, new BigDecimal("21.60"))),
+                List.of("Blue"), new BigDecimal("10.00"), true);
     }
 
     private String validRequest() {

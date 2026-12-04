@@ -40,6 +40,10 @@ describe('ProductForm', () => {
     if (selector === '#image') {
       fixture.debugElement.query(By.directive(FormGroupDirective))
         .injector.get(FormGroupDirective).form.get('imageDataUrl')?.setValue(value);
+    } else if (selector.startsWith('#size-price-')) {
+      const input: HTMLInputElement = fixture.nativeElement.querySelector(selector);
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
     } else {
       fixture.debugElement.query(By.css(selector)).injector.get(NgControl).control?.setValue(value);
     }
@@ -52,6 +56,7 @@ describe('ProductForm', () => {
     setValue(fixture, '#category', 'TOPS');
     setValue(fixture, '#base-price', '24.00');
     selectSizes(fixture, 'M');
+    setValue(fixture, '#size-price-M', '0');
     setValue(fixture, '#colours', 'Blue');
     setValue(fixture, '#standard-discount', '10');
     setValue(fixture, '#image', 'data:image/png;base64,abc');
@@ -159,7 +164,7 @@ describe('ProductForm', () => {
   it('shows discount and extra price validation messages', () => {
     const fixture = createForm();
     fillRequiredFields(fixture);
-    setValue(fixture, '#size-price-0', '-1');
+    setValue(fixture, '#size-price-M', '-1');
     setValue(fixture, '#standard-discount', '101');
 
     submit(fixture);
@@ -174,8 +179,9 @@ describe('ProductForm', () => {
     fixture.detectChanges();
     setValue(fixture, '#name', 'Updated polo shirt');
     selectSizes(fixture, 'M', 'XL');
+    setValue(fixture, '#size-price-M', '0');
+    setValue(fixture, '#size-price-XL', '4');
     setValue(fixture, '#colours', 'Blue, Red');
-    setValue(fixture, '#size-price-0', '4');
     setValue(fixture, '#standard-discount', '15');
 
     submit(fixture);
@@ -189,12 +195,25 @@ describe('ProductForm', () => {
       imageDataUrl: 'data:image/png;base64,abc',
       embroideryPlace: 'FRONT_TOP_LEFT',
       sizes: [
-        { name: 'M', extraPrice: 4 },
+        { name: 'M', extraPrice: 0 },
         { name: 'XL', extraPrice: 4 },
       ],
       colours: ['Blue', 'Red'],
       standardDiscount: 15,
     });
+  });
+
+  it('validates each selected size price independently', () => {
+    const fixture = createForm();
+    fillRequiredFields(fixture);
+    selectSizes(fixture, 'M', 'XL');
+    setValue(fixture, '#size-price-M', '0');
+    setValue(fixture, '#size-price-XL', '-1');
+
+    submit(fixture);
+
+    expect(api.create).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Price cannot be below 0.');
   });
 
   it('lets an existing product with no saved sizes select a size and update', () => {
