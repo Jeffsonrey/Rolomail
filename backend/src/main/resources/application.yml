@@ -3,6 +3,15 @@
 server:
   port: 8080
 
+app:
+  client:
+    allowed-origin: ${CLIENT_APP_ORIGIN:http://localhost:4200}
+
+geocoding:
+  nominatim-url: ${GEOCODING_NOMINATIM_URL:https://nominatim.openstreetmap.org}
+  user-agent: ${GEOCODING_USER_AGENT:RoloMail/1.0}
+  minimum-interval-millis: ${GEOCODING_MINIMUM_INTERVAL_MILLIS:1000}
+
 spring:
   application:
     name: rolomail
