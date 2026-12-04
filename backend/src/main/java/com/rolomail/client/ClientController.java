@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -14,7 +15,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/clients")
+@RequestMapping("/api/clients")
+@PreAuthorize("hasRole('SALES_REPRESENTATIVE')")
 public class ClientController {
 
     private final ClientService clientService;
@@ -36,7 +38,7 @@ public class ClientController {
     @PostMapping
     public ResponseEntity<ClientResponse> create(@Valid @RequestBody ClientRequest request) {
         ClientResponse response = clientService.create(request);
-        return ResponseEntity.created(URI.create("/clients/" + response.id())).body(response);
+        return ResponseEntity.created(URI.create("/api/clients/" + response.id())).body(response);
     }
 
     @PutMapping("/{id}")

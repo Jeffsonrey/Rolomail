@@ -4,14 +4,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.rolomail.TestcontainersConfiguration;
+import com.rolomail.account.TestTokens;
 import java.math.BigDecimal;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,12 +23,13 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.context.annotation.Import;
 import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, TestTokens.class})
 class ClientApiIntegrationTests {
 
     @Autowired private MockMvc mockMvc;
@@ -47,7 +48,7 @@ class ClientApiIntegrationTests {
         when(geocodingClient.findCoordinates(any()))
                 .thenReturn(Optional.of(new Coordinates(new BigDecimal("45.500000"), new BigDecimal("-73.500000"))));
 
-        String response = mockMvc.perform(post("/clients")
+        String response = performAsSales(post("/api/clients")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(request("Acme Construction", "contact@acme.ca", "100.00")))
                 .andExpect(status().isCreated())
@@ -57,17 +58,17 @@ class ClientApiIntegrationTests {
                 .andReturn().getResponse().getContentAsString();
         long id = objectMapper.readTree(response).get("id").asLong();
 
-        mockMvc.perform(get("/clients").param("search", "construction"))
+        performAsSales(get("/api/clients").param("search", "construction"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].companyName").value("Acme Construction"));
-        mockMvc.perform(get("/clients"))
+        performAsSales(get("/api/clients"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].companyName").value("Acme Construction"));
-        mockMvc.perform(get("/clients/{id}", id))
+        performAsSales(get("/api/clients/{id}", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.approvedCredit").value(100.0));
 
-        mockMvc.perform(put("/clients/{id}", id)
+        performAsSales(put("/api/clients/{id}", id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(request("Acme Workwear", "contact@acme.ca", "0.00")))
                 .andExpect(status().isOk())
@@ -80,11 +81,11 @@ class ClientApiIntegrationTests {
     @Test
     void rejectsDuplicateEmailWithoutCaseSensitivity() throws Exception {
         when(geocodingClient.findCoordinates(any())).thenReturn(Optional.empty());
-        mockMvc.perform(post("/clients").contentType(MediaType.APPLICATION_JSON)
+        performAsSales(post("/api/clients").contentType(MediaType.APPLICATION_JSON)
                 .content(request("First Company", "person@example.ca", null)))
                 .andExpect(status().isCreated());
 
-        mockMvc.perform(post("/clients").contentType(MediaType.APPLICATION_JSON)
+        performAsSales(post("/api/clients").contentType(MediaType.APPLICATION_JSON)
                         .content(request("Second Company", "PERSON@EXAMPLE.CA", null)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("duplicateEmail"))
@@ -94,11 +95,11 @@ class ClientApiIntegrationTests {
     @Test
     void rejectsMissingRequiredFieldsAndNegativeCredit() throws Exception {
         String missingCompany = request("", "person@example.ca", null);
-        mockMvc.perform(post("/clients").contentType(MediaType.APPLICATION_JSON).content(missingCompany))
+        performAsSales(post("/api/clients").contentType(MediaType.APPLICATION_JSON).content(missingCompany))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.companyName").value("required"));
 
-        mockMvc.perform(post("/clients").contentType(MediaType.APPLICATION_JSON)
+        performAsSales(post("/api/clients").contentType(MediaType.APPLICATION_JSON)
                         .content(request("Test Company", "person@example.ca", "-1.00")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.approvedCredit").value("creditNonNegative"));
@@ -107,7 +108,7 @@ class ClientApiIntegrationTests {
     @Test
     void savesClientWithoutCoordinatesWhenGeocodingHasNoResult() throws Exception {
         when(geocodingClient.findCoordinates(any())).thenReturn(Optional.empty());
-        mockMvc.perform(post("/clients").contentType(MediaType.APPLICATION_JSON)
+        performAsSales(post("/api/clients").contentType(MediaType.APPLICATION_JSON)
                         .content(request("No Coordinates Ltd", "contact@nocord.ca", null)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.latitude").value(nullValue()))
@@ -123,7 +124,7 @@ class ClientApiIntegrationTests {
     void geocodesChangedAddressesAgainAndWarnsIfTheNewAddressCannotBeFound() throws Exception {
         when(geocodingClient.findCoordinates(any())).thenReturn(
                 Optional.of(new Coordinates(new BigDecimal("45.500000"), new BigDecimal("-73.500000"))));
-        String response = mockMvc.perform(post("/clients").contentType(MediaType.APPLICATION_JSON)
+        String response = performAsSales(post("/api/clients").contentType(MediaType.APPLICATION_JSON)
                         .content(request("Moving Company", "moving@example.ca", null)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
@@ -132,12 +133,12 @@ class ClientApiIntegrationTests {
                 Optional.of(new Coordinates(new BigDecimal("45.600000"), new BigDecimal("-73.600000"))),
                 Optional.empty());
 
-        mockMvc.perform(put("/clients/{id}", id).contentType(MediaType.APPLICATION_JSON)
+        performAsSales(put("/api/clients/{id}", id).contentType(MediaType.APPLICATION_JSON)
                         .content(request("Moving Company", "moving@example.ca", null, "200 Main Street")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.latitude").value(45.6))
                 .andExpect(jsonPath("$.geocodingWarning").value(false));
-        mockMvc.perform(put("/clients/{id}", id).contentType(MediaType.APPLICATION_JSON)
+        performAsSales(put("/api/clients/{id}", id).contentType(MediaType.APPLICATION_JSON)
                         .content(request("Moving Company", "moving@example.ca", null, "300 Main Street")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.latitude").value(nullValue()))
@@ -145,14 +146,21 @@ class ClientApiIntegrationTests {
     }
 
     @Test
-    void reportsNotFoundAndAllowsFrontendPreflight() throws Exception {
-        mockMvc.perform(get("/clients/9999")).andExpect(status().isNotFound())
+    void reportsNotFound() throws Exception {
+        performAsSales(get("/api/clients/9999")).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("clientNotFound"));
-        mockMvc.perform(options("/clients")
-                        .header("Origin", "http://localhost:4200")
-                        .header("Access-Control-Request-Method", "POST"))
-                .andExpect(status().isOk())
-                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:4200"));
+    }
+
+    @Test
+    void requiresTheSalesRepresentativeRole() throws Exception {
+        mockMvc.perform(get("/api/clients")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/clients").with(user("client").roles("BUSINESS_CLIENT")))
+                .andExpect(status().isForbidden());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions performAsSales(MockHttpServletRequestBuilder request)
+            throws Exception {
+        return mockMvc.perform(request.with(user("sales").roles("SALES_REPRESENTATIVE")));
     }
 
     private String request(String companyName, String email, String approvedCredit) throws Exception {

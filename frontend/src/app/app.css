@@ -1,0 +1,96 @@
+/* The light frame on the darker canvas (Figma). */
+.frame {
+  background: var(--bg-shell);
+  border-radius: var(--radius-xl);
+  margin: var(--space-md);
+  min-height: calc(100vh - 2 * var(--space-md));
+  padding: var(--space-xl);
+}
+
+.top-bar {
+  align-items: center;
+  display: flex;
+  gap: var(--space-md);
+  justify-content: space-between;
+  margin-bottom: var(--space-xl);
+}
+
+.brand {
+  align-items: center;
+  background: var(--bg-surface);
+  border-radius: 999px;
+  color: inherit;
+  display: inline-flex;
+  font-size: 15px;
+  font-weight: 700;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 18px 4px 4px;
+  text-decoration: none;
+}
+.brand::before {
+  align-items: center;
+  background: var(--bg-accent);
+  border-radius: 50%;
+  color: var(--text-on-accent);
+  content: 'R';
+  display: inline-flex;
+  font-size: 15px;
+  height: 36px;
+  justify-content: center;
+  width: 36px;
+}
+
+.nav {
+  background: var(--bg-surface);
+  border-radius: 999px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+}
+.nav a {
+  border-radius: 999px;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 500;
+  padding: 8px 18px;
+  text-decoration: none;
+}
+.nav a.active { background: var(--bg-inverse); color: var(--text-on-accent); }
+
+.end { align-items: center; display: flex; gap: var(--space-sm); }
+
+.person {
+  align-items: center;
+  background: var(--bg-surface);
+  border-radius: 999px;
+  display: flex;
+  gap: 10px;
+  padding: 4px 16px 4px 4px;
+}
+.avatar {
+  align-items: center;
+  background: #fbe0d4;
+  border-radius: 50%;
+  color: var(--text-primary);
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 700;
+  height: 32px;
+  justify-content: center;
+  width: 32px;
+}
+.person-text { display: flex; flex-direction: column; line-height: 1.25; }
+.person-name { font-size: 13px; font-weight: 600; }
+.person-role { color: var(--text-muted); font-size: 12px; }
+
+@media (max-width: 860px) {
+  .frame { border-radius: 0; margin: 0; min-height: 100vh; padding: var(--space-md); }
+  .top-bar { flex-wrap: wrap; }
+  .brand { font-size: 0; gap: 0; padding: 4px; }
+  .nav { order: 3; width: 100%; }
+  .nav a { flex: 1; text-align: center; }
+  .person { padding-right: 4px; }
+  .person-text { display: none; }
+}

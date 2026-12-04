@@ -1,0 +1,162 @@
+<section class="form-heading">
+  <div>
+    <a class="back-link" routerLink="/products" i18n="@@products.backToCatalog">← Catalog</a>
+    <h1>
+      @if (productId === null) {
+        <span i18n="@@products.addProductTitle">Add product</span>
+      } @else {
+        <span i18n="@@products.editProductTitle">Edit product</span>
+      }
+    </h1>
+    <p i18n="@@products.formDescription">Enter the product details for your catalog.</p>
+  </div>
+  <div class="form-actions">
+    <a class="button button-secondary" routerLink="/products" i18n="@@products.cancel">Cancel</a>
+    <button class="button button-primary" type="submit" form="product-form" [disabled]="saving || loading">
+      @if (saving) {
+        <span i18n="@@products.saving">Saving...</span>
+      } @else {
+        <span i18n="@@products.saveProduct">Save product</span>
+      }
+    </button>
+  </div>
+</section>
+
+@if (loading) {
+  <p class="status-message" role="status" i18n="@@products.loadingProduct">Loading product...</p>
+} @else if (loadError) {
+  <p class="status-message error-message" role="alert" i18n="@@products.productLoadError">Could not load this product.</p>
+} @else {
+  <form id="product-form" class="product-form" [formGroup]="productForm" (ngSubmit)="save()" novalidate>
+    <section class="form-card form-fields">
+      <div class="field">
+        <label for="name" i18n="@@products.name">Name</label>
+        <input id="name" type="text" formControlName="name" autocomplete="off" />
+        @if (fieldInvalid('name')) {
+          <span class="field-error" role="alert">
+            @if (productForm.controls.name.hasError('required') || productForm.controls.name.hasError('pattern')) {
+              <span i18n="@@products.nameRequired">Name is required.</span>
+            } @else {
+              <span i18n="@@products.nameTooLong">Name must be 120 characters or fewer.</span>
+            }
+          </span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="category" i18n="@@products.category">Category</label>
+        <select id="category" formControlName="category">
+          <option value="" i18n="@@products.chooseCategory">Choose a category</option>
+          <option value="TOPS" i18n="@@products.categoryTops">Tops</option>
+          <option value="BOTTOMS" i18n="@@products.categoryBottoms">Bottoms</option>
+          <option value="OUTERWEAR" i18n="@@products.categoryOuterwear">Outerwear</option>
+          <option value="ACCESSORIES" i18n="@@products.categoryAccessories">Accessories</option>
+          <option value="FOOTWEAR" i18n="@@products.categoryFootwear">Footwear</option>
+        </select>
+        @if (fieldInvalid('category')) {
+          <span class="field-error" role="alert" i18n="@@products.categoryRequired">Choose a category.</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="base-price" i18n="@@products.basePrice">Base price (CAD)</label>
+        <input id="base-price" type="number" min="0.01" step="0.01" formControlName="basePrice" />
+        @if (fieldInvalid('basePrice')) {
+          <span class="field-error" role="alert" i18n="@@products.priceInvalid">Enter a valid price.</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="style-number" i18n="@@products.styleNumber">Style number</label>
+        <input
+          id="style-number"
+          type="text"
+          maxlength="40"
+          formControlName="styleNumber"
+          autocomplete="off"
+          (input)="duplicateStyleNumber = false"
+        />
+        @if (duplicateStyleNumber) {
+          <span class="field-error" role="alert" i18n="@@products.duplicateStyleNumber">this product already exists.</span>
+        } @else if (fieldInvalid('styleNumber')) {
+          <span class="field-error" role="alert">
+            @if (productForm.controls.styleNumber.hasError('required') || productForm.controls.styleNumber.hasError('pattern')) {
+              <span i18n="@@products.styleNumberRequired">Style number is required.</span>
+            } @else {
+              <span i18n="@@products.styleNumberTooLong">Style number must be 40 characters or fewer.</span>
+            }
+          </span>
+        }
+      </div>
+
+      <div class="field field-wide">
+        <label for="image" i18n="@@products.image">Product image</label>
+        <input id="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif" (change)="selectImage($event)" />
+        <span class="field-hint" i18n="@@products.imageHint">Choose a PNG, JPEG, WebP, or GIF image (1 MB maximum).</span>
+        @if (imageError === 'invalid') {
+          <span class="field-error" role="alert" i18n="@@products.imageTypeInvalid">Choose a supported image file.</span>
+        } @else if (imageError === 'tooLarge') {
+          <span class="field-error" role="alert" i18n="@@products.imageTooLarge">Choose an image smaller than 1 MB.</span>
+        } @else if (fieldInvalid('imageDataUrl')) {
+          <span class="field-error" role="alert" i18n="@@products.imageRequired">Choose an image.</span>
+        }
+      </div>
+    </section>
+
+    <aside class="form-card image-card">
+      <div class="image-preview">
+        @if (productForm.controls.imageDataUrl.value) {
+          <img [src]="productForm.controls.imageDataUrl.value" alt="" />
+        } @else {
+          <span i18n="@@products.imagePreview">Product image preview</span>
+        }
+      </div>
+      <div class="field">
+        <label for="embroidery-place" i18n="@@products.embroideryPlace">Embroidery place</label>
+        <select id="embroidery-place" formControlName="embroideryPlace">
+          <option value="NONE" i18n="@@products.embroideryNone">None</option>
+          <option value="FRONT_TOP_LEFT" i18n="@@products.embroideryFrontLeft">Front top left</option>
+          <option value="FRONT_TOP_RIGHT" i18n="@@products.embroideryFrontRight">Front top right</option>
+          <option value="LEFT_SLEEVE" i18n="@@products.embroideryLeftSleeve">Left sleeve</option>
+          <option value="RIGHT_SLEEVE" i18n="@@products.embroideryRightSleeve">Right sleeve</option>
+          <option value="BACK" i18n="@@products.embroideryBack">Back</option>
+        </select>
+      </div>
+    </aside>
+
+    @if (productId !== null) {
+      <section class="form-card availability-card">
+        <div>
+          <h2 i18n="@@products.availabilityTitle">Availability</h2>
+          <p i18n="@@products.availabilityDescription">An unavailable product cannot be added to a new order.</p>
+        </div>
+        <label class="availability-switch availability-switch-large">
+          <input
+            type="checkbox"
+            role="switch"
+            [checked]="active"
+            [disabled]="changingStatus"
+            i18n-aria-label="@@products.productAvailability"
+            aria-label="Product availability"
+            (change)="setActive($any($event.target))"
+          />
+          <span class="switch-track" aria-hidden="true"></span>
+          <span class="availability-text">
+            @if (active) {
+              <span i18n="@@products.availableInCatalog">Available in the client catalog</span>
+            } @else {
+              <span i18n="@@products.unavailableInCatalog">Unavailable in the client catalog</span>
+            }
+          </span>
+        </label>
+      </section>
+    }
+  </form>
+
+  @if (requestError) {
+    <p class="status-message error-message" role="alert" i18n="@@products.saveError">Could not save the product. Please try again.</p>
+  }
+  @if (statusChangeError) {
+    <p class="status-message error-message" role="alert" i18n="@@products.statusChangeError">Could not change the product status. Please try again.</p>
+  }
+}

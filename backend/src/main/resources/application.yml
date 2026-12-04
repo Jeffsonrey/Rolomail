@@ -3,10 +3,6 @@
 server:
   port: 8080
 
-app:
-  client:
-    allowed-origin: ${CLIENT_APP_ORIGIN:http://localhost:4200}
-
 geocoding:
   nominatim-url: ${GEOCODING_NOMINATIM_URL:https://nominatim.openstreetmap.org}
   user-agent: ${GEOCODING_USER_AGENT:RoloMail/1.0}
@@ -25,7 +21,15 @@ spring:
       # Flyway owns the schema; Hibernate only checks that the entities match it.
       ddl-auto: validate
   flyway:
-    locations: classpath:db/migration
+    # docker-compose.yml adds classpath:db/dev-seed (development accounts). Production keeps only the migrations.
+    locations: ${FLYWAY_LOCATIONS:classpath:db/migration}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Auth0 tenant that signs the tokens (trailing slash included) and the API the token must be meant for.
+          issuer-uri: ${AUTH0_ISSUER_URI}
+          audiences: ${AUTH0_AUDIENCE}
   mail:
     # Mailpit locally (port 1025, no login). Resend SMTP in production.
     host: ${MAIL_HOST:localhost}

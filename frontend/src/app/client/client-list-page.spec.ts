@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../app.routes';
+import { AccountService } from '../auth/account.service';
 import { Client } from './client.model';
 
 describe('ClientListPage', () => {
@@ -11,7 +12,12 @@ describe('ClientListPage', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AccountService, useValue: { current: async () => ({ role: 'SALES_REPRESENTATIVE' }) } },
+      ],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -20,7 +26,7 @@ describe('ClientListPage', () => {
 
   it('shows clients returned by the search endpoint', async () => {
     const harness = await RouterTestingHarness.create('/clients');
-    const request = http.expectOne('http://localhost:8080/clients?search=');
+    const request = http.expectOne('/api/clients?search=');
     request.flush([client()]);
     await harness.fixture.whenStable();
     harness.fixture.detectChanges();
@@ -31,7 +37,7 @@ describe('ClientListPage', () => {
 
   it('shows the empty state and the saved confirmation', async () => {
     const harness = await RouterTestingHarness.create('/clients?saved=1');
-    http.expectOne('http://localhost:8080/clients?search=').flush([]);
+    http.expectOne('/api/clients?search=').flush([]);
     await harness.fixture.whenStable();
     harness.fixture.detectChanges();
 
@@ -41,7 +47,7 @@ describe('ClientListPage', () => {
 
   it('shows a recoverable message when listing clients fails', async () => {
     const harness = await RouterTestingHarness.create('/clients');
-    http.expectOne('http://localhost:8080/clients?search=').flush({}, { status: 500, statusText: 'Server error' });
+    http.expectOne('/api/clients?search=').flush({}, { status: 500, statusText: 'Server error' });
     await harness.fixture.whenStable();
     harness.fixture.detectChanges();
 
@@ -50,13 +56,13 @@ describe('ClientListPage', () => {
 
   it('sends partial company-name searches', async () => {
     const harness = await RouterTestingHarness.create('/clients');
-    http.expectOne('http://localhost:8080/clients?search=').flush([]);
+    http.expectOne('/api/clients?search=').flush([]);
     await harness.fixture.whenStable();
     const input = harness.routeNativeElement?.querySelector<HTMLInputElement>('#client-search');
     input!.value = 'Acme';
     input!.dispatchEvent(new Event('input'));
     harness.fixture.detectChanges();
-    http.expectOne('http://localhost:8080/clients?search=Acme').flush([client()]);
+    http.expectOne('/api/clients?search=Acme').flush([client()]);
     await harness.fixture.whenStable();
     harness.fixture.detectChanges();
 

@@ -6,7 +6,7 @@ import { Client, ClientRequest } from './client.model';
 @Injectable({ providedIn: 'root' })
 export class ClientService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = 'http://localhost:8080/clients';
+  private readonly baseUrl = '/api/clients';
 
   search(search: string): Observable<Client[]> {
     const params = new HttpParams().set('search', search);

@@ -1,3 +1,4 @@
+import { accounts } from '../../fixtures/accounts';
 import { test, expect } from '../../fixtures/pages';
 
 type TestClient = Record<string, unknown> & {
@@ -18,27 +19,16 @@ type TestClient = Record<string, unknown> & {
   geocodingWarning: boolean;
 };
 
-test('Sales Representative adds, searches, updates, and validates a client', async ({ page, shellPage }) => {
+test('Sales Representative adds, searches, updates, and validates a client', async ({ page, loginPage }) => {
   const clients: TestClient[] = [];
   let nextId = 1;
-  const corsHeaders = {
-    'access-control-allow-origin': 'http://localhost:4200',
-    'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
-    'access-control-allow-headers': 'content-type, accept',
-  };
-
-  await page.route('http://localhost:8080/clients**', async (route) => {
+  await page.route(/\/api\/clients(?:[/?]|$)/, async (route) => {
     const request = route.request();
     const url = new URL(request.url());
-    if (request.method() === 'OPTIONS') {
-      await route.fulfill({ status: 200, headers: corsHeaders });
-      return;
-    }
-    if (request.method() === 'GET' && url.pathname === '/clients') {
+    if (request.method() === 'GET' && url.pathname === '/api/clients') {
       const search = (url.searchParams.get('search') ?? '').toLowerCase();
       await route.fulfill({
         status: 200,
-        headers: corsHeaders,
         contentType: 'application/json',
         body: JSON.stringify(clients.filter((client) => client.companyName.toLowerCase().includes(search))),
       });
@@ -47,7 +37,7 @@ test('Sales Representative adds, searches, updates, and validates a client', asy
     if (request.method() === 'GET') {
       const id = Number(url.pathname.split('/').at(-1));
       const client = clients.find((item) => item.id === id);
-      await route.fulfill({ status: client ? 200 : 404, headers: corsHeaders, contentType: 'application/json', body: JSON.stringify(client ?? {}) });
+      await route.fulfill({ status: client ? 200 : 404, contentType: 'application/json', body: JSON.stringify(client ?? {}) });
       return;
     }
 
@@ -57,7 +47,6 @@ test('Sales Representative adds, searches, updates, and validates a client', asy
     if (duplicate) {
       await route.fulfill({
         status: 409,
-        headers: corsHeaders,
         contentType: 'application/json',
         body: JSON.stringify({ code: 'duplicateEmail', fieldErrors: { email: 'duplicateEmail' } }),
       });
@@ -74,17 +63,19 @@ test('Sales Representative adds, searches, updates, and validates a client', asy
         geocodingWarning: false,
       };
       clients.push(client);
-      await route.fulfill({ status: 201, headers: corsHeaders, contentType: 'application/json', body: JSON.stringify(client) });
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(client) });
       return;
     }
 
     const id = Number(url.pathname.split('/').at(-1));
     const index = clients.findIndex((client) => client.id === id);
     clients[index] = { ...clients[index], ...body } as TestClient;
-    await route.fulfill({ status: 200, headers: corsHeaders, contentType: 'application/json', body: JSON.stringify(clients[index]) });
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(clients[index]) });
   });
 
-  await shellPage.goto('/clients/new');
+  await loginPage.signInAs(accounts.sales);
+  await loginPage.assertSignedInAs(accounts.sales);
+  await page.goto('/clients/new');
   await page.getByLabel('Company name').fill('Acme Construction');
   await page.getByLabel('Contact name').fill('Jordan Lee');
   await page.getByLabel('Email').fill('jordan@acme.ca');

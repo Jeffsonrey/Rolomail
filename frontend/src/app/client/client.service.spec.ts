@@ -17,14 +17,14 @@ describe('ClientService', () => {
 
   it('searches by company name', () => {
     service.search('Acme').subscribe((clients) => expect(clients).toEqual([]));
-    const request = http.expectOne('http://localhost:8080/clients?search=Acme');
+    const request = http.expectOne('/api/clients?search=Acme');
     expect(request.request.method).toBe('GET');
     request.flush([]);
   });
 
   it('loads a client by id', () => {
     service.get(12).subscribe((client) => expect(client.id).toBe(12));
-    const request = http.expectOne('http://localhost:8080/clients/12');
+    const request = http.expectOne('/api/clients/12');
     expect(request.request.method).toBe('GET');
     request.flush({ id: 12 });
   });
@@ -36,12 +36,12 @@ describe('ClientService', () => {
       description: null, approvedCredit: 0,
     };
     service.create(requestBody).subscribe((client) => expect(client.id).toBe(1));
-    const create = http.expectOne('http://localhost:8080/clients');
+    const create = http.expectOne('/api/clients');
     expect(create.request.method).toBe('POST');
     create.flush({ id: 1 });
 
     service.update(1, requestBody).subscribe((client) => expect(client.id).toBe(1));
-    const update = http.expectOne('http://localhost:8080/clients/1');
+    const update = http.expectOne('/api/clients/1');
     expect(update.request.method).toBe('PUT');
     update.flush({ id: 1 });
   });

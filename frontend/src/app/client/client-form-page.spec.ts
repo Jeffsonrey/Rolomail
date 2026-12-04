@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../app.routes';
+import { AccountService } from '../auth/account.service';
 import { Client, ClientRequest } from './client.model';
 
 describe('ClientFormPage', () => {
@@ -11,7 +12,12 @@ describe('ClientFormPage', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AccountService, useValue: { current: async () => ({ role: 'SALES_REPRESENTATIVE' }) } },
+      ],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -25,7 +31,7 @@ describe('ClientFormPage', () => {
 
     expect(harness.routeNativeElement?.textContent).toContain('Company name is required.');
     expect(harness.routeNativeElement?.textContent).toContain('Enter an amount of 0 or more.');
-    http.expectNone('http://localhost:8080/clients');
+    http.expectNone('/api/clients');
   });
 
   it('validates invalid email, province, postal code, credit precision, and text length', async () => {
@@ -44,14 +50,14 @@ describe('ClientFormPage', () => {
     expect(harness.routeNativeElement?.textContent).toContain('Enter a valid Canadian postal code.');
     expect(harness.routeNativeElement?.textContent).toContain('Enter an amount with up to two decimal places.');
     expect(harness.routeNativeElement?.textContent).toContain('This value is too long.');
-    http.expectNone('http://localhost:8080/clients');
+    http.expectNone('/api/clients');
   });
 
   it('creates a client and shows the geocoding warning when no coordinates were found', async () => {
     const harness = await RouterTestingHarness.create('/clients/new');
     setFields(harness, { approvedCredit: '0.00' });
     submit(harness);
-    const request = http.expectOne('http://localhost:8080/clients');
+    const request = http.expectOne('/api/clients');
     expect(request.request.method).toBe('POST');
     const body = request.request.body as ClientRequest;
     expect(body.companyName).toBe('Acme Construction');
@@ -60,7 +66,7 @@ describe('ClientFormPage', () => {
     expect(body.approvedCredit).toBe(0);
     request.flush({ ...client(), id: 7, geocodingWarning: true }, { status: 201, statusText: 'Created' });
     await harness.fixture.whenStable();
-    http.expectOne('http://localhost:8080/clients/7').flush({ ...client(), id: 7, geocodingWarning: true });
+    http.expectOne('/api/clients/7').flush({ ...client(), id: 7, geocodingWarning: true });
     await harness.fixture.whenStable();
     harness.fixture.detectChanges();
 
@@ -72,7 +78,7 @@ describe('ClientFormPage', () => {
     const harness = await RouterTestingHarness.create('/clients/new');
     setFields(harness);
     submit(harness);
-    http.expectOne('http://localhost:8080/clients').flush(
+    http.expectOne('/api/clients').flush(
       { code: 'duplicateEmail', fieldErrors: { email: 'duplicateEmail' } },
       { status: 409, statusText: 'Conflict' },
     );
@@ -86,7 +92,7 @@ describe('ClientFormPage', () => {
     const harness = await RouterTestingHarness.create('/clients/new');
     setFields(harness);
     submit(harness);
-    http.expectOne('http://localhost:8080/clients').flush(
+    http.expectOne('/api/clients').flush(
       { code: 'validationFailed', fieldErrors: { companyName: 'required' } },
       { status: 400, statusText: 'Bad request' },
     );
@@ -96,7 +102,7 @@ describe('ClientFormPage', () => {
 
     setFields(harness, { companyName: 'Acme Updated' });
     submit(harness);
-    http.expectOne('http://localhost:8080/clients').flush({}, { status: 500, statusText: 'Server error' });
+    http.expectOne('/api/clients').flush({}, { status: 500, statusText: 'Server error' });
     await harness.fixture.whenStable();
     harness.fixture.detectChanges();
     expect(harness.routeNativeElement?.textContent).toContain('Client could not be saved. Please try again.');
@@ -104,12 +110,12 @@ describe('ClientFormPage', () => {
 
   it('loads and updates an existing client while retaining its standard price level', async () => {
     const harness = await RouterTestingHarness.create('/clients/8');
-    http.expectOne('http://localhost:8080/clients/8').flush(client(8));
+    http.expectOne('/api/clients/8').flush(client(8));
     await harness.fixture.whenStable();
     harness.fixture.detectChanges();
     setFields(harness, { companyName: 'Acme Updated' });
     submit(harness);
-    const request = http.expectOne('http://localhost:8080/clients/8');
+    const request = http.expectOne('/api/clients/8');
     expect(request.request.method).toBe('PUT');
     expect((request.request.body as ClientRequest).companyName).toBe('Acme Updated');
     request.flush({ ...client(8), companyName: 'Acme Updated' });
@@ -121,7 +127,7 @@ describe('ClientFormPage', () => {
 
   it('shows a not-found message for an unknown client', async () => {
     const harness = await RouterTestingHarness.create('/clients/999');
-    http.expectOne('http://localhost:8080/clients/999').flush({}, { status: 404, statusText: 'Not found' });
+    http.expectOne('/api/clients/999').flush({}, { status: 404, statusText: 'Not found' });
     await harness.fixture.whenStable();
     harness.fixture.detectChanges();
 

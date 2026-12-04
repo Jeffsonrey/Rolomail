@@ -1,16 +1,34 @@
 import { Component, inject } from '@angular/core';
-import { RouterLink, RouterOutlet } from '@angular/router';
-import { LanguageService } from './i18n/language.service';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Account, HOME_BY_ROLE, roleLabel } from './auth/account';
+import { AccountService } from './auth/account.service';
+import { LanguageSwitch } from './i18n/language-switch';
 
-/** Empty shell: header with the language switch, then the routed page. Styling comes from Figma (ROL-12+). */
+/** Shared shell: the top bar of every page (brand, language switch, and the signed-in person). */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, LanguageSwitch],
   templateUrl: './app.html',
+  styleUrl: './app.css',
 })
 export class App {
-  protected readonly language = inject(LanguageService);
+  protected readonly account = inject(AccountService).account;
+  protected readonly roleLabel = roleLabel;
 
-  /** Each language is named in itself, so this label is the same in EN and FR. */
-  protected readonly languageNames = { en: 'English', fr: 'Français' } as const;
+  protected home(account: Account): string {
+    return HOME_BY_ROLE[account.role];
+  }
+
+  protected seesCatalog(account: Account): boolean {
+    return account.role === 'BUSINESS_CLIENT' || account.role === 'SALES_REPRESENTATIVE';
+  }
+
+  protected initials(name: string): string {
+    return name
+      .split(' ')
+      .map((part) => part[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase();
+  }
 }
