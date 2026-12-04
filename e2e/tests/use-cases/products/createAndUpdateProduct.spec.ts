@@ -1,6 +1,9 @@
-import { test, expect } from '@playwright/test';
+import { accounts } from '../../fixtures/accounts';
+import { test, expect } from '../../fixtures/pages';
 
-test('creates a product with an image and then updates it', async ({ page }) => {
+// Products are for signed-in sales representatives (ROL-12), so each test signs in first.
+
+test('creates a product with an image and then updates it', async ({ page, loginPage }) => {
   let product: {
     id: number;
     name: string;
@@ -31,6 +34,8 @@ test('creates a product with an image and then updates it', async ({ page }) => 
     }
   });
 
+  await loginPage.signInAs(accounts.sales);
+  await loginPage.assertSignedInAs(accounts.sales);
   await page.goto('/products');
   await page.getByRole('link', { name: 'Add product' }).click();
   await page.getByLabel('Name').fill('Polo shirt');
@@ -55,7 +60,7 @@ test('creates a product with an image and then updates it', async ({ page }) => 
   await expect(page.getByRole('link', { name: /Updated polo shirt/ })).toBeVisible();
 });
 
-test('shows a conflict when creating a duplicate style number', async ({ page }) => {
+test('shows a conflict when creating a duplicate style number', async ({ page, loginPage }) => {
   await page.route('**/api/products**', async (route) => {
     if (route.request().method() === 'POST') {
       await route.fulfill({
@@ -67,6 +72,8 @@ test('shows a conflict when creating a duplicate style number', async ({ page })
     }
   });
 
+  await loginPage.signInAs(accounts.sales);
+  await loginPage.assertSignedInAs(accounts.sales);
   await page.goto('/products');
   await page.getByRole('link', { name: 'Add product' }).click();
   await page.getByLabel('Name').fill('Polo shirt');
@@ -84,7 +91,7 @@ test('shows a conflict when creating a duplicate style number', async ({ page })
   await expect(page.getByText('this product already exists.')).toBeVisible();
 });
 
-test('deactivates and reactivates a product', async ({ page }) => {
+test('deactivates and reactivates a product', async ({ page, loginPage }) => {
   let product = {
     id: 1,
     name: 'Polo shirt',
@@ -107,6 +114,8 @@ test('deactivates and reactivates a product', async ({ page }) => {
     }
   });
 
+  await loginPage.signInAs(accounts.sales);
+  await loginPage.assertSignedInAs(accounts.sales);
   await page.goto('/products');
   const availabilitySwitch = page.getByRole('switch', { name: 'Product availability' });
   await availabilitySwitch.uncheck();
