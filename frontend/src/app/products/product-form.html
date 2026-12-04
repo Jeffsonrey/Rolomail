@@ -94,9 +94,20 @@
       </div>
 
       <div class="field">
-        <label for="sizes" i18n="@@products.sizesTitle">Sizes</label>
-        <input id="sizes" type="text" formControlName="sizesText" placeholder="S, M, L, XL, 2XL" />
-        @if (fieldInvalid('sizesText')) {
+        <label id="sizes-label" i18n="@@products.sizesTitle">Sizes</label>
+        <div class="size-toggle-bar" role="group" aria-labelledby="sizes-label">
+          @for (size of sizeOptions; track size) {
+            <button
+              class="size-toggle"
+              [attr.data-size]="size"
+              type="button"
+              [class.selected]="isSizeSelected(size)"
+              [attr.aria-pressed]="isSizeSelected(size)"
+              (click)="toggleSize(size)"
+            >{{ size }}</button>
+          }
+        </div>
+        @if (sizesRequired && submitted) {
           <span class="field-error" role="alert" i18n="@@products.sizesRequired">Add at least one size.</span>
         }
       </div>
@@ -141,8 +152,8 @@
       <div class="field">
         <label for="size-price-0" i18n="@@products.extraPrice">Extra price for oversized sizes (CAD)</label>
         <input id="size-price-0" type="number" min="0" step="0.01"
-               [formControl]="productForm.controls.sizes.controls[0].controls.extraPrice" />
-        @if (productForm.controls.sizes.controls[0].controls.extraPrice.invalid && (submitted || productForm.controls.sizes.controls[0].controls.extraPrice.touched)) {
+               formControlName="sizeExtraPrice" />
+        @if (fieldInvalid('sizeExtraPrice')) {
           <span class="field-error" role="alert" i18n="@@products.extraPriceInvalid">Price cannot be below 0.</span>
         }
       </div>

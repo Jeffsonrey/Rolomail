@@ -40,7 +40,7 @@ test('creates a product with an image and then updates it', async ({ page }) => 
   await page.getByLabel('Style number').fill('PS-101');
   await page.getByLabel('Category').selectOption('TOPS');
   await page.getByLabel('Base price (CAD)').fill('24.00');
-  await page.getByLabel('Sizes').fill('M');
+  await page.locator('[data-size="M"]').click();
   await page.getByLabel('Colours').fill('Blue');
   await page.getByLabel(/Extra price/).fill('0');
   await page.getByLabel('Standard discount (%)').fill('10');
@@ -80,7 +80,7 @@ test('shows a conflict when creating a duplicate style number', async ({ page })
   await page.getByLabel('Style number').fill('PS-101');
   await page.getByLabel('Category').selectOption('TOPS');
   await page.getByLabel('Base price (CAD)').fill('24.00');
-  await page.getByLabel('Sizes').fill('M');
+  await page.locator('[data-size="M"]').click();
   await page.getByLabel('Colours').fill('Blue');
   await page.getByLabel(/Extra price/).fill('0');
   await page.getByLabel('Standard discount (%)').fill('10');

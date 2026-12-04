@@ -51,11 +51,20 @@ describe('ProductForm', () => {
     setValue(fixture, '#style-number', 'PS-101');
     setValue(fixture, '#category', 'TOPS');
     setValue(fixture, '#base-price', '24.00');
-    setValue(fixture, '#sizes', 'M');
+    selectSizes(fixture, 'M');
     setValue(fixture, '#colours', 'Blue');
-    setValue(fixture, '#size-price-0', '0');
     setValue(fixture, '#standard-discount', '10');
     setValue(fixture, '#image', 'data:image/png;base64,abc');
+  }
+
+  function selectSizes(fixture: ReturnType<typeof createForm>, ...sizes: string[]): void {
+    const buttons: HTMLButtonElement[] = Array.from(fixture.nativeElement.querySelectorAll('.size-toggle'));
+    for (const button of buttons) {
+      if (sizes.includes(button.dataset['size'] ?? '') !== button.classList.contains('selected')) {
+        button.click();
+      }
+    }
+    fixture.detectChanges();
   }
 
   function submit(fixture: ReturnType<typeof createForm>): void {
@@ -137,7 +146,7 @@ describe('ProductForm', () => {
     setValue(fixture, '#style-number', 'PS-101');
     setValue(fixture, '#category', 'TOPS');
     setValue(fixture, '#base-price', '24.00');
-    setValue(fixture, '#sizes', 'M');
+    selectSizes(fixture, 'M');
     setValue(fixture, '#colours', 'Blue');
     setValue(fixture, '#image', 'data:image/png;base64,abc');
 
@@ -164,7 +173,7 @@ describe('ProductForm', () => {
     const fixture = createForm();
     fixture.detectChanges();
     setValue(fixture, '#name', 'Updated polo shirt');
-    setValue(fixture, '#sizes', 'M, XL');
+    selectSizes(fixture, 'M', 'XL');
     setValue(fixture, '#colours', 'Blue, Red');
     setValue(fixture, '#size-price-0', '4');
     setValue(fixture, '#standard-discount', '15');
@@ -186,6 +195,23 @@ describe('ProductForm', () => {
       colours: ['Blue', 'Red'],
       standardDiscount: 15,
     });
+  });
+
+  it('lets an existing product with no saved sizes select a size and update', () => {
+    routeId = '3';
+    api.get.mockReturnValue(of({ ...savedProduct, sizes: [] }));
+    const fixture = createForm();
+    fixture.detectChanges();
+
+    setValue(fixture, '#name', 'Updated polo shirt');
+    selectSizes(fixture, 'M');
+    submit(fixture);
+
+    expect(api.update).toHaveBeenCalledWith(
+      3,
+      expect.objectContaining({ sizes: [{ name: 'M', extraPrice: 0 }] }),
+    );
+    expect(fixture.nativeElement.textContent).not.toContain('Add at least one size.');
   });
 
   it('changes availability with a switch when updating a product', () => {

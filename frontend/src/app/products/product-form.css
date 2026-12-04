@@ -90,6 +90,21 @@ p { color: #716664; margin: 4px 0 0; }
 .availability-switch input:disabled + .switch-track { cursor: wait; opacity: .65; }
 .availability-switch-large { gap: 12px; }
 .availability-text { color: #716664; font-weight: 600; }
+.size-toggle-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+.size-toggle {
+  background: #f8f6f5;
+  border: 1px solid #9a8d88;
+  border-radius: 12px;
+  color: #201918;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  min-height: 48px;
+  min-width: 48px;
+  padding: 0 14px;
+}
+.size-toggle.selected { background: #201918; border-color: #201918; color: white; }
+.size-toggle:focus-visible { outline: 3px solid rgb(223 59 0 / 30%); outline-offset: 2px; }
 .variants-card { grid-column: 1 / -1; }
 .variants-heading { align-items: end; display: flex; justify-content: space-between; margin-bottom: 18px; }
 .variants-heading h2, .variants-card h3 { margin: 0 0 4px; }
