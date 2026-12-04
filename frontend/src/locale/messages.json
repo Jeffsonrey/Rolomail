@@ -71,6 +71,22 @@
     "products.embroideryLeftSleeve": "Left sleeve",
     "products.embroideryRightSleeve": "Right sleeve",
     "products.embroideryBack": "Back",
-    "products.saveError": "Could not save the product. Please try again."
+    "products.saveError": "Could not save the product. Please try again.",
+    "products.variantsTitle": "Sizes and colours",
+    "products.variantsDescription": "Set the variants available for this product.",
+    "products.standardDiscount": "Standard discount (%)",
+    "products.discountInvalid": "Discount must be between 0 and 100.",
+    "products.sizesTitle": "Sizes",
+    "products.size": "Size",
+    "products.sizeRequired": "Enter a size.",
+    "products.extraPrice": "Extra price (CAD)",
+    "products.extraPriceInvalid": "Price cannot be below 0.",
+    "products.removeSize": "Remove size",
+    "products.sizesRequired": "Add at least one size.",
+    "products.addSize": "+ Add size",
+    "products.coloursTitle": "Colours",
+    "products.colourPlaceholder": "Colour",
+    "products.removeColour": "Remove colour",
+    "products.addColour": "+ Add colour"
   }
 }

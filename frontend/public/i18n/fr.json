@@ -71,6 +71,22 @@
     "products.embroideryLeftSleeve": "Manche gauche",
     "products.embroideryRightSleeve": "Manche droite",
     "products.embroideryBack": "Dos",
-    "products.saveError": "Impossible d'enregistrer le produit. Veuillez réessayer."
+    "products.saveError": "Impossible d'enregistrer le produit. Veuillez réessayer.",
+    "products.variantsTitle": "Tailles et couleurs",
+    "products.variantsDescription": "Définissez les variantes disponibles pour ce produit.",
+    "products.standardDiscount": "Remise standard (%)",
+    "products.discountInvalid": "La remise doit être comprise entre 0 et 100.",
+    "products.sizesTitle": "Tailles",
+    "products.size": "Taille",
+    "products.sizeRequired": "Saisissez une taille.",
+    "products.extraPrice": "Prix supplémentaire (CAD)",
+    "products.extraPriceInvalid": "Le prix ne peut pas être inférieur à 0.",
+    "products.removeSize": "Supprimer la taille",
+    "products.sizesRequired": "Ajoutez au moins une taille.",
+    "products.addSize": "+ Ajouter une taille",
+    "products.coloursTitle": "Couleurs",
+    "products.colourPlaceholder": "Couleur",
+    "products.removeColour": "Supprimer la couleur",
+    "products.addColour": "+ Ajouter une couleur"
   }
 }

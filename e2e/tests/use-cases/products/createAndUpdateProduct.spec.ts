@@ -9,6 +9,9 @@ test('creates a product with an image and then updates it', async ({ page }) => 
     basePrice: number;
     imageDataUrl: string;
     embroideryPlace: string;
+    sizes: { name: string; extraPrice: number }[];
+    colours: string[];
+    standardDiscount: number;
     active: boolean;
   } | null = null;
 
@@ -37,6 +40,10 @@ test('creates a product with an image and then updates it', async ({ page }) => 
   await page.getByLabel('Style number').fill('PS-101');
   await page.getByLabel('Category').selectOption('TOPS');
   await page.getByLabel('Base price (CAD)').fill('24.00');
+  await page.getByLabel('Sizes').fill('M');
+  await page.getByLabel('Colours').fill('Blue');
+  await page.getByLabel(/Extra price/).fill('0');
+  await page.getByLabel('Standard discount (%)').fill('10');
   await page.getByLabel('Embroidery place').selectOption('FRONT_TOP_LEFT');
   await page.locator('#image').setInputFiles({
     name: 'shirt.png',
@@ -73,6 +80,10 @@ test('shows a conflict when creating a duplicate style number', async ({ page })
   await page.getByLabel('Style number').fill('PS-101');
   await page.getByLabel('Category').selectOption('TOPS');
   await page.getByLabel('Base price (CAD)').fill('24.00');
+  await page.getByLabel('Sizes').fill('M');
+  await page.getByLabel('Colours').fill('Blue');
+  await page.getByLabel(/Extra price/).fill('0');
+  await page.getByLabel('Standard discount (%)').fill('10');
   await page.getByLabel('Embroidery place').selectOption('FRONT_TOP_LEFT');
   await page.locator('#image').setInputFiles({
     name: 'shirt.png',
@@ -93,6 +104,9 @@ test('deactivates and reactivates a product', async ({ page }) => {
     basePrice: 24,
     imageDataUrl: 'data:image/png;base64,abc',
     embroideryPlace: 'FRONT_TOP_LEFT',
+    sizes: [{ name: 'M', extraPrice: 0 }],
+    colours: ['Blue'],
+    standardDiscount: 10,
     active: true,
   };
 

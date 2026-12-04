@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ProductInput, ProductService } from './product.service';
 
@@ -27,6 +27,18 @@ export class ProductForm implements OnInit {
     basePrice: ['', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/), Validators.min(0.01)]],
     imageDataUrl: ['', Validators.required],
     embroideryPlace: ['NONE', Validators.required],
+    sizes: this.formBuilder.array([
+      this.formBuilder.nonNullable.group({
+        name: ['M'],
+        extraPrice: ['0', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/), Validators.min(0)]],
+      }),
+    ], [Validators.required]),
+    colours: this.formBuilder.nonNullable.array<FormControl<string>>([
+      this.formBuilder.nonNullable.control(''),
+    ]),
+    sizesText: ['M', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(200)]],
+    coloursText: ['Blue', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(200)]],
+    standardDiscount: ['0', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/), Validators.min(0), Validators.max(100)]],
   });
   protected productId: number | null = null;
   protected loading = false;
@@ -58,7 +70,21 @@ export class ProductForm implements OnInit {
           basePrice: String(product.basePrice),
           imageDataUrl: product.imageDataUrl,
           embroideryPlace: product.embroideryPlace,
+          standardDiscount: String(product.standardDiscount),
         });
+        this.productForm.controls.sizes.clear();
+        for (const size of product.sizes.length ? product.sizes : [{ name: '', extraPrice: 0 }]) {
+          this.productForm.controls.sizes.push(this.formBuilder.nonNullable.group({
+            name: [size.name, [Validators.required, Validators.pattern(/\S/), Validators.maxLength(40)]],
+            extraPrice: [String(size.extraPrice), [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/), Validators.min(0)]],
+          }));
+        }
+        this.productForm.controls.sizesText.setValue(product.sizes.map((size) => size.name).join(', '));
+        this.productForm.controls.colours.clear();
+        for (const colour of product.colours.length ? product.colours : ['']) {
+          this.productForm.controls.colours.push(this.formBuilder.nonNullable.control(colour));
+        }
+        this.productForm.controls.coloursText.setValue(product.colours.join(', '));
         this.loading = false;
         this.changeDetector.markForCheck();
       },
@@ -131,6 +157,25 @@ export class ProductForm implements OnInit {
     });
   }
 
+  protected addSize(): void {
+    this.productForm.controls.sizes.push(this.formBuilder.nonNullable.group({
+      name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(40)]],
+      extraPrice: ['0', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/), Validators.min(0)]],
+    }));
+  }
+
+  protected removeSize(index: number): void {
+    this.productForm.controls.sizes.removeAt(index);
+  }
+
+  protected addColour(): void {
+    this.productForm.controls.colours.push(this.formBuilder.nonNullable.control('', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(40)]));
+  }
+
+  protected removeColour(index: number): void {
+    this.productForm.controls.colours.removeAt(index);
+  }
+
   protected save(): void {
     this.submitted = true;
     this.requestError = false;
@@ -141,9 +186,26 @@ export class ProductForm implements OnInit {
     }
 
     const values = this.productForm.getRawValue();
+    const sizeNames = [...new Set(
+      values.sizesText.split(',').map((size) => size.trim()).filter((size) => size.length > 0),
+    )];
+    const extraPrice = values.sizes[0]?.extraPrice ?? '0';
+    const colours = [...new Set(
+      values.coloursText.split(',').map((colour) => colour.trim()).filter((colour) => colour.length > 0),
+    )];
     const product: ProductInput = {
-      ...values,
+      name: values.name,
+      styleNumber: values.styleNumber,
+      category: values.category,
       basePrice: Number(values.basePrice),
+      imageDataUrl: values.imageDataUrl,
+      embroideryPlace: values.embroideryPlace,
+      standardDiscount: Number(values.standardDiscount),
+      sizes: sizeNames.map((name) => ({
+        name,
+        extraPrice: Number(extraPrice),
+      })),
+      colours,
     };
     this.saving = true;
     // The same form handles both creation and editing; the route determines which API operation to use.

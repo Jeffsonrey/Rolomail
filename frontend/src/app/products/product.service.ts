@@ -10,6 +10,9 @@ export interface Product {
   basePrice: number;
   imageDataUrl: string;
   embroideryPlace: string;
+  sizes: { name: string; extraPrice: number }[];
+  colours: string[];
+  standardDiscount: number;
   active: boolean;
 }
 

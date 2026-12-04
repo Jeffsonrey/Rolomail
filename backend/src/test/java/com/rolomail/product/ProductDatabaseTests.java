@@ -79,7 +79,10 @@ class ProductDatabaseTests {
                   "category": "TOPS",
                   "basePrice": 24.00,
                   "imageDataUrl": "data:image/png;base64,abc",
-                  "embroideryPlace": "FRONT_TOP_LEFT"
+                  "embroideryPlace": "FRONT_TOP_LEFT",
+                  "sizes": [{"name":"M","extraPrice":0}],
+                  "colours": ["Blue"],
+                  "standardDiscount": 10
                 }
                 """.formatted(styleNumber);
     }

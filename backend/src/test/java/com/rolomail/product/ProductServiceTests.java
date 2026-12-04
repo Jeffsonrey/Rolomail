@@ -57,9 +57,19 @@ class ProductServiceTests {
         when(products.existsByStyleNumberIgnoreCaseAndIdNot("PS-101", 3L)).thenReturn(false);
         when(products.save(product)).thenReturn(product);
 
-        ProductResponse response = service.update(3L, request("PS-101"));
+        ProductRequest variantRequest = new ProductRequest(
+                "Polo shirt", "PS-101", "TOPS", new BigDecimal("24.00"),
+                "data:image/png;base64,abc", "FRONT_TOP_LEFT",
+                List.of(new ProductRequest.SizeVariantRequest("XL", new BigDecimal("4.00"))),
+                List.of("Blue", "Red"), new BigDecimal("15.00"));
+
+        ProductResponse response = service.update(3L, variantRequest);
 
         assertThat(response.name()).isEqualTo("Polo shirt");
+        assertThat(response.sizes()).containsExactly(
+                new ProductRequest.SizeVariantRequest("XL", new BigDecimal("4.00")));
+        assertThat(response.colours()).containsExactly("Blue", "Red");
+        assertThat(response.standardDiscount()).isEqualByComparingTo("15.00");
         verify(products).existsByStyleNumberIgnoreCaseAndIdNot("PS-101", 3L);
     }
 

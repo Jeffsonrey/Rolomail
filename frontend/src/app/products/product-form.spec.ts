@@ -15,6 +15,9 @@ const savedProduct: Product = {
   basePrice: 24,
   imageDataUrl: 'data:image/png;base64,abc',
   embroideryPlace: 'FRONT_TOP_LEFT',
+  sizes: [{ name: 'M', extraPrice: 0 }],
+  colours: ['Blue'],
+  standardDiscount: 10,
   active: true,
 };
 
@@ -48,6 +51,10 @@ describe('ProductForm', () => {
     setValue(fixture, '#style-number', 'PS-101');
     setValue(fixture, '#category', 'TOPS');
     setValue(fixture, '#base-price', '24.00');
+    setValue(fixture, '#sizes', 'M');
+    setValue(fixture, '#colours', 'Blue');
+    setValue(fixture, '#size-price-0', '0');
+    setValue(fixture, '#standard-discount', '10');
     setValue(fixture, '#image', 'data:image/png;base64,abc');
   }
 
@@ -107,6 +114,9 @@ describe('ProductForm', () => {
       basePrice: 24,
       imageDataUrl: 'data:image/png;base64,abc',
       embroideryPlace: 'NONE',
+      sizes: [{ name: 'M', extraPrice: 0 }],
+      colours: ['Blue'],
+      standardDiscount: 10,
     });
     expect(fixture.nativeElement.textContent).toContain('this product already exists.');
   });
@@ -121,16 +131,61 @@ describe('ProductForm', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Could not save the product.');
   });
 
+  it('saves with the default zero extra price without extra interaction', () => {
+    const fixture = createForm();
+    setValue(fixture, '#name', 'Polo shirt');
+    setValue(fixture, '#style-number', 'PS-101');
+    setValue(fixture, '#category', 'TOPS');
+    setValue(fixture, '#base-price', '24.00');
+    setValue(fixture, '#sizes', 'M');
+    setValue(fixture, '#colours', 'Blue');
+    setValue(fixture, '#image', 'data:image/png;base64,abc');
+
+    submit(fixture);
+
+    expect(api.create).toHaveBeenCalledOnce();
+    expect(api.create.mock.calls[0][0].sizes[0].extraPrice).toBe(0);
+  });
+
+  it('shows discount and extra price validation messages', () => {
+    const fixture = createForm();
+    fillRequiredFields(fixture);
+    setValue(fixture, '#size-price-0', '-1');
+    setValue(fixture, '#standard-discount', '101');
+
+    submit(fixture);
+
+    expect(fixture.nativeElement.textContent).toContain('Discount must be between 0 and 100.');
+    expect(fixture.nativeElement.textContent).toContain('Price cannot be below 0.');
+  });
+
   it('loads an existing product and submits edits using PUT', () => {
     routeId = '3';
     const fixture = createForm();
     fixture.detectChanges();
     setValue(fixture, '#name', 'Updated polo shirt');
+    setValue(fixture, '#sizes', 'M, XL');
+    setValue(fixture, '#colours', 'Blue, Red');
+    setValue(fixture, '#size-price-0', '4');
+    setValue(fixture, '#standard-discount', '15');
 
     submit(fixture);
 
     expect(api.get).toHaveBeenCalledWith(3);
-    expect(api.update).toHaveBeenCalledWith(3, expect.objectContaining({ name: 'Updated polo shirt' }));
+    expect(api.update).toHaveBeenCalledWith(3, {
+      name: 'Updated polo shirt',
+      styleNumber: 'PS-101',
+      category: 'TOPS',
+      basePrice: 24,
+      imageDataUrl: 'data:image/png;base64,abc',
+      embroideryPlace: 'FRONT_TOP_LEFT',
+      sizes: [
+        { name: 'M', extraPrice: 4 },
+        { name: 'XL', extraPrice: 4 },
+      ],
+      colours: ['Blue', 'Red'],
+      standardDiscount: 15,
+    });
   });
 
   it('changes availability with a switch when updating a product', () => {

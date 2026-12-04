@@ -134,6 +134,27 @@ class ProductControllerTests {
     }
 
     @Test
+    void rejectsMissingSizesAndInvalidVariantPricing() throws Exception {
+        String missingSize = validRequest().replace(
+                "\"sizes\": [{\"name\":\"M\",\"extraPrice\":0}],",
+                "\"sizes\": [],");
+        mvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(missingSize))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.sizes").value("Add at least one size."));
+
+        String invalidRules = validRequest()
+                .replace("\"standardDiscount\": 10", "\"standardDiscount\": 101")
+                .replace("\"extraPrice\":0", "\"extraPrice\":-1");
+        mvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidRules))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.standardDiscount").value("Discount must be between 0 and 100."));
+    }
+
+    @Test
     void rejectsImageDataLargerThanOneMegabyte() throws Exception {
         String oversizedImage = validRequest().replace(
                 "data:image/png;base64,abc",
@@ -160,7 +181,10 @@ class ProductControllerTests {
                   "category": "TOPS",
                   "basePrice": 24.00,
                   "imageDataUrl": "data:image/png;base64,abc",
-                  "embroideryPlace": "FRONT_TOP_LEFT"
+                  "embroideryPlace": "FRONT_TOP_LEFT",
+                  "sizes": [{"name":"M","extraPrice":0}],
+                  "colours": ["Blue"],
+                  "standardDiscount": 10
                 }
                 """;
     }
