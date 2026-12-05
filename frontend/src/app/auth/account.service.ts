@@ -26,7 +26,7 @@ export class AccountService {
   /** The signed-in account, or null. Shown in the top bar. */
   readonly account = this.signedIn.asReadonly();
 
-  /** True while a refused account is being signed out of Auth0, so that no page opens meanwhile. */
+  /** True while the person is being signed out of Auth0, so that no page opens meanwhile. */
   signingOut = false;
 
   /** Asks the server once, then remembers the answer. Null when nobody (allowed) is signed in. */
@@ -75,10 +75,25 @@ export class AccountService {
     }
   }
 
-  /** Ends the Auth0 session too, otherwise the next "Sign in" would let the same person straight back in. */
+  /** "Log out" in the user menu. */
+  signOut(): void {
+    this.window.sessionStorage.removeItem(SIGN_IN_PROBLEM_KEY);
+    this.endSession();
+  }
+
   private signOutBecause(problem: SignInProblem): void {
-    this.signingOut = true;
     this.window.sessionStorage.setItem(SIGN_IN_PROBLEM_KEY, problem);
+    this.endSession();
+  }
+
+  /**
+   * Forgets the account and role here. The Auth0 SDK then deletes the stored tokens and sends the browser to
+   * Auth0, which ends its own session (otherwise the next "Sign in" would let the same person straight back in)
+   * and comes back to the login page. The API keeps no session, so there is nothing to end there.
+   */
+  private endSession(): void {
+    this.signingOut = true;
+    this.signedIn.set(null);
     this.auth0.logout({ logoutParams: { returnTo: `${this.window.location.origin}/login` } }).subscribe();
   }
 }

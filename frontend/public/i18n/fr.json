@@ -71,6 +71,7 @@
     "products.saveError": "Impossible d'enregistrer le produit. Veuillez réessayer.",
     "nav.home": "Accueil",
     "nav.catalog": "Catalogue",
+    "userMenu.logOut": "Se déconnecter",
     "role.businessClient": "Client entreprise",
     "role.salesRepresentative": "Représentant des ventes",
     "role.embroideryEmployee": "Employé de broderie",

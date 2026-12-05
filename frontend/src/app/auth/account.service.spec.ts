@@ -117,6 +117,44 @@ describe('AccountService', () => {
     expect(auth0.loginCalls).toEqual([{ authorizationParams: { ui_locales: 'fr-CA fr' } }]);
   });
 
+  describe('signOut (RM-ACC-02 Log out)', () => {
+    async function signedInService(): Promise<AccountService> {
+      const service = createService(true);
+      const loading = service.current();
+      await vi.waitFor(() => http.expectOne('/api/me').flush(SALES));
+      await loading;
+      return service;
+    }
+
+    it('forgets the account and role, and ends the Auth0 session with a return to the login page', async () => {
+      const service = await signedInService();
+
+      service.signOut();
+
+      expect(service.account()).toBeNull();
+      expect(service.signingOut).toBe(true);
+      expect(auth0.logoutCalls).toEqual([{ logoutParams: { returnTo: `${location.origin}/login` } }]);
+    });
+
+    it('clears an old sign-in problem, so the login page shows no warning', async () => {
+      const service = await signedInService();
+      sessionStorage.setItem(SIGN_IN_PROBLEM_KEY, 'deactivated');
+
+      service.signOut();
+
+      expect(service.signInProblem()).toBeNull();
+    });
+
+    it('gives no account any more after logout, without asking the server again', async () => {
+      const service = await signedInService();
+
+      service.signOut();
+
+      expect(await service.current()).toBeNull();
+      http.expectNone('/api/me');
+    });
+  });
+
   it('ignores an unknown sign-in problem', () => {
     const service = createService(false);
     sessionStorage.setItem(SIGN_IN_PROBLEM_KEY, 'something-else');

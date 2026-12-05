@@ -5,6 +5,7 @@
     "app.mainNavigation": "Main navigation",
     "nav.home": "Home",
     "nav.catalog": "Catalog",
+    "userMenu.logOut": "Log out",
     "role.businessClient": "Business Client",
     "role.salesRepresentative": "Sales Representative",
     "role.embroideryEmployee": "Embroidery Employee",
