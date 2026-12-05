@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { ADMIN, CLIENT, EMBROIDERY, SALES, fakeAccounts } from '../testing/fake-auth0';
+import { AccountManagementService } from './accounts/account-management.service';
 import { App } from './app';
 import { routes } from './app.routes';
 import { Account } from './auth/account';
@@ -21,6 +22,7 @@ describe('App shell', () => {
         { provide: RELOAD_PAGE, useValue: () => {} },
         { provide: AccountService, useValue: fakeAccounts(account) },
         { provide: ProductService, useValue: { list: () => of([]) } },
+        { provide: AccountManagementService, useValue: { companies: () => of([]) } },
       ],
     });
   }
@@ -68,6 +70,15 @@ describe('App shell', () => {
       const embroidery = await renderShell(EMBROIDERY);
       expect(embroidery.querySelector('nav a[href="/products"]')).toBeNull();
     });
+
+    it('links account creation for the administrator only', async () => {
+      const admin = await renderShell(ADMIN);
+      expect(admin.querySelector('nav a[href="/admin/accounts/new"]')?.textContent).toBe('Create account');
+
+      TestBed.resetTestingModule();
+      const sales = await renderShell(SALES);
+      expect(sales.querySelector('nav a[href="/admin/accounts/new"]')).toBeNull();
+    });
   });
 
   describe('pages', () => {
@@ -100,6 +111,12 @@ describe('App shell', () => {
 
     it('opens the catalog for a business client', async () => {
       expect((await open('/products', CLIENT)).heading).toBe('Catalog');
+    });
+
+    it('lets only the administrator create accounts', async () => {
+      expect((await open('/admin/accounts/new', ADMIN)).heading).toBe('Create account');
+      TestBed.resetTestingModule();
+      expect((await open('/admin/accounts/new', SALES)).heading).toBe('Access denied');
     });
 
     it('lets only sales representatives add products', async () => {

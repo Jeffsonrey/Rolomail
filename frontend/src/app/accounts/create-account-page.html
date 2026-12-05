@@ -1,0 +1,89 @@
+<a class="back-link" routerLink="/admin" i18n="@@accounts.backHome">← Home</a>
+<h1 i18n="@@accounts.createTitle">Create account</h1>
+<p class="intro" i18n="@@accounts.createIntro">The person signs in with this email and gets this role, and nothing more.</p>
+
+@if (createdEmail) {
+  <p class="notice success" role="status" data-testid="account-created">
+    <span i18n="@@accounts.created">Account created for</span> {{ createdEmail }}
+  </p>
+}
+@if (serverError === 'auth0') {
+  <p class="notice error" role="alert" i18n="@@accounts.auth0Error">The sign-in could not be created. Nothing was saved. Please try again.</p>
+} @else if (serverError === 'other') {
+  <p class="notice error" role="alert" i18n="@@accounts.saveError">Could not create the account. Please try again.</p>
+}
+
+<form class="card" [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <div class="field">
+    <label for="name" i18n="@@accounts.name">Full name</label>
+    <input id="name" type="text" formControlName="name" autocomplete="off" />
+    @if (invalid('name')) {
+      @if (form.controls.name.hasError('maxlength')) {
+        <small class="field-error" role="alert" i18n="@@accounts.nameTooLong">Name must be 100 characters or fewer.</small>
+      } @else {
+        <small class="field-error" role="alert" i18n="@@accounts.nameRequired">Name is required.</small>
+      }
+    }
+  </div>
+
+  <div class="field">
+    <label for="email" i18n="@@accounts.email">Email</label>
+    <input id="email" type="email" formControlName="email" autocomplete="off" (input)="duplicateEmail = false" />
+    @if (duplicateEmail) {
+      <small class="field-error" role="alert" i18n="@@accounts.duplicateEmail">This email is already used by another account.</small>
+    } @else if (invalid('email')) {
+      @if (form.controls.email.hasError('required')) {
+        <small class="field-error" role="alert" i18n="@@accounts.emailRequired">Email is required.</small>
+      } @else {
+        <small class="field-error" role="alert" i18n="@@accounts.emailInvalid">Enter a valid email.</small>
+      }
+    }
+  </div>
+
+  <div class="field">
+    <label for="role" i18n="@@accounts.role">Role</label>
+    <select id="role" formControlName="role">
+      <option value="" i18n="@@accounts.chooseRole">Choose a role</option>
+      <option value="BUSINESS_CLIENT" i18n="@@role.businessClient">Business Client</option>
+      <option value="SALES_REPRESENTATIVE" i18n="@@role.salesRepresentative">Sales Representative</option>
+      <option value="EMBROIDERY_EMPLOYEE" i18n="@@role.embroideryEmployee">Embroidery Employee</option>
+      <option value="ADMINISTRATOR" i18n="@@role.administrator">Administrator</option>
+    </select>
+    @if (invalid('role')) {
+      <small class="field-error" role="alert" i18n="@@accounts.roleRequired">Choose a role.</small>
+    }
+  </div>
+
+  @if (isBusinessClient) {
+    <div class="field">
+      <label for="company" i18n="@@accounts.company">Company</label>
+      <select id="company" formControlName="clientId">
+        <option value="" i18n="@@accounts.chooseCompany">Choose a company</option>
+        @for (company of companies; track company.id) {
+          <option [value]="company.id">{{ company.name }}</option>
+        }
+      </select>
+      @if (companiesError) {
+        <small class="field-error" role="alert" i18n="@@accounts.companiesError">Could not load the companies.</small>
+      } @else if (companies.length === 0) {
+        <small i18n="@@accounts.noCompanies">No company yet. A Sales Representative adds companies in Clients.</small>
+      } @else {
+        <small i18n="@@accounts.companyHint">Several accounts can belong to the same company.</small>
+      }
+      @if (invalid('clientId')) {
+        <small class="field-error" role="alert" i18n="@@accounts.companyRequired">Choose a company.</small>
+      }
+    </div>
+  }
+
+  <div class="actions">
+    <a class="button secondary" routerLink="/admin" i18n="@@accounts.cancel">Cancel</a>
+    <button class="button primary" type="submit" [disabled]="saving">
+      @if (saving) {
+        <span i18n="@@accounts.saving">Creating…</span>
+      } @else {
+        <span i18n="@@accounts.create">Create account</span>
+      }
+    </button>
+  </div>
+</form>

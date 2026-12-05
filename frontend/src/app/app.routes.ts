@@ -27,6 +27,13 @@ export const routes: Routes = [
   { path: 'embroidery', canActivate: [roleGuard('EMBROIDERY_EMPLOYEE')], loadComponent: roleHome },
   { path: 'admin', canActivate: [roleGuard('ADMINISTRATOR')], loadComponent: roleHome },
 
+  // Accounts (ROL-15): only the Administrator creates accounts and assigns their role.
+  {
+    path: 'admin/accounts/new',
+    canActivate: [roleGuard('ADMINISTRATOR')],
+    loadComponent: () => import('./accounts/create-account-page').then((m) => m.CreateAccountPage),
+  },
+
   // Products (System Document, Product Controller): clients browse, sales representatives manage.
   {
     path: 'products/new',
