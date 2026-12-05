@@ -34,11 +34,11 @@ describe('ClientFormPage', () => {
     http.expectNone('/api/clients');
   });
 
-  it('validates invalid email, province, postal code, credit precision, and text length', async () => {
+  it('requires a province or territory and validates the other form fields', async () => {
     const harness = await RouterTestingHarness.create('/clients/new');
     setFields(harness, {
       email: 'not-an-email',
-      province: 'Q',
+      province: '',
       postalCode: '12345',
       approvedCredit: '1.234',
       description: 'x'.repeat(2001),
@@ -46,7 +46,9 @@ describe('ClientFormPage', () => {
     submit(harness);
 
     expect(harness.routeNativeElement?.textContent).toContain('Enter a valid email address.');
-    expect(harness.routeNativeElement?.textContent).toContain('Enter a two-letter province code');
+    expect(harness.routeNativeElement?.querySelector('#province option[value="YT"]')).not.toBeNull();
+    expect(harness.routeNativeElement?.querySelector('#province option[value="ZZ"]')).toBeNull();
+    expect(harness.routeNativeElement?.querySelector('#province + small')?.textContent).toContain('This field is required.');
     expect(harness.routeNativeElement?.textContent).toContain('Enter a valid Canadian postal code.');
     expect(harness.routeNativeElement?.textContent).toContain('Enter an amount with up to two decimal places.');
     expect(harness.routeNativeElement?.textContent).toContain('This value is too long.');
@@ -134,6 +136,16 @@ describe('ClientFormPage', () => {
     expect(harness.routeNativeElement?.textContent).toContain('This client could not be found.');
   });
 
+  it('shows a load error and hides the edit form when client details fail to load', async () => {
+    const harness = await RouterTestingHarness.create('/clients/8');
+    http.expectOne('/api/clients/8').flush({}, { status: 500, statusText: 'Server error' });
+    await harness.fixture.whenStable();
+    harness.fixture.detectChanges();
+
+    expect(harness.routeNativeElement?.textContent).toContain('Client details could not be loaded.');
+    expect(harness.routeNativeElement?.querySelector('form')).toBeNull();
+  });
+
   function setFields(harness: RouterTestingHarness, overrides: Partial<Record<string, string>> = {}): void {
     const values: Record<string, string> = {
       companyName: 'Acme Construction',
@@ -142,17 +154,17 @@ describe('ClientFormPage', () => {
       phoneNumber: '450-555-0123',
       street: '100 Main Street',
       city: 'Longueuil',
-      province: 'qc',
+      province: 'QC',
       postalCode: 'j4k 2v1',
       description: 'Workwear account',
       approvedCredit: '',
       ...overrides,
     };
     for (const [name, value] of Object.entries(values)) {
-      const input = harness.routeNativeElement?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${name}`);
+      const input = harness.routeNativeElement?.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(`#${name}`);
       if (!input) continue;
       input.value = value;
-      input.dispatchEvent(new Event('input'));
+      input.dispatchEvent(new Event(input instanceof HTMLSelectElement ? 'change' : 'input'));
     }
     harness.fixture.detectChanges();
   }

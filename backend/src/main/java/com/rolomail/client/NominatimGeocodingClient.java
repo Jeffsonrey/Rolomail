@@ -1,14 +1,17 @@
 package com.rolomail.client;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -23,15 +26,26 @@ public class NominatimGeocodingClient implements GeocodingClient {
     private final ConcurrentHashMap<String, Optional<Coordinates>> cache = new ConcurrentHashMap<>();
     private long lastRequestAtMillis;
 
+    @Autowired
     public NominatimGeocodingClient(
             RestClient.Builder builder,
             @Value("${geocoding.nominatim-url:https://nominatim.openstreetmap.org}") String baseUrl,
             @Value("${geocoding.user-agent:RoloMail/1.0}") String userAgent,
             @Value("${geocoding.minimum-interval-millis:1000}") long minimumIntervalMillis) {
-        this.restClient = builder.baseUrl(baseUrl)
-                .defaultHeader(HttpHeaders.USER_AGENT, userAgent)
-                .build();
+        this(builder.requestFactory(requestFactory()).baseUrl(baseUrl)
+                .defaultHeader(HttpHeaders.USER_AGENT, userAgent).build(), minimumIntervalMillis);
+    }
+
+    NominatimGeocodingClient(RestClient restClient, long minimumIntervalMillis) {
+        this.restClient = restClient;
         this.minimumIntervalMillis = minimumIntervalMillis;
+    }
+
+    private static SimpleClientHttpRequestFactory requestFactory() {
+        var factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofSeconds(2));
+        factory.setReadTimeout(Duration.ofSeconds(3));
+        return factory;
     }
 
     @Override

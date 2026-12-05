@@ -82,7 +82,7 @@ test('Sales Representative adds, searches, updates, and validates a client', asy
   await page.getByLabel('Phone').fill('450-555-0123');
   await page.getByLabel('Street').fill('100 Main Street');
   await page.getByLabel('City').fill('Longueuil');
-  await page.getByLabel('Province code').fill('QC');
+  await page.getByLabel('Province or territory').selectOption('QC');
   await page.getByLabel('Postal code').fill('J4K 2V1');
   await page.getByLabel('Approved credit (CAD, optional)').fill('0');
   await page.getByRole('button', { name: 'Save client' }).click();
@@ -105,7 +105,7 @@ test('Sales Representative adds, searches, updates, and validates a client', asy
   await page.getByLabel('Phone').fill('450-555-0144');
   await page.getByLabel('Street').fill('200 Main Street');
   await page.getByLabel('City').fill('Longueuil');
-  await page.getByLabel('Province code').fill('QC');
+  await page.getByLabel('Province or territory').selectOption('QC');
   await page.getByLabel('Postal code').fill('J4K 2V1');
   await page.getByLabel('Approved credit (CAD, optional)').fill('-5');
   await page.getByRole('button', { name: 'Save client' }).click();

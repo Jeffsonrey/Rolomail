@@ -10,12 +10,14 @@ import static org.mockito.Mockito.when;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.transaction.PlatformTransactionManager;
 
 class ClientServiceTests {
 
     private final ClientRepository repository = mock(ClientRepository.class);
     private final GeocodingClient geocodingClient = mock(GeocodingClient.class);
-    private final ClientService service = new ClientService(repository, geocodingClient);
+    private final ClientService service = new ClientService(repository, geocodingClient,
+            mock(PlatformTransactionManager.class));
 
     @Test
     void translatesEmailIndexRaceToDuplicateEmailError() {

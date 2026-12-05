@@ -33,22 +33,8 @@ public class ClientExceptionHandler {
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
-    ResponseEntity<ClientApiError> dataIntegrityViolation(DataIntegrityViolationException exception) {
-        if (hasEmailConstraint(exception)) {
-            return duplicateEmail();
-        }
+    ResponseEntity<ClientApiError> dataIntegrityViolation() {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ClientApiError("dataConflict", Map.of()));
-    }
-
-    private boolean hasEmailConstraint(Throwable exception) {
-        Throwable cause = exception;
-        while (cause != null) {
-            if (cause.getMessage() != null && cause.getMessage().contains("uq_contact_information_email_lower")) {
-                return true;
-            }
-            cause = cause.getCause();
-        }
-        return false;
     }
 }
