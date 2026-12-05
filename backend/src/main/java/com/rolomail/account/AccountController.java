@@ -1,9 +1,11 @@
 package com.rolomail.account;
 
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -19,6 +21,13 @@ class AccountController {
 
     AccountController(AccountService accounts) {
         this.accounts = accounts;
+    }
+
+    /** For the company picker of the form. Separate from /api/clients, which belongs to Sales Representatives (UC-01). */
+    @GetMapping("/companies")
+    @PreAuthorize("hasRole('ADMINISTRATOR')")
+    List<CompanyOption> companies() {
+        return accounts.companies();
     }
 
     @PostMapping

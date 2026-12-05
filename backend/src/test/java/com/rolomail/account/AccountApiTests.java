@@ -11,7 +11,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.rolomail.TestcontainersConfiguration;
 import com.rolomail.audit.AuditEntryRepository;
+import com.rolomail.client.Client;
+import com.rolomail.client.ClientRepository;
+import com.rolomail.client.ContactInformation;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -44,6 +48,9 @@ class AccountApiTests {
     private AuditEntryRepository audit;
 
     @Autowired
+    private ClientRepository clients;
+
+    @Autowired
     private TestTokens tokens;
 
     @MockitoBean
@@ -58,6 +65,13 @@ class AccountApiTests {
         audit.deleteAll();
         admin = users.save(new AppUser("Sophie Martin", ADMIN_EMAIL, Role.ADMINISTRATOR, true));
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+    }
+
+    /** Accounts point to companies, so remove them first: the client tests delete every company. */
+    @AfterEach
+    void cleanUp() {
+        users.deleteAll();
+        clients.deleteAll();
     }
 
     // Criterion 1: unique email and one role, then the person signs in with that role and nothing more.
@@ -94,7 +108,7 @@ class AccountApiTests {
     // Criterion 3: an email already used by another account is refused, whatever the capitals.
     @Test
     void refusesAnEmailAlreadyUsedByAnotherAccount() throws Exception {
-        create(ADMIN_EMAIL, account("Somebody", "ADMIN@rolomail.test", "BUSINESS_CLIENT"))
+        create(ADMIN_EMAIL, account("Somebody", "ADMIN@rolomail.test", "SALES_REPRESENTATIVE"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("duplicate_email"));
 
@@ -105,7 +119,8 @@ class AccountApiTests {
     // Criterion 4: the creation is in the audit log, with who did it.
     @Test
     void recordsTheCreationInTheAuditLog() throws Exception {
-        create(ADMIN_EMAIL, account("Julie Tremblay", "julie@rolomail.test", "BUSINESS_CLIENT"))
+        var company = company("Acme Construction", "info@acme.test");
+        create(ADMIN_EMAIL, clientAccount("Julie Tremblay", "julie@rolomail.test", company.getId()))
                 .andExpect(status().isCreated());
 
         var created = users.findByEmailIgnoreCase("julie@rolomail.test").orElseThrow();
@@ -114,9 +129,62 @@ class AccountApiTests {
             assertThat(entry.getAction()).isEqualTo("ACCOUNT_CREATED");
             assertThat(entry.getActorId()).isEqualTo(admin.getId());
             assertThat(entry.getActorEmail()).isEqualTo(ADMIN_EMAIL);
-            assertThat(entry.getDetails()).isEqualTo("role=BUSINESS_CLIENT");
+            assertThat(entry.getDetails()).isEqualTo("role=BUSINESS_CLIENT, clientId=" + company.getId());
             assertThat(entry.getOccurredAt()).isNotNull();
         });
+    }
+
+    // Criterion 2: a Business Client is linked to a company, and several accounts can share it.
+    @Test
+    void linksSeveralBusinessClientAccountsToTheSameCompany() throws Exception {
+        var company = company("Acme Construction", "info@acme.test");
+
+        create(ADMIN_EMAIL, clientAccount("Julie Tremblay", "julie@acme.test", company.getId()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.clientId").value(company.getId()));
+        create(ADMIN_EMAIL, clientAccount("Paul Bouchard", "paul@acme.test", company.getId()))
+                .andExpect(status().isCreated());
+
+        assertThat(users.findAll()).filteredOn(user -> company.getId().equals(user.getClientId()))
+                .extracting(AppUser::getEmail).containsExactlyInAnyOrder("julie@acme.test", "paul@acme.test");
+    }
+
+    @Test
+    void refusesABusinessClientWithoutAnExistingCompany() throws Exception {
+        create(ADMIN_EMAIL, account("Julie Tremblay", "julie@acme.test", "BUSINESS_CLIENT"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.clientId").value("Choose a company."));
+        create(ADMIN_EMAIL, clientAccount("Julie Tremblay", "julie@acme.test", 999_999L))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.clientId").value("Choose a company."));
+
+        assertThat(users.findByEmailIgnoreCase("julie@acme.test")).isEmpty();
+    }
+
+    @Test
+    void otherRolesNeverGetACompany() throws Exception {
+        var company = company("Acme Construction", "info@acme.test");
+
+        create(ADMIN_EMAIL, clientAccount("Marc Tremblay", "marc@rolomail.test", company.getId())
+                        .replace("BUSINESS_CLIENT", "SALES_REPRESENTATIVE"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.clientId").doesNotExist());
+    }
+
+    @Test
+    void listsCompaniesByNameForTheAdministratorOnly() throws Exception {
+        company("Zeta Plumbing", "info@zeta.test");
+        var acme = company("Acme Construction", "info@acme.test");
+
+        mvc.perform(get("/api/accounts/companies").header("Authorization", "Bearer " + tokenOf(ADMIN_EMAIL)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(acme.getId()))
+                .andExpect(jsonPath("$[0].name").value("Acme Construction"))
+                .andExpect(jsonPath("$[1].name").value("Zeta Plumbing"));
+
+        users.save(new AppUser("Marc Tremblay", "sales@rolomail.test", Role.SALES_REPRESENTATIVE, true));
+        mvc.perform(get("/api/accounts/companies").header("Authorization", "Bearer " + tokenOf("sales@rolomail.test")))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -163,11 +231,26 @@ class AccountApiTests {
     }
 
     private ResultActions create(String signedInEmail, String body) throws Exception {
-        var token = tokens.issue("auth0|" + signedInEmail, signedInEmail);
         return mvc.perform(post("/api/accounts")
-                .header("Authorization", "Bearer " + token)
+                .header("Authorization", "Bearer " + tokenOf(signedInEmail))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body));
+    }
+
+    private String tokenOf(String email) {
+        return tokens.issue("auth0|" + email, email);
+    }
+
+    private Client company(String name, String email) {
+        return clients.save(new Client(name, "Contact", null, null,
+                new ContactInformation(email, "450-555-0100", "1 rue Principale", "Longueuil", "QC", "J4K 1A1",
+                        null, null)));
+    }
+
+    private static String clientAccount(String name, String email, Long clientId) {
+        return """
+                {"name": "%s", "email": "%s", "role": "BUSINESS_CLIENT", "clientId": %d}
+                """.formatted(name, email, clientId);
     }
 
     private static String account(String name, String email, String role) {

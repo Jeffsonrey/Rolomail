@@ -30,15 +30,24 @@ public class AppUser {
 
     private boolean active;
 
+    /** The company of a Business Client account (ROL-15); empty for every other role. */
+    @Column(name = "client_id")
+    private Long clientId;
+
     protected AppUser() {
         // for JPA
     }
 
     public AppUser(String name, String email, Role role, boolean active) {
+        this(name, email, role, active, null);
+    }
+
+    public AppUser(String name, String email, Role role, boolean active, Long clientId) {
         this.name = name;
         this.email = email;
         this.role = role;
         this.active = active;
+        this.clientId = clientId;
     }
 
     /** Saves the Auth0 id on the first sign-in, so later sign-ins find the account by id. */
@@ -68,5 +77,9 @@ public class AppUser {
 
     public boolean isActive() {
         return active;
+    }
+
+    public Long getClientId() {
+        return clientId;
     }
 }

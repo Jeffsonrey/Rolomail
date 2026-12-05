@@ -28,6 +28,12 @@ class AccountExceptionHandler {
         throw exception;
     }
 
+    @ExceptionHandler(CompanyRequiredException.class)
+    ResponseEntity<ApiError> companyRequired() {
+        return ResponseEntity.badRequest()
+                .body(new ApiError("invalid_request", Map.of("clientId", "Choose a company.")));
+    }
+
     @ExceptionHandler(Auth0UnavailableException.class)
     ResponseEntity<ApiError> auth0Unavailable() {
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(new ApiError("auth0_unavailable", Map.of()));
