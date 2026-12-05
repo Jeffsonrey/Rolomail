@@ -45,6 +45,22 @@ export const routes: Routes = [
   },
 
   {
+    path: 'clients/new',
+    canActivate: [roleGuard('SALES_REPRESENTATIVE')],
+    loadComponent: () => import('./client/client-form-page').then((m) => m.ClientFormPage),
+  },
+  {
+    path: 'clients/:id',
+    canActivate: [roleGuard('SALES_REPRESENTATIVE')],
+    loadComponent: () => import('./client/client-form-page').then((m) => m.ClientFormPage),
+  },
+  {
+    path: 'clients',
+    canActivate: [roleGuard('SALES_REPRESENTATIVE')],
+    loadComponent: () => import('./client/client-list-page').then((m) => m.ClientListPage),
+  },
+
+  {
     path: 'forbidden',
     canActivate: [signedInGuard],
     loadComponent: () => import('./pages/forbidden-page').then((m) => m.ForbiddenPage),
