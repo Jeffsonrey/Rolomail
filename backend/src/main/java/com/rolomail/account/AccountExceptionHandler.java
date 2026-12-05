@@ -1,0 +1,45 @@
+package com.rolomail.account;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/** Error codes the Angular form turns into messages, same shape as the product API. */
+@RestControllerAdvice(assignableTypes = AccountController.class)
+class AccountExceptionHandler {
+
+    @ExceptionHandler(DuplicateEmailException.class)
+    ResponseEntity<ApiError> duplicateEmail() {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError("duplicate_email", Map.of()));
+    }
+
+    /** Two administrators saving the same email at once: the unique index refuses the second one. */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<ApiError> constraintViolation(DataIntegrityViolationException exception) {
+        var causeMessage = String.valueOf(exception.getMostSpecificCause().getMessage());
+        if (causeMessage.contains("app_user_email_unique")) {
+            return duplicateEmail();
+        }
+        throw exception;
+    }
+
+    @ExceptionHandler(Auth0UnavailableException.class)
+    ResponseEntity<ApiError> auth0Unavailable() {
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(new ApiError("auth0_unavailable", Map.of()));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ResponseEntity<ApiError> invalidRequest(MethodArgumentNotValidException exception) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        exception.getBindingResult().getFieldErrors().forEach(error ->
+                fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage()));
+        return ResponseEntity.badRequest().body(new ApiError("invalid_request", fieldErrors));
+    }
+
+    record ApiError(String code, Map<String, String> fieldErrors) {}
+}
