@@ -4,9 +4,12 @@
 
     @if (account(); as account) {
       <nav class="nav" i18n-aria-label="@@app.mainNavigation" aria-label="Main navigation">
-        <a [routerLink]="home(account)" routerLinkActive="active" i18n="@@nav.home">Home</a>
+        <a [routerLink]="home(account)" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" i18n="@@nav.home">Home</a>
         @if (account.role === 'SALES_REPRESENTATIVE') {
           <a routerLink="/clients" routerLinkActive="active" i18n="@@clients.nav">Clients</a>
+        }
+        @if (account.role === 'ADMINISTRATOR') {
+          <a routerLink="/admin/accounts/new" routerLinkActive="active" i18n="@@accounts.nav">Create account</a>
         }
         @if (seesCatalog(account)) {
           <a routerLink="/products" routerLinkActive="active" i18n="@@nav.catalog">Catalog</a>
