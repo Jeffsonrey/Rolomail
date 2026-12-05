@@ -61,6 +61,31 @@
 
 .end { align-items: center; display: flex; gap: var(--space-sm); }
 
+/* Shown when "Log out" did not reach Auth0. */
+.sign-out-failed {
+  align-items: center;
+  background: var(--bg-danger);
+  border-radius: var(--radius-md);
+  color: var(--text-danger);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 14px;
+  gap: var(--space-md);
+  margin: 0 0 var(--space-xl);
+  padding: var(--space-md) var(--space-xl);
+}
+.sign-out-failed button {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: 999px;
+  color: var(--text-primary);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0 var(--space-xl);
+}
+
 /* User menu (Figma 708:834): the chip opens a small menu under it. */
 .user-menu { position: relative; }
 

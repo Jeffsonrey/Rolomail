@@ -20,6 +20,7 @@ export class App {
   private readonly logOutItem = viewChild<ElementRef<HTMLButtonElement>>('logOutItem');
 
   protected readonly account = this.accounts.account;
+  protected readonly signOutFailed = this.accounts.signOutFailed;
   protected readonly roleLabel = roleLabel;
   protected readonly menuOpen = signal(false);
 
@@ -62,6 +63,17 @@ export class App {
   protected closeWhenOutside(event: Event): void {
     const menu = this.host.nativeElement.querySelector('.user-menu');
     if (!menu?.contains(event.target as Node)) {
+      this.closeMenu();
+    }
+  }
+
+  /**
+   * Tabbing out of the menu closes it, like Escape or a click elsewhere.
+   * Focus that goes nowhere (Safari on a tap) is left to the click handler, otherwise the tap on "Log out" is lost.
+   */
+  protected closeWhenFocusLeaves(event: FocusEvent): void {
+    const next = event.relatedTarget as Node | null;
+    if (next && !(event.currentTarget as HTMLElement).contains(next)) {
       this.closeMenu();
     }
   }

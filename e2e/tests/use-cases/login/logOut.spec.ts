@@ -32,4 +32,24 @@ test.describe('Log out', () => {
     await expect(loginPage.heading()).toHaveText('Sign in');
     await expect(loginPage.signedInPerson()).toHaveCount(0);
   });
+
+  test('works with the keyboard: Enter opens the menu on "Log out", Tab closes it', async ({ page, loginPage, shellPage, isMobile }) => {
+    test.skip(isMobile, 'A phone has no Tab key.');
+    await loginPage.signInAs(accounts.sales);
+    await loginPage.assertSignedInAs(accounts.sales);
+
+    await shellPage.userMenuButton().focus();
+    await page.keyboard.press('Enter');
+    await expect(shellPage.logOutItem()).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await expect(shellPage.logOutItem()).toHaveCount(0);
+    await expect(shellPage.userMenuButton()).toHaveAttribute('aria-expanded', 'false');
+
+    await shellPage.userMenuButton().focus();
+    await page.keyboard.press('Enter');
+    await expect(shellPage.logOutItem()).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL('/login');
+  });
 });

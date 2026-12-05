@@ -15,7 +15,12 @@
       <app-language-switch />
       @if (account(); as account) {
         <!-- User menu (Figma 708:834). "My profile" comes with the profile pages. -->
-        <div class="user-menu" data-testid="user-menu" (keydown.escape)="closeMenu(true)">
+        <div
+          class="user-menu"
+          data-testid="user-menu"
+          (keydown.escape)="closeMenu(true)"
+          (focusout)="closeWhenFocusLeaves($event)"
+        >
           <button
             #menuButton
             type="button"
@@ -41,7 +46,7 @@
           </button>
 
           @if (menuOpen()) {
-            <div class="menu" id="user-menu-items" role="menu">
+            <div class="menu" id="user-menu-items" role="menu" (keydown.tab)="closeMenu()" (keydown.shift.tab)="closeMenu()">
               <button #logOutItem type="button" class="menu-item" role="menuitem" data-testid="log-out" (click)="logOut()">
                 <img src="/icons/log-out.svg" width="16" height="16" alt="" />
                 <span i18n="@@userMenu.logOut">Log out</span>
@@ -52,6 +57,13 @@
       }
     </div>
   </header>
+
+  @if (account() && signOutFailed()) {
+    <p class="sign-out-failed" role="alert" data-testid="sign-out-failed">
+      <span i18n="@@userMenu.logOutFailed">Log out did not work. Check your connection and try again.</span>
+      <button type="button" (click)="logOut()" i18n="@@userMenu.tryAgain">Try again</button>
+    </p>
+  }
 
   <main>
     <router-outlet />

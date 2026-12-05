@@ -29,6 +29,11 @@ export class AccountService {
   /** True while the person is being signed out of Auth0, so that no page opens meanwhile. */
   signingOut = false;
 
+  private readonly logOutFailed = signal(false);
+
+  /** True when the last "Log out" did not reach Auth0; the person is still signed in and can try again. */
+  readonly signOutFailed = this.logOutFailed.asReadonly();
+
   /** Asks the server once, then remembers the answer. Null when nobody (allowed) is signed in. */
   current(): Promise<Account | null> {
     const known = this.signedIn();
@@ -78,22 +83,31 @@ export class AccountService {
   /** "Log out" in the user menu. */
   signOut(): void {
     this.window.sessionStorage.removeItem(SIGN_IN_PROBLEM_KEY);
-    this.endSession();
+    this.endSession(this.signedIn());
   }
 
   private signOutBecause(problem: SignInProblem): void {
     this.window.sessionStorage.setItem(SIGN_IN_PROBLEM_KEY, problem);
-    this.endSession();
+    this.endSession(null);
   }
 
   /**
    * Forgets the account and role here. The Auth0 SDK then deletes the stored tokens and sends the browser to
    * Auth0, which ends its own session (otherwise the next "Sign in" would let the same person straight back in)
    * and comes back to the login page. The API keeps no session, so there is nothing to end there.
+   * If the logout fails before leaving the app, the pages open again and `keep` stays signed in, so that
+   * "Log out" can be tried again.
    */
-  private endSession(): void {
+  private endSession(keep: Account | null): void {
     this.signingOut = true;
+    this.logOutFailed.set(false);
     this.signedIn.set(null);
-    this.auth0.logout({ logoutParams: { returnTo: `${this.window.location.origin}/login` } }).subscribe();
+    this.auth0.logout({ logoutParams: { returnTo: `${this.window.location.origin}/login` } }).subscribe({
+      error: () => {
+        this.signingOut = false;
+        this.signedIn.set(keep);
+        this.logOutFailed.set(true);
+      },
+    });
   }
 }

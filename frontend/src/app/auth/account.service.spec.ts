@@ -145,6 +145,39 @@ describe('AccountService', () => {
       expect(service.signInProblem()).toBeNull();
     });
 
+    it('keeps the person signed in and lets them try again when the Auth0 logout fails', async () => {
+      const service = await signedInService();
+      auth0.failLogout = true;
+
+      service.signOut();
+
+      expect(service.account()).toEqual(SALES);
+      expect(service.signingOut).toBe(false);
+      expect(service.signOutFailed()).toBe(true);
+
+      auth0.failLogout = false;
+      service.signOut();
+
+      expect(service.signOutFailed()).toBe(false);
+      expect(service.account()).toBeNull();
+      expect(auth0.logoutCalls.length).toBe(2);
+    });
+
+    it('lets the login page open when a deactivated account cannot be signed out of Auth0', async () => {
+      const service = createService(true);
+      auth0.failLogout = true;
+
+      const loading = service.current();
+      await vi.waitFor(() =>
+        http.expectOne('/api/me').flush({ code: 'ACCOUNT_DEACTIVATED' }, { status: 403, statusText: 'Forbidden' }),
+      );
+
+      expect(await loading).toBeNull();
+      expect(service.account()).toBeNull();
+      expect(service.signingOut).toBe(false);
+      expect(service.signInProblem()).toBe('deactivated');
+    });
+
     it('gives no account any more after logout, without asking the server again', async () => {
       const service = await signedInService();
 

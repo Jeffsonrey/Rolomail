@@ -6,6 +6,8 @@
     "nav.home": "Home",
     "nav.catalog": "Catalog",
     "userMenu.logOut": "Log out",
+    "userMenu.logOutFailed": "Log out did not work. Check your connection and try again.",
+    "userMenu.tryAgain": "Try again",
     "role.businessClient": "Business Client",
     "role.salesRepresentative": "Sales Representative",
     "role.embroideryEmployee": "Embroidery Employee",
