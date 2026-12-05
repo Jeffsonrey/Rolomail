@@ -1,0 +1,35 @@
+export interface Client {
+  id: number;
+  companyName: string;
+  contactName: string;
+  email: string;
+  phoneNumber: string;
+  street: string;
+  city: string;
+  province: string;
+  postalCode: string;
+  description: string | null;
+  priceLevel: 'STANDARD' | 'NEGOTIATED';
+  approvedCredit: number | null;
+  latitude: number | null;
+  longitude: number | null;
+  geocodingWarning: boolean;
+}
+
+export interface ClientRequest {
+  companyName: string;
+  contactName: string;
+  email: string;
+  phoneNumber: string;
+  street: string;
+  city: string;
+  province: string;
+  postalCode: string;
+  description: string | null;
+  approvedCredit: number | null;
+}
+
+export interface ClientApiError {
+  code: string;
+  fieldErrors: Record<string, string>;
+}

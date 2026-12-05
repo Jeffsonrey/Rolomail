@@ -1,0 +1,185 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { routes } from '../app.routes';
+import { AccountService } from '../auth/account.service';
+import { Client, ClientRequest } from './client.model';
+
+describe('ClientFormPage', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AccountService, useValue: { current: async () => ({ role: 'SALES_REPRESENTATIVE' }) } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('requires company name and rejects negative approved credit before submitting', async () => {
+    const harness = await RouterTestingHarness.create('/clients/new');
+    setFields(harness, { companyName: '', approvedCredit: '-1' });
+    submit(harness);
+
+    expect(harness.routeNativeElement?.textContent).toContain('Company name is required.');
+    expect(harness.routeNativeElement?.textContent).toContain('Enter an amount of 0 or more.');
+    http.expectNone('/api/clients');
+  });
+
+  it('validates invalid email, province, postal code, credit precision, and text length', async () => {
+    const harness = await RouterTestingHarness.create('/clients/new');
+    setFields(harness, {
+      email: 'not-an-email',
+      province: 'Q',
+      postalCode: '12345',
+      approvedCredit: '1.234',
+      description: 'x'.repeat(2001),
+    });
+    submit(harness);
+
+    expect(harness.routeNativeElement?.textContent).toContain('Enter a valid email address.');
+    expect(harness.routeNativeElement?.textContent).toContain('Enter a two-letter province code');
+    expect(harness.routeNativeElement?.textContent).toContain('Enter a valid Canadian postal code.');
+    expect(harness.routeNativeElement?.textContent).toContain('Enter an amount with up to two decimal places.');
+    expect(harness.routeNativeElement?.textContent).toContain('This value is too long.');
+    http.expectNone('/api/clients');
+  });
+
+  it('creates a client and shows the geocoding warning when no coordinates were found', async () => {
+    const harness = await RouterTestingHarness.create('/clients/new');
+    setFields(harness, { approvedCredit: '0.00' });
+    submit(harness);
+    const request = http.expectOne('/api/clients');
+    expect(request.request.method).toBe('POST');
+    const body = request.request.body as ClientRequest;
+    expect(body.companyName).toBe('Acme Construction');
+    expect(body.province).toBe('QC');
+    expect(body.postalCode).toBe('J4K 2V1');
+    expect(body.approvedCredit).toBe(0);
+    request.flush({ ...client(), id: 7, geocodingWarning: true }, { status: 201, statusText: 'Created' });
+    await harness.fixture.whenStable();
+    http.expectOne('/api/clients/7').flush({ ...client(), id: 7, geocodingWarning: true });
+    await harness.fixture.whenStable();
+    harness.fixture.detectChanges();
+
+    expect(harness.routeNativeElement?.textContent).toContain('Client saved successfully.');
+    expect(harness.routeNativeElement?.textContent).toContain('could not find coordinates');
+  });
+
+  it('shows the duplicate-email message returned by the API', async () => {
+    const harness = await RouterTestingHarness.create('/clients/new');
+    setFields(harness);
+    submit(harness);
+    http.expectOne('/api/clients').flush(
+      { code: 'duplicateEmail', fieldErrors: { email: 'duplicateEmail' } },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await harness.fixture.whenStable();
+    harness.fixture.detectChanges();
+
+    expect(harness.routeNativeElement?.textContent).toContain('This email is already used by another client.');
+  });
+
+  it('displays field validation returned by the API and a generic save error', async () => {
+    const harness = await RouterTestingHarness.create('/clients/new');
+    setFields(harness);
+    submit(harness);
+    http.expectOne('/api/clients').flush(
+      { code: 'validationFailed', fieldErrors: { companyName: 'required' } },
+      { status: 400, statusText: 'Bad request' },
+    );
+    await harness.fixture.whenStable();
+    harness.fixture.detectChanges();
+    expect(harness.routeNativeElement?.textContent).toContain('Company name is required.');
+
+    setFields(harness, { companyName: 'Acme Updated' });
+    submit(harness);
+    http.expectOne('/api/clients').flush({}, { status: 500, statusText: 'Server error' });
+    await harness.fixture.whenStable();
+    harness.fixture.detectChanges();
+    expect(harness.routeNativeElement?.textContent).toContain('Client could not be saved. Please try again.');
+  });
+
+  it('loads and updates an existing client while retaining its standard price level', async () => {
+    const harness = await RouterTestingHarness.create('/clients/8');
+    http.expectOne('/api/clients/8').flush(client(8));
+    await harness.fixture.whenStable();
+    harness.fixture.detectChanges();
+    setFields(harness, { companyName: 'Acme Updated' });
+    submit(harness);
+    const request = http.expectOne('/api/clients/8');
+    expect(request.request.method).toBe('PUT');
+    expect((request.request.body as ClientRequest).companyName).toBe('Acme Updated');
+    request.flush({ ...client(8), companyName: 'Acme Updated' });
+    await harness.fixture.whenStable();
+    harness.fixture.detectChanges();
+
+    expect(harness.routeNativeElement?.textContent).toContain('Client saved successfully.');
+  });
+
+  it('shows a not-found message for an unknown client', async () => {
+    const harness = await RouterTestingHarness.create('/clients/999');
+    http.expectOne('/api/clients/999').flush({}, { status: 404, statusText: 'Not found' });
+    await harness.fixture.whenStable();
+    harness.fixture.detectChanges();
+
+    expect(harness.routeNativeElement?.textContent).toContain('This client could not be found.');
+  });
+
+  function setFields(harness: RouterTestingHarness, overrides: Partial<Record<string, string>> = {}): void {
+    const values: Record<string, string> = {
+      companyName: 'Acme Construction',
+      contactName: 'Jordan Lee',
+      email: 'jordan@acme.ca',
+      phoneNumber: '450-555-0123',
+      street: '100 Main Street',
+      city: 'Longueuil',
+      province: 'qc',
+      postalCode: 'j4k 2v1',
+      description: 'Workwear account',
+      approvedCredit: '',
+      ...overrides,
+    };
+    for (const [name, value] of Object.entries(values)) {
+      const input = harness.routeNativeElement?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${name}`);
+      if (!input) continue;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+    harness.fixture.detectChanges();
+  }
+
+  function submit(harness: RouterTestingHarness): void {
+    const form = harness.routeNativeElement?.querySelector('form');
+    form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    harness.fixture.detectChanges();
+  }
+
+  function client(id = 1): Client {
+    return {
+      id,
+      companyName: 'Acme Construction',
+      contactName: 'Jordan Lee',
+      email: 'jordan@acme.ca',
+      phoneNumber: '450-555-0123',
+      street: '100 Main Street',
+      city: 'Longueuil',
+      province: 'QC',
+      postalCode: 'J4K 2V1',
+      description: 'Workwear account',
+      priceLevel: 'STANDARD',
+      approvedCredit: 0,
+      latitude: 45.5,
+      longitude: -73.5,
+      geocodingWarning: false,
+    };
+  }
+});
