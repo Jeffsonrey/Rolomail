@@ -21,93 +21,8 @@ type ClientForm = {
 @Component({
   selector: 'app-client-form-page',
   imports: [ReactiveFormsModule, RouterLink],
-  template: `
-    <a class="back-link" routerLink="/clients" i18n="@@clients.backToList">← Back to clients</a>
-    <section class="page-heading">
-      <div>
-        <p class="eyebrow" i18n="@@clients.eyebrow">Client management</p>
-        <h1>{{ isNew ? addTitle : editTitle }}</h1>
-      </div>
-    </section>
-
-    @if (loading) {
-      <p role="status" i18n="@@clients.loading">Loading clients…</p>
-    } @else {
-      @if (saved) {
-        <p class="notice success" role="status" i18n="@@clients.saved">Client saved successfully.</p>
-      }
-      @if (geocodingWarning) {
-        <p class="notice warning" role="status" i18n="@@clients.geocodingWarning">The client was saved, but we could not find coordinates for this address.</p>
-      }
-      @if (formError) {
-        <p class="notice error" role="alert">{{ formError }}</p>
-      }
-      <form class="panel client-form" [formGroup]="form" (ngSubmit)="save()" novalidate>
-        <div class="form-grid">
-          <div class="field">
-            <label for="companyName" i18n="@@clients.companyName">Company name</label>
-            <input id="companyName" formControlName="companyName" autocomplete="organization" required />
-            @if (fieldMessage('companyName'); as message) { <small class="field-error">{{ message }}</small> }
-          </div>
-          <div class="field">
-            <label for="contactName" i18n="@@clients.contactName">Contact name</label>
-            <input id="contactName" formControlName="contactName" autocomplete="name" required />
-            @if (fieldMessage('contactName'); as message) { <small class="field-error">{{ message }}</small> }
-          </div>
-          <div class="field">
-            <label for="email" i18n="@@clients.email">Email</label>
-            <input id="email" type="email" formControlName="email" autocomplete="email" required />
-            @if (fieldMessage('email'); as message) { <small class="field-error">{{ message }}</small> }
-          </div>
-          <div class="field">
-            <label for="phoneNumber" i18n="@@clients.phone">Phone</label>
-            <input id="phoneNumber" type="tel" formControlName="phoneNumber" autocomplete="tel" required />
-            @if (fieldMessage('phoneNumber'); as message) { <small class="field-error">{{ message }}</small> }
-          </div>
-          <div class="field field-wide">
-            <label for="street" i18n="@@clients.street">Street</label>
-            <input id="street" formControlName="street" autocomplete="street-address" required />
-            @if (fieldMessage('street'); as message) { <small class="field-error">{{ message }}</small> }
-          </div>
-          <div class="field">
-            <label for="city" i18n="@@clients.city">City</label>
-            <input id="city" formControlName="city" autocomplete="address-level2" required />
-            @if (fieldMessage('city'); as message) { <small class="field-error">{{ message }}</small> }
-          </div>
-          <div class="field">
-            <label for="province" i18n="@@clients.province">Province code</label>
-            <input id="province" formControlName="province" maxlength="2" placeholder="QC" autocomplete="address-level1" required />
-            @if (fieldMessage('province'); as message) { <small class="field-error">{{ message }}</small> }
-          </div>
-          <div class="field">
-            <label for="postalCode" i18n="@@clients.postalCode">Postal code</label>
-            <input id="postalCode" formControlName="postalCode" autocomplete="postal-code" required />
-            @if (fieldMessage('postalCode'); as message) { <small class="field-error">{{ message }}</small> }
-          </div>
-          <div class="field">
-            <label for="approvedCredit" i18n="@@clients.approvedCredit">Approved credit (CAD, optional)</label>
-            <input id="approvedCredit" type="text" inputmode="decimal" formControlName="approvedCredit" />
-            <small i18n="@@clients.creditHelp">Display only; this amount is not used elsewhere in the system.</small>
-            @if (fieldMessage('approvedCredit'); as message) { <small class="field-error">{{ message }}</small> }
-          </div>
-          <div class="field field-wide">
-            <label for="description" i18n="@@clients.description">Description (optional)</label>
-            <textarea id="description" rows="3" formControlName="description"></textarea>
-            @if (fieldMessage('description'); as message) { <small class="field-error">{{ message }}</small> }
-          </div>
-        </div>
-
-        <div class="form-actions">
-          <a class="button secondary" routerLink="/clients" i18n="@@clients.cancel">Cancel</a>
-          <button class="button primary" type="submit" [disabled]="saving">
-            @if (saving) { <span i18n="@@clients.saving">Saving…</span> }
-            @else { <span i18n="@@clients.save">Save client</span> }
-          </button>
-        </div>
-      </form>
-    }
-    <p class="attribution" i18n="@@clients.geocodingAttribution">Location data © OpenStreetMap contributors.</p>
-  `,
+  templateUrl: './client-form-page.html',
+  styleUrls: ['./client-page.css', './client-form-page.css'],
 })
 export class ClientFormPage implements OnInit {
   private readonly clientService = inject(ClientService);
@@ -116,6 +31,7 @@ export class ClientFormPage implements OnInit {
   private readonly router = inject(Router);
   protected readonly addTitle = $localize`:@@clients.addTitle:Add client`;
   protected readonly editTitle = $localize`:@@clients.editTitle:Edit client`;
+  protected readonly provinceCodes = ['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT'];
   protected form = new FormGroup<ClientForm>({
     companyName: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(150)] }),
     contactName: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(150)] }),
@@ -123,13 +39,14 @@ export class ClientFormPage implements OnInit {
     phoneNumber: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(20)] }),
     street: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(150)] }),
     city: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(100)] }),
-    province: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.pattern(/^[A-Za-z]{2}$/)] }),
+    province: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     postalCode: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.pattern(/^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/)] }),
     description: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(2000)] }),
     approvedCredit: new FormControl('', { nonNullable: true, validators: [Validators.min(0), Validators.pattern(/^\d+([.,]\d{1,2})?$/)] }),
   });
   protected isNew = true;
   protected loading = false;
+  protected loadError = '';
   protected saving = false;
   protected saved = false;
   protected geocodingWarning = false;
@@ -152,6 +69,7 @@ export class ClientFormPage implements OnInit {
     this.loading = true;
     this.clientService.get(this.clientId).subscribe({
       next: (client) => {
+        const province = client.province.toUpperCase();
         this.form.patchValue({
           companyName: client.companyName,
           contactName: client.contactName,
@@ -159,7 +77,7 @@ export class ClientFormPage implements OnInit {
           phoneNumber: client.phoneNumber,
           street: client.street,
           city: client.city,
-          province: client.province,
+          province: this.provinceCodes.includes(province) ? province : '',
           postalCode: client.postalCode,
           description: client.description ?? '',
           approvedCredit: client.approvedCredit === null ? '' : String(client.approvedCredit),
@@ -168,8 +86,10 @@ export class ClientFormPage implements OnInit {
         this.loading = false;
         this.changeDetector.markForCheck();
       },
-      error: () => {
-        this.formError = $localize`:@@clients.notFound:This client could not be found.`;
+      error: (error: HttpErrorResponse) => {
+        this.loadError = error.status === 404
+          ? $localize`:@@clients.notFound:This client could not be found.`
+          : $localize`:@@clients.clientLoadError:Client details could not be loaded. Please try again.`;
         this.loading = false;
         this.changeDetector.markForCheck();
       },
@@ -183,7 +103,6 @@ export class ClientFormPage implements OnInit {
     if (serverCode) return this.messageFor(field, serverCode);
     if (control.hasError('required')) return this.messageFor(field, 'required');
     if (field === 'email' && control.hasError('email')) return $localize`:@@clients.invalidEmail:Enter a valid email address.`;
-    if (field === 'province' && control.hasError('pattern')) return $localize`:@@clients.invalidProvince:Enter a two-letter province code, such as QC.`;
     if (field === 'postalCode' && control.hasError('pattern')) return $localize`:@@clients.invalidPostalCode:Enter a valid Canadian postal code.`;
     if (field === 'approvedCredit' && control.hasError('min')) return $localize`:@@clients.creditNonNegative:Enter an amount of 0 or more.`;
     if (field === 'approvedCredit' && control.hasError('pattern')) return $localize`:@@clients.invalidCredit:Enter an amount with up to two decimal places.`;
@@ -250,7 +169,7 @@ export class ClientFormPage implements OnInit {
     if (code === 'duplicateEmail') return $localize`:@@clients.duplicateEmail:This email is already used by another client.`;
     if (code === 'required') return $localize`:@@clients.required:This field is required.`;
     if (code === 'invalidEmail') return $localize`:@@clients.invalidEmail:Enter a valid email address.`;
-    if (code === 'invalidProvince') return $localize`:@@clients.invalidProvince:Enter a two-letter province code, such as QC.`;
+    if (code === 'invalidProvince') return $localize`:@@clients.invalidProvince:Select a valid Canadian province or territory.`;
     if (code === 'invalidPostalCode') return $localize`:@@clients.invalidPostalCode:Enter a valid Canadian postal code.`;
     if (code === 'creditNonNegative') return $localize`:@@clients.creditNonNegative:Enter an amount of 0 or more.`;
     if (code === 'invalidCredit') return $localize`:@@clients.invalidCredit:Enter an amount with up to two decimal places.`;

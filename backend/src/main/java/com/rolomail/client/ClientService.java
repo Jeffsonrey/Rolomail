@@ -6,17 +6,22 @@ import java.util.Locale;
 import java.util.Objects;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class ClientService {
 
     private final ClientRepository repository;
     private final GeocodingClient geocodingClient;
+    private final TransactionTemplate transaction;
 
-    public ClientService(ClientRepository repository, GeocodingClient geocodingClient) {
+    public ClientService(ClientRepository repository, GeocodingClient geocodingClient,
+                         PlatformTransactionManager transactionManager) {
         this.repository = repository;
         this.geocodingClient = geocodingClient;
+        this.transaction = new TransactionTemplate(transactionManager);
     }
 
     @Transactional(readOnly = true)
@@ -36,64 +41,42 @@ public class ClientService {
         return ClientResponse.from(client, client.getContactInformation().getLatitude() == null);
     }
 
-    @Transactional
     public ClientResponse create(ClientRequest request) {
-        String email = normalizeEmail(request.email());
-        ensureEmailIsUnique(email, null);
-        ContactInformation contact = contactInformation(request, null);
-        var coordinates = geocodingClient.findCoordinates(contact);
-        coordinates.ifPresent(value -> contact.updateAddress(contact.getStreet(), contact.getCity(),
-                contact.getProvince(), contact.getPostalCode(), value.latitude(), value.longitude()));
+        ContactInformation contact = contactInformation(request);
+        ensureEmailIsUnique(contact.getEmail(), null);
+        geocode(contact);
         Client client = new Client(clean(request.companyName()), clean(request.contactName()),
                 cleanOptional(request.description()), request.approvedCredit(), contact);
-        try {
-            return ClientResponse.from(repository.saveAndFlush(client), coordinates.isEmpty());
-        } catch (DataIntegrityViolationException exception) {
-            if (isEmailConstraint(exception)) {
-                throw new DuplicateClientEmailException();
-            }
-            throw exception;
-        }
+        return save(client);
     }
 
-    @Transactional
     public ClientResponse update(Long id, ClientRequest request) {
-        Client client = findClient(id);
-        String email = normalizeEmail(request.email());
-        ensureEmailIsUnique(email, id);
-
-        ContactInformation current = client.getContactInformation();
-        boolean addressChanged = !Objects.equals(current.getStreet(), clean(request.street()))
-                || !Objects.equals(current.getCity(), clean(request.city()))
-                || !Objects.equals(current.getProvince(), request.province().trim().toUpperCase(Locale.ROOT))
-                || !Objects.equals(current.getPostalCode(), normalizePostalCode(request.postalCode()));
-
-        BigDecimal latitude = current.getLatitude();
-        BigDecimal longitude = current.getLongitude();
-        ContactInformation changedContact = contactInformation(request, addressChanged ? null : latitude,
-                addressChanged ? null : longitude);
-        boolean geocodingWarning = addressChanged;
-        if (addressChanged) {
-            var coordinates = geocodingClient.findCoordinates(changedContact);
-            if (coordinates.isPresent()) {
-                latitude = coordinates.get().latitude();
-                longitude = coordinates.get().longitude();
-                geocodingWarning = false;
-            } else {
-                latitude = null;
-                longitude = null;
-            }
+        ContactInformation previous = findClient(id).getContactInformation();
+        ContactInformation requested = contactInformation(request);
+        ensureEmailIsUnique(requested.getEmail(), id);
+        if (sameAddress(previous, requested)) {
+            setAddress(requested, requested, previous.getLatitude(), previous.getLongitude());
         } else {
-            geocodingWarning = latitude == null;
+            geocode(requested);
         }
-        current.updateAddress(changedContact.getStreet(), changedContact.getCity(), changedContact.getProvince(),
-                changedContact.getPostalCode(), latitude, longitude);
-        // Email and phone are contact fields too; update them after the address comparison.
-        current.updateEmailAndPhone(email, clean(request.phoneNumber()));
-        client.update(clean(request.companyName()), clean(request.contactName()),
-                cleanOptional(request.description()), request.approvedCredit(), current);
+
+        return transaction.execute(status -> {
+            Client client = findClient(id);
+            ContactInformation current = client.getContactInformation();
+            if (!sameAddress(current, requested) || current.getLatitude() == null) {
+                setAddress(current, requested, requested.getLatitude(), requested.getLongitude());
+            }
+            current.updateEmailAndPhone(requested.getEmail(), requested.getPhoneNumber());
+            client.update(clean(request.companyName()), clean(request.contactName()),
+                    cleanOptional(request.description()), request.approvedCredit(), current);
+            return save(client);
+        });
+    }
+
+    private ClientResponse save(Client client) {
         try {
-            return ClientResponse.from(repository.saveAndFlush(client), geocodingWarning);
+            Client saved = repository.saveAndFlush(client);
+            return ClientResponse.from(saved, saved.getContactInformation().getLatitude() == null);
         } catch (DataIntegrityViolationException exception) {
             if (isEmailConstraint(exception)) {
                 throw new DuplicateClientEmailException();
@@ -115,14 +98,28 @@ public class ClientService {
         }
     }
 
-    private ContactInformation contactInformation(ClientRequest request, BigDecimal latitude) {
-        return contactInformation(request, latitude, null);
+    private boolean sameAddress(ContactInformation current, ContactInformation requested) {
+        return Objects.equals(current.getStreet(), requested.getStreet())
+                && Objects.equals(current.getCity(), requested.getCity())
+                && Objects.equals(current.getProvince(), requested.getProvince())
+                && Objects.equals(current.getPostalCode(), requested.getPostalCode());
     }
 
-    private ContactInformation contactInformation(ClientRequest request, BigDecimal latitude, BigDecimal longitude) {
+    private void geocode(ContactInformation contact) {
+        geocodingClient.findCoordinates(contact).ifPresent(coordinates ->
+                setAddress(contact, contact, coordinates.latitude(), coordinates.longitude()));
+    }
+
+    private void setAddress(ContactInformation target, ContactInformation address,
+                            BigDecimal latitude, BigDecimal longitude) {
+        target.updateAddress(address.getStreet(), address.getCity(), address.getProvince(), address.getPostalCode(),
+                latitude, longitude);
+    }
+
+    private ContactInformation contactInformation(ClientRequest request) {
         return new ContactInformation(normalizeEmail(request.email()), clean(request.phoneNumber()),
                 clean(request.street()), clean(request.city()), request.province().trim().toUpperCase(Locale.ROOT),
-                normalizePostalCode(request.postalCode()), latitude, longitude);
+                normalizePostalCode(request.postalCode()), null, null);
     }
 
     private String normalizeEmail(String email) {
@@ -130,7 +127,7 @@ public class ClientService {
     }
 
     private String normalizePostalCode(String postalCode) {
-        String compact = clean(postalCode).replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+        String compact = clean(postalCode).replaceAll("[\\s-]+", "").toUpperCase(Locale.ROOT);
         return compact.substring(0, 3) + " " + compact.substring(3);
     }
 

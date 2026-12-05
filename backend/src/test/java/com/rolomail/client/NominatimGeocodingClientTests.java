@@ -5,15 +5,17 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import java.net.SocketTimeoutException;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import org.springframework.web.client.RestClient;
 
 class NominatimGeocodingClientTests {
@@ -26,7 +28,7 @@ class NominatimGeocodingClientTests {
                 .andExpect(method(HttpMethod.GET))
                 .andExpect(header("User-Agent", "RoloMail-test/1.0"))
                 .andRespond(withSuccess("[{\"lat\":\"45.500000\",\"lon\":\"-73.500000\"}]", MediaType.APPLICATION_JSON));
-        var client = new NominatimGeocodingClient(builder, "https://nominatim.example", "RoloMail-test/1.0", 0);
+        var client = geocoder(builder);
         var address = address("100 Main Street");
 
         Optional<Coordinates> result = client.findCoordinates(address);
@@ -44,7 +46,7 @@ class NominatimGeocodingClientTests {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         server.expect(requestTo(containsString("/search?")))
                 .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
-        var client = new NominatimGeocodingClient(builder, "https://nominatim.example", "RoloMail-test/1.0", 0);
+        var client = geocoder(builder);
 
         assertThat(client.findCoordinates(address("Unknown Road"))).isEmpty();
         server.verify();
@@ -56,10 +58,27 @@ class NominatimGeocodingClientTests {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         server.expect(requestTo(containsString("/search?")))
                 .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
-        var client = new NominatimGeocodingClient(builder, "https://nominatim.example", "RoloMail-test/1.0", 0);
+        var client = geocoder(builder);
 
         assertThat(client.findCoordinates(address("100 Main Street"))).isEmpty();
         server.verify();
+    }
+
+    @Test
+    void returnsEmptyWhenTheGeocodingProviderTimesOut() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo(containsString("/search?")))
+                .andRespond(withException(new SocketTimeoutException("Read timed out")));
+
+        assertThat(geocoder(builder).findCoordinates(address("100 Main Street"))).isEmpty();
+        server.verify();
+    }
+
+    private NominatimGeocodingClient geocoder(RestClient.Builder builder) {
+        RestClient restClient = builder.baseUrl("https://nominatim.example")
+                .defaultHeader("User-Agent", "RoloMail-test/1.0").build();
+        return new NominatimGeocodingClient(restClient, 0);
     }
 
     private ContactInformation address(String street) {

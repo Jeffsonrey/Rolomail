@@ -3,7 +3,6 @@ package com.rolomail.client;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 
 class ClientExceptionHandlerTests {
@@ -11,9 +10,8 @@ class ClientExceptionHandlerTests {
     private final ClientExceptionHandler handler = new ClientExceptionHandler();
 
     @Test
-    void mapsUniqueEmailConstraintToDuplicateEmailResponse() {
-        var response = handler.dataIntegrityViolation(
-                new DataIntegrityViolationException("constraint uq_contact_information_email_lower"));
+    void mapsDuplicateEmailToConflict() {
+        var response = handler.duplicateEmail();
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(response.getBody().code()).isEqualTo("duplicateEmail");
@@ -21,7 +19,7 @@ class ClientExceptionHandlerTests {
 
     @Test
     void mapsOtherDatabaseConstraintsToGenericConflict() {
-        var response = handler.dataIntegrityViolation(new DataIntegrityViolationException("other constraint"));
+        var response = handler.dataIntegrityViolation();
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(response.getBody().code()).isEqualTo("dataConflict");

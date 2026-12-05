@@ -54,19 +54,36 @@ describe('ClientListPage', () => {
     expect(harness.routeNativeElement?.textContent).toContain('Clients could not be loaded');
   });
 
-  it('sends partial company-name searches', async () => {
+  it('debounces partial searches and cancels the previous request as soon as the query changes', async () => {
     const harness = await RouterTestingHarness.create('/clients');
     http.expectOne('/api/clients?search=').flush([]);
     await harness.fixture.whenStable();
     const input = harness.routeNativeElement?.querySelector<HTMLInputElement>('#client-search');
-    input!.value = 'Acme';
-    input!.dispatchEvent(new Event('input'));
-    harness.fixture.detectChanges();
-    http.expectOne('/api/clients?search=Acme').flush([client()]);
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      type('Ac');
+      http.expectNone('/api/clients?search=Ac');
+      vi.advanceTimersByTime(250);
+      const previous = http.expectOne('/api/clients?search=Ac');
+
+      type('Acm');
+      expect(previous.cancelled).toBe(true);
+      type('Acme');
+      vi.advanceTimersByTime(250);
+      http.expectNone('/api/clients?search=Acm');
+      http.expectOne('/api/clients?search=Acme').flush([client()]);
+    } finally {
+      vi.useRealTimers();
+    }
     await harness.fixture.whenStable();
     harness.fixture.detectChanges();
 
     expect(harness.routeNativeElement?.textContent).toContain('Acme Construction');
+
+    function type(value: string): void {
+      input!.value = value;
+      input!.dispatchEvent(new Event('input'));
+    }
   });
 
   function client(): Client {
