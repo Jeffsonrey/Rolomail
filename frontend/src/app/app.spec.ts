@@ -1,65 +1,136 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { of } from 'rxjs';
+import { ADMIN, CLIENT, EMBROIDERY, SALES, fakeAccounts } from '../testing/fake-auth0';
+import { AccountManagementService } from './accounts/account-management.service';
 import { App } from './app';
 import { routes } from './app.routes';
+import { Account } from './auth/account';
+import { AccountService } from './auth/account.service';
 import { LANGUAGE_STORAGE_KEY } from './i18n/language';
 import { RELOAD_PAGE } from './i18n/language.service';
 import { ProductService } from './products/product.service';
-import { of } from 'rxjs';
 
 describe('App shell', () => {
-  let reload: ReturnType<typeof vi.fn>;
-
-  beforeEach(() => {
+  function setUp(account: Account | null) {
     localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
-    reload = vi.fn();
     TestBed.configureTestingModule({
       imports: [App],
       providers: [
         provideRouter(routes),
-        { provide: RELOAD_PAGE, useValue: reload },
+        { provide: RELOAD_PAGE, useValue: () => {} },
+        { provide: AccountService, useValue: fakeAccounts(account) },
         { provide: ProductService, useValue: { list: () => of([]) } },
+        { provide: AccountManagementService, useValue: { companies: () => of([]) } },
       ],
     });
-  });
+  }
+
+  async function renderShell(account: Account | null): Promise<HTMLElement> {
+    setUp(account);
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    return fixture.nativeElement;
+  }
+
+  async function open(address: string, account: Account | null) {
+    setUp(account);
+    const harness = await RouterTestingHarness.create(address);
+    return { heading: harness.routeNativeElement?.querySelector('h1')?.textContent, harness };
+  }
 
   afterEach(() => localStorage.clear());
 
-  it('offers French when the page is in English', async () => {
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    const button: HTMLButtonElement = fixture.nativeElement.querySelector('[data-testid="language-switch"]');
+  describe('top bar', () => {
+    it('shows only the brand and the language switch when signed out', async () => {
+      const shell = await renderShell(null);
 
-    expect(button.textContent?.trim()).toBe('Français');
-    expect(button.getAttribute('aria-label')).toBe('Change language');
+      expect(shell.querySelector('.brand')?.textContent).toBe('RoloMail');
+      expect(shell.querySelector('[data-testid="language-switch"]')).not.toBeNull();
+      expect(shell.querySelector('nav')).toBeNull();
+      expect(shell.querySelector('[data-testid="signed-in-person"]')).toBeNull();
+    });
+
+    it('shows the name, initials and role of the signed-in person', async () => {
+      const shell = await renderShell(SALES);
+
+      const person = shell.querySelector('[data-testid="signed-in-person"]')!;
+      expect(person.querySelector('.person-name')?.textContent).toBe('Marc Tremblay');
+      expect(person.querySelector('.person-role')?.textContent).toBe('Sales Representative');
+      expect(person.querySelector('.avatar')?.textContent).toBe('MT');
+    });
+
+    it('links the catalog for clients and sales representatives only', async () => {
+      const sales = await renderShell(SALES);
+      expect(sales.querySelector('nav a[href="/products"]')).not.toBeNull();
+      expect(sales.querySelector('nav a[href="/sales"]')?.textContent).toBe('Home');
+
+      TestBed.resetTestingModule();
+      const embroidery = await renderShell(EMBROIDERY);
+      expect(embroidery.querySelector('nav a[href="/products"]')).toBeNull();
+    });
+
+    it('links account creation for the administrator only', async () => {
+      const admin = await renderShell(ADMIN);
+      expect(admin.querySelector('nav a[href="/admin/accounts/new"]')?.textContent).toBe('Create account');
+
+      TestBed.resetTestingModule();
+      const sales = await renderShell(SALES);
+      expect(sales.querySelector('nav a[href="/admin/accounts/new"]')).toBeNull();
+    });
   });
 
-  it('switches to French when the button is clicked', async () => {
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
+  describe('pages', () => {
+    it('shows the login page to a signed-out person at "/"', async () => {
+      const { heading, harness } = await open('/', null);
 
-    fixture.nativeElement.querySelector('[data-testid="language-switch"]').click();
+      expect(heading).toBe('Sign in');
+      expect(harness.routeNativeElement?.textContent).toContain('Request an account');
+    });
 
-    expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('fr');
-    expect(reload).toHaveBeenCalledOnce();
-  });
+    it('sends a signed-out person from a role page to the login page', async () => {
+      expect((await open('/admin', null)).heading).toBe('Sign in');
+    });
 
-  it('keeps the home page at /', async () => {
-    const harness = await RouterTestingHarness.create('/');
+    it('opens the account request page when signed out', async () => {
+      expect((await open('/request-account', null)).heading).toBe('Request an account');
+    });
 
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Welcome to RoloMail');
-  });
+    it('opens the home of the role at "/"', async () => {
+      expect((await open('/', ADMIN)).heading).toBe('Welcome, Sophie');
+    });
 
-  it('shows the catalog at /products', async () => {
-    const harness = await RouterTestingHarness.create('/products');
+    it('shows 403 for a page of another role', async () => {
+      expect((await open('/admin', CLIENT)).heading).toBe('Access denied');
+    });
 
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Catalog');
-  });
+    it('shows 403 when an embroidery employee opens the catalog', async () => {
+      expect((await open('/products', EMBROIDERY)).heading).toBe('Access denied');
+    });
 
-  it('shows the not-found page for an unknown address', async () => {
-    const harness = await RouterTestingHarness.create('/does-not-exist');
+    it('opens the catalog for a business client', async () => {
+      expect((await open('/products', CLIENT)).heading).toBe('Catalog');
+    });
 
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Page not found');
+    it('lets only the administrator create accounts', async () => {
+      expect((await open('/admin/accounts/new', ADMIN)).heading).toBe('Create account');
+      TestBed.resetTestingModule();
+      expect((await open('/admin/accounts/new', SALES)).heading).toBe('Access denied');
+    });
+
+    it('lets only sales representatives add products', async () => {
+      expect((await open('/products/new', CLIENT)).heading).toBe('Access denied');
+    });
+
+    it('loads the code of every page', async () => {
+      for (const route of routes.filter((r) => r.loadComponent)) {
+        expect(await route.loadComponent!()).toBeTruthy();
+      }
+    });
+
+    it('shows the not-found page for an unknown address', async () => {
+      expect((await open('/does-not-exist', null)).heading).toBe('Page not found');
+    });
   });
 });

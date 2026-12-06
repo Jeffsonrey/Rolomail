@@ -37,6 +37,13 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       MAIL_HOST: mailpit
       MAIL_PORT: 1025
+      AUTH0_ISSUER_URI: ${AUTH0_ISSUER_URI}
+      AUTH0_AUDIENCE: ${AUTH0_AUDIENCE}
+      AUTH0_MGMT_DOMAIN: ${AUTH0_MGMT_DOMAIN:-}
+      AUTH0_MGMT_CLIENT_ID: ${AUTH0_MGMT_CLIENT_ID:-}
+      AUTH0_MGMT_CLIENT_SECRET: ${AUTH0_MGMT_CLIENT_SECRET:-}
+      # Development accounts (one per role + one deactivated), matching the Auth0 dev tenant users.
+      FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/dev-seed
     ports:
       - "8080:8080"
     volumes:

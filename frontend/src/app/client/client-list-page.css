@@ -1,0 +1,12 @@
+.panel > label { display: block; margin-bottom: var(--space-sm); font-weight: 650; }
+.table-wrap { width: 100%; overflow-x: auto; margin-top: var(--space-2xl); }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th, td { padding: var(--space-md); border-bottom: 1px solid var(--border-default); }
+th { color: var(--text-secondary); font-size: .85rem; }
+td a { color: var(--text-primary); }
+.empty-state { margin: var(--space-2xl) 0 4px; color: var(--text-muted); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+
+@media (max-width: 640px) {
+  table { min-width: 650px; }
+}

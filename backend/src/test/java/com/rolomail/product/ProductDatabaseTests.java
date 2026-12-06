@@ -1,6 +1,7 @@
 package com.rolomail.product;
 
 import static org.hamcrest.Matchers.is;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -8,6 +9,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.rolomail.TestcontainersConfiguration;
+import com.rolomail.account.AppUser;
+import com.rolomail.account.AppUserRepository;
+import com.rolomail.account.Role;
+import com.rolomail.account.TestTokens;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,7 +24,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 @SpringBootTest
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, TestTokens.class})
 class ProductDatabaseTests {
 
     @Autowired
@@ -28,12 +33,25 @@ class ProductDatabaseTests {
     @Autowired
     private ProductRepository products;
 
+    @Autowired
+    private AppUserRepository users;
+
+    @Autowired
+    private TestTokens tokens;
+
     private MockMvc mvc;
 
     @BeforeEach
     void clearProducts() {
-        mvc = MockMvcBuilders.webAppContextSetup(context).build();
         products.deleteAllInBatch();
+        // The product endpoints are for sales representatives (ROL-12): every request here is sent by one.
+        users.deleteAll();
+        users.save(new AppUser("Test sales", "sales@rolomail.test", Role.SALES_REPRESENTATIVE, true));
+        var token = tokens.issue("auth0|sales", "sales@rolomail.test");
+        mvc = MockMvcBuilders.webAppContextSetup(context)
+                .apply(springSecurity())
+                .defaultRequest(get("/").header("Authorization", "Bearer " + token))
+                .build();
     }
 
     @Test

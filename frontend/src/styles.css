@@ -1,2 +1,51 @@
+/* Design tokens from the Figma variables (file HJ3EzkoFMrDmPp2RbwJ8hZ). */
+:root {
+  --text-primary: #1c1414;
+  --text-secondary: #4a3f3d;
+  --text-muted: #655a58;
+  --text-on-accent: #ffffff;
+  --text-danger: #8f2219;
+
+  --bg-accent: #d64000;
+  --bg-surface: #ffffff;
+  --bg-input: #f8f6f4;
+  --bg-subtle: #f2eeeb;
+  --bg-shell: #f7f5f3;
+  --bg-canvas: #eae7e4;
+  --bg-inverse: #1c1414;
+  --bg-danger: #fde7e4;
+
+  --border-default: #dcd5d1;
+  --border-input: #8a807d;
+
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-xl: 16px;
+  --space-2xl: 24px;
+
+  --shadow-card: 0 1px 2px #1c14140a, 0 8px 24px #1c14140d;
+}
+
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; }
+
+body {
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: 'Plus Jakarta Sans', Arial, sans-serif;
+  margin: 0;
+  min-width: 320px;
+}
+
+:focus-visible { outline: 2px solid var(--bg-accent); outline-offset: 2px; }
+
+/* Short pages: 403, request account, signing in. */
+.message-page { display: flex; flex-direction: column; gap: var(--space-sm); padding: 48px var(--space-sm); }
+.message-page h1 { font-size: 32px; letter-spacing: -0.03em; margin: 0; }
+.message-page p { color: var(--text-secondary); margin: 0; }
+.message-page a { color: var(--bg-accent); font-weight: 700; }
+.message-code { color: var(--bg-accent) !important; font-weight: 800; }
+.status-page { color: var(--text-secondary); padding: 48px var(--space-sm); }

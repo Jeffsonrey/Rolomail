@@ -1,18 +1,37 @@
-<header>
-  <a class="brand" routerLink="/" i18n="@@app.name">RoloMail</a>
-  <button
-    class="language-switch"
-    type="button"
-    data-testid="language-switch"
-    [attr.lang]="language.other"
-    (click)="language.switchTo(language.other)"
-    i18n-aria-label="@@app.switchLanguage"
-    aria-label="Change language"
-  >
-    {{ languageNames[language.other] }}
-  </button>
-</header>
+<div class="frame">
+  <header class="top-bar">
+    <a class="brand" routerLink="/" i18n="@@app.name">RoloMail</a>
 
-<main>
-  <router-outlet />
-</main>
+    @if (account(); as account) {
+      <nav class="nav" i18n-aria-label="@@app.mainNavigation" aria-label="Main navigation">
+        <a [routerLink]="home(account)" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" i18n="@@nav.home">Home</a>
+        @if (account.role === 'SALES_REPRESENTATIVE') {
+          <a routerLink="/clients" routerLinkActive="active" i18n="@@clients.nav">Clients</a>
+        }
+        @if (account.role === 'ADMINISTRATOR') {
+          <a routerLink="/admin/accounts/new" routerLinkActive="active" i18n="@@accounts.nav">Create account</a>
+        }
+        @if (seesCatalog(account)) {
+          <a routerLink="/products" routerLinkActive="active" i18n="@@nav.catalog">Catalog</a>
+        }
+      </nav>
+    }
+
+    <div class="end">
+      <app-language-switch />
+      @if (account(); as account) {
+        <div class="person" data-testid="signed-in-person">
+          <span class="avatar" aria-hidden="true">{{ initials(account.name) }}</span>
+          <span class="person-text">
+            <span class="person-name">{{ account.name }}</span>
+            <span class="person-role">{{ roleLabel(account.role) }}</span>
+          </span>
+        </div>
+      }
+    </div>
+  </header>
+
+  <main>
+    <router-outlet />
+  </main>
+</div>
