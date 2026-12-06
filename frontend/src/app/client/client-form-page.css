@@ -1,0 +1,16 @@
+.back-link { display: inline-block; margin-bottom: var(--space-2xl); color: var(--text-primary); }
+.client-form { margin-top: var(--space-2xl); }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-xl) var(--space-2xl); }
+.field { display: flex; flex-direction: column; gap: var(--space-sm); }
+.field label { font-weight: 650; }
+.field small { color: var(--text-muted); line-height: 1.4; }
+.field .field-error { color: var(--text-danger); }
+.field-wide { grid-column: 1 / -1; }
+.form-actions { display: flex; justify-content: flex-end; gap: var(--space-md); margin-top: var(--space-2xl); padding-top: var(--space-2xl); border-top: 1px solid var(--border-default); }
+.button.secondary { border: 1px solid var(--border-input); color: var(--text-primary); background: var(--bg-surface); }
+.button:disabled { opacity: .65; cursor: wait; }
+.notice.warning { color: #73530b; background: #fff4d6; }
+
+@media (max-width: 640px) {
+  .form-grid { grid-template-columns: 1fr; }
+}

@@ -9,6 +9,11 @@ auth0:
   client-id: ${AUTH0_CLIENT_ID:}
   connection: ${AUTH0_CONNECTION:Username-Password-Authentication}
 
+geocoding:
+  nominatim-url: ${GEOCODING_NOMINATIM_URL:https://nominatim.openstreetmap.org}
+  user-agent: ${GEOCODING_USER_AGENT:RoloMail/1.0}
+  minimum-interval-millis: ${GEOCODING_MINIMUM_INTERVAL_MILLIS:1000}
+
 spring:
   application:
     name: rolomail
@@ -22,13 +27,31 @@ spring:
       # Flyway owns the schema; Hibernate only checks that the entities match it.
       ddl-auto: validate
   flyway:
-    locations: classpath:db/migration
+    # docker-compose.yml adds classpath:db/dev-seed (development accounts). Production keeps only the migrations.
+    locations: ${FLYWAY_LOCATIONS:classpath:db/migration}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Auth0 tenant that signs the tokens (trailing slash included) and the API the token must be meant for.
+          issuer-uri: ${AUTH0_ISSUER_URI}
+          audiences: ${AUTH0_AUDIENCE}
   mail:
     # Mailpit locally (port 1025, no login). Resend SMTP in production.
     host: ${MAIL_HOST:localhost}
     port: ${MAIL_PORT:1025}
     username: ${MAIL_USERNAME:}
     password: ${MAIL_PASSWORD:}
+
+rolomail:
+  auth0:
+    # Optional (ROL-15): Machine-to-Machine app that creates the Auth0 user of a new account. Leave empty to
+    # skip it; the first sign-in then links the account by its email. The secret only ever comes from .env.
+    management:
+      domain: ${AUTH0_MGMT_DOMAIN:}
+      client-id: ${AUTH0_MGMT_CLIENT_ID:}
+      client-secret: ${AUTH0_MGMT_CLIENT_SECRET:}
+      connection: ${AUTH0_MGMT_CONNECTION:Username-Password-Authentication}
 
 management:
   health:

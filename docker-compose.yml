@@ -40,6 +40,13 @@ services:
       AUTH0_DOMAIN: ${AUTH0_DOMAIN:-}
       AUTH0_CLIENT_ID: ${AUTH0_CLIENT_ID:-}
       AUTH0_CONNECTION: ${AUTH0_CONNECTION:-Username-Password-Authentication}
+      AUTH0_ISSUER_URI: ${AUTH0_ISSUER_URI}
+      AUTH0_AUDIENCE: ${AUTH0_AUDIENCE}
+      AUTH0_MGMT_DOMAIN: ${AUTH0_MGMT_DOMAIN:-}
+      AUTH0_MGMT_CLIENT_ID: ${AUTH0_MGMT_CLIENT_ID:-}
+      AUTH0_MGMT_CLIENT_SECRET: ${AUTH0_MGMT_CLIENT_SECRET:-}
+      # Development accounts (one per role + one deactivated), matching the Auth0 dev tenant users.
+      FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/dev-seed
     ports:
       - "8080:8080"
     volumes:
@@ -58,7 +65,7 @@ services:
   frontend:
     image: node:24-alpine
     working_dir: /app
-    command: sh -c "npm ci && npx ng serve --host 0.0.0.0 --port 4200 --poll 2000"
+    command: sh -c "npm ci && npx ng serve --host 0.0.0.0 --port 4200 --poll 2000 --proxy-config proxy.conf.docker.json"
     ports:
       - "4200:4200"
     volumes:

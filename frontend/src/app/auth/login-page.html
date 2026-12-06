@@ -1,0 +1,44 @@
+<div class="login">
+  <section class="hero">
+    <p class="eyebrow" i18n="@@login.eyebrow">for L'Équipeur · South Shore</p>
+    <div class="pitch">
+      <p class="headline" i18n="@@login.headline">From request to pickup, in one place.</p>
+      <p class="subline" i18n="@@login.subline">Needs sheets, estimates, embroidery jobs and store pickups for every business client.</p>
+    </div>
+    <ul class="topics" i18n-aria-label="@@login.topics" aria-label="What RoloMail covers">
+      <li i18n="@@login.topicClients">Clients</li>
+      <li i18n="@@login.topicOrders">Orders & estimates</li>
+      <li i18n="@@login.topicEmbroidery">Embroidery</li>
+      <li i18n="@@login.topicReviews">Reviews</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <div class="card-content">
+      <h1 i18n="@@login.title">Sign in</h1>
+      <p class="intro" i18n="@@login.intro">One login for everyone. You land in the workspace of your role.</p>
+
+      @if (problem === 'deactivated') {
+        <div class="banner" role="alert" data-testid="sign-in-problem">
+          <svg class="banner-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3 2 20h20L12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+            <path d="M12 10v4.5M12 17.2v.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+          <div>
+            <p class="banner-title" i18n="@@login.deactivatedTitle">Account deactivated</p>
+            <p i18n="@@login.deactivatedText">This account cannot sign in. Contact an administrator.</p>
+          </div>
+        </div>
+      }
+
+      <button class="sign-in" type="button" (click)="signIn()" i18n="@@login.signIn">Sign in</button>
+
+      <a routerLink="/forgot-password" i18n="@@auth.reset.link">Forgot password?</a>
+
+      <div class="new-client">
+        <span i18n="@@login.newClient">New business client?</span>
+        <a routerLink="/request-account" i18n="@@login.requestAccount">Request an account</a>
+      </div>
+    </div>
+  </section>
+</div>

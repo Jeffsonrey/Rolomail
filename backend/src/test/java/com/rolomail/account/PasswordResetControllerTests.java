@@ -35,11 +35,11 @@ class PasswordResetControllerTests {
                 """;
 
         mvc.perform(post("/api/auth/password-reset").contentType(MediaType.APPLICATION_JSON)
-                        .content("""{"email":"person@example.com"}"""))
+                        .content("{\"email\":\"person@example.com\"}"))
                 .andExpect(status().isAccepted())
                 .andExpect(content().json(body));
         mvc.perform(post("/api/auth/password-reset").contentType(MediaType.APPLICATION_JSON)
-                        .content("""{"email":"unknown@example.com"}"""))
+                        .content("{\"email\":\"unknown@example.com\"}"))
                 .andExpect(status().isAccepted())
                 .andExpect(content().json(body));
 
@@ -50,7 +50,7 @@ class PasswordResetControllerTests {
     @Test
     void rejectsMalformedEmail() throws Exception {
         mvc.perform(post("/api/auth/password-reset").contentType(MediaType.APPLICATION_JSON)
-                        .content("""{"email":"not-an-email"}"""))
+                        .content("{\"email\":\"not-an-email\"}"))
                 .andExpect(status().isBadRequest());
     }
 

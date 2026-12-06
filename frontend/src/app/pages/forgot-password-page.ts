@@ -5,12 +5,13 @@ import { PasswordResetService } from './password-reset.service';
 @Component({
   selector: 'app-forgot-password-page',
   imports: [RouterLink],
+  styleUrl: './forgot-password-page.css',
   template: `
     <section class="password-reset" aria-labelledby="reset-title">
       <h1 id="reset-title" i18n="@@auth.reset.title">Forgot your password?</h1>
       @if (!submitted()) {
         <p i18n="@@auth.reset.instructions">Enter the email address associated with your account. If an account exists, Auth0 will email you a reset link.</p>
-        <form (submit)="submit($event)">
+        <form novalidate (submit)="submit($event)">
           <label for="reset-email" i18n="@@auth.reset.emailLabel">Email address</label>
           <input
             id="reset-email"

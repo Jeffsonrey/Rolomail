@@ -46,7 +46,7 @@ describe('applyLanguage', () => {
 
     expect(fetchFile).toHaveBeenCalledWith('i18n/fr.json');
     expect(root.lang).toBe('fr');
-    expect($localize`:@@home.title:Welcome to RoloMail`).toBe('Bienvenue dans RoloMail');
+    expect($localize`:@@login.title:Sign in`).toBe('Se connecter');
   });
 
   it('stays in English when the file is missing', async () => {
