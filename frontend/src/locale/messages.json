@@ -4,6 +4,15 @@
     "app.name": "RoloMail",
     "app.switchLanguage": "Change language",
     "home.title": "Welcome to RoloMail",
+    "auth.reset.title": "Forgot your password?",
+    "auth.reset.instructions": "Enter the email address associated with your account. If an account exists, Auth0 will email you a reset link.",
+    "auth.reset.emailLabel": "Email address",
+    "auth.reset.emailError": "Enter a valid email address.",
+    "auth.reset.requestError": "We could not process your request right now. Please try again later.",
+    "auth.reset.submit": "Send reset link",
+    "auth.reset.confirmation": "If an account exists for that email, a password reset link has been sent.",
+    "auth.reset.backToLogin": "Back to sign in",
+    "auth.reset.link": "Forgot password?",
     "notFound.title": "Page not found",
     "notFound.backHome": "Back to the home page"
   }

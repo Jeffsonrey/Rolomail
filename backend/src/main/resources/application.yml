@@ -3,6 +3,12 @@
 server:
   port: 8080
 
+auth0:
+  # Configure these in Auth0 and your deployment environment. The database connection must support email/password sign-in.
+  domain: ${AUTH0_DOMAIN:}
+  client-id: ${AUTH0_CLIENT_ID:}
+  connection: ${AUTH0_CONNECTION:Username-Password-Authentication}
+
 spring:
   application:
     name: rolomail

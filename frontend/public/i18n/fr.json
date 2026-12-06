@@ -4,6 +4,15 @@
     "app.name": "RoloMail",
     "app.switchLanguage": "Changer de langue",
     "home.title": "Bienvenue dans RoloMail",
+    "auth.reset.title": "Mot de passe oublié ?",
+    "auth.reset.instructions": "Saisissez l’adresse courriel associée à votre compte. Si un compte existe, Auth0 vous enverra un lien de réinitialisation.",
+    "auth.reset.emailLabel": "Adresse courriel",
+    "auth.reset.emailError": "Saisissez une adresse courriel valide.",
+    "auth.reset.requestError": "Nous n’avons pas pu traiter votre demande. Veuillez réessayer plus tard.",
+    "auth.reset.submit": "Envoyer le lien de réinitialisation",
+    "auth.reset.confirmation": "Si un compte existe pour cette adresse courriel, un lien de réinitialisation du mot de passe a été envoyé.",
+    "auth.reset.backToLogin": "Retour à la connexion",
+    "auth.reset.link": "Mot de passe oublié ?",
     "notFound.title": "Page introuvable",
     "notFound.backHome": "Retour à l'accueil"
   }

@@ -43,6 +43,14 @@ describe('App shell', () => {
     const harness = await RouterTestingHarness.create('/');
 
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Welcome to RoloMail');
+    expect(harness.routeNativeElement?.querySelector('a')?.textContent.trim()).toBe('Forgot password?');
+  });
+
+  it('opens the password reset form at /forgot-password', async () => {
+    const harness = await RouterTestingHarness.create('/forgot-password');
+
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Forgot your password?');
+    expect(harness.routeNativeElement?.querySelector('#reset-email')).not.toBeNull();
   });
 
   it('shows the not-found page for an unknown address', async () => {

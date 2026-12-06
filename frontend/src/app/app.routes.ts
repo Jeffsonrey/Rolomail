@@ -7,6 +7,10 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/home-page').then((m) => m.HomePage),
   },
   {
+    path: 'forgot-password',
+    loadComponent: () => import('./pages/forgot-password-page').then((m) => m.ForgotPasswordPage),
+  },
+  {
     path: '**',
     loadComponent: () => import('./pages/not-found-page').then((m) => m.NotFoundPage),
   },
