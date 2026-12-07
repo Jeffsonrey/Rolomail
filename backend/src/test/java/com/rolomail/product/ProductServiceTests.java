@@ -96,10 +96,10 @@ class ProductServiceTests {
 
     @Test
     void treatsBlankSearchFieldsAsUnfiltered() {
-        when(products.search(null, null, null)).thenReturn(List.of());
+        when(products.search("", "", null)).thenReturn(List.of());
 
         assertThat(service.search("  ", "", null)).isEmpty();
-        verify(products).search(null, null, null);
+        verify(products).search("", "", null);
     }
 
     @Test

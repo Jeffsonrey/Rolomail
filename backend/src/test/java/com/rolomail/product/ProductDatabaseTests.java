@@ -111,6 +111,9 @@ class ProductDatabaseTests {
                 .andExpect(jsonPath("$[0].styleNumber", is("PS-101")))
                 .andExpect(jsonPath("$[0].basePrice").value(24.0))
                 .andExpect(jsonPath("$[0].active", is(false)));
+        mvc.perform(get("/api/products/search"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name", is("Polo shirt")));
         mvc.perform(get("/api/products/search").param("name", "does not exist"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", is(java.util.Collections.emptyList())));

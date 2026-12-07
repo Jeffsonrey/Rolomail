@@ -12,8 +12,8 @@ interface ProductRepository extends JpaRepository<Product, Long> {
 
     @Query("""
             select product from Product product
-            where (:name is null or lower(product.name) like lower(concat('%', :name, '%')))
-              and (:category is null or product.category = :category)
+            where (:name = '' or lower(product.name) like lower(concat('%', :name, '%')))
+              and (:category = '' or product.category = :category)
               and (:active is null or product.active = :active)
             order by product.name asc
             """)

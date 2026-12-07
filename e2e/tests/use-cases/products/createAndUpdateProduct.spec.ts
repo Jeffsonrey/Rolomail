@@ -170,7 +170,7 @@ test('searches and filters products and shows an empty search result', async ({ 
   await loginPage.signInAs(accounts.sales);
   await loginPage.assertSignedInAs(accounts.sales);
   await page.goto('/products');
-  await page.getByPlaceholder('Enter a product name').fill('hood');
+  await page.getByPlaceholder('Search by name').fill('hood');
   await page.locator('#catalog-filter-category').selectOption('OUTERWEAR');
   await page.locator('#catalog-filter-availability').selectOption('UNAVAILABLE');
 
@@ -179,6 +179,6 @@ test('searches and filters products and shows an empty search result', async ({ 
   await expect(page.getByText('$79.00')).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Product availability' })).not.toBeChecked();
 
-  await page.getByPlaceholder('Enter a product name').fill('no match');
+  await page.getByPlaceholder('Search by name').fill('no match');
   await expect(page.getByText('No product found')).toBeVisible();
 });

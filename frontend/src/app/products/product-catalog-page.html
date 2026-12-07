@@ -1,7 +1,7 @@
 <section class="page-heading">
   <div>
     <h1 i18n="@@products.catalogTitle">Catalog</h1>
-    <p i18n="@@products.catalogDescription">Products that clients can order.</p>
+    <p i18n="@@products.catalogDescription">Products that clients can order. Search, filter by category or switch availability.</p>
   </div>
   @if (isSalesRepresentative) {
     <a class="button button-primary" routerLink="/products/new" i18n="@@products.addProduct">Add product</a>
@@ -11,20 +11,26 @@
 <section class="catalog-card" aria-label="Product catalog" i18n-aria-label="@@products.catalog">
   @if (isSalesRepresentative) {
     <div class="catalog-filters">
-      <label>
-        <span i18n="@@products.searchName">Search by name</span>
-        <input
-          #nameFilter
-          id="catalog-search-name"
-          type="search"
-          [value]="searchName"
-          (input)="updateSearch(nameFilter.value, categoryFilter.value, availabilityFilter.value)"
-          i18n-placeholder="@@products.searchNamePlaceholder"
-          placeholder="Enter a product name"
-        />
+      <label class="catalog-search">
+        <span class="visually-hidden" i18n="@@products.searchName">Search by name</span>
+        <span class="search-input">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="10.8" cy="10.8" r="6.8"></circle>
+            <path d="m16 16 4.5 4.5"></path>
+          </svg>
+          <input
+            #nameFilter
+            id="catalog-search-name"
+            type="search"
+            [value]="searchName"
+            (input)="updateSearch(nameFilter.value, categoryFilter.value, availabilityFilter.value)"
+            i18n-placeholder="@@products.searchNamePlaceholder"
+            placeholder="Search by name"
+          />
+        </span>
       </label>
       <label>
-        <span i18n="@@products.filterCategory">Category</span>
+        <span class="visually-hidden" i18n="@@products.filterCategory">Category</span>
         <select
           #categoryFilter
           id="catalog-filter-category"
@@ -34,13 +40,13 @@
           <option value="" i18n="@@products.allCategories">All categories</option>
           <option value="TOPS" i18n="@@products.categoryTops">Tops</option>
           <option value="BOTTOMS" i18n="@@products.categoryBottoms">Bottoms</option>
-          <option value="OUTERWEAR" i18n="@@products.categoryOuterwear">Outerwear</option>
-          <option value="ACCESSORIES" i18n="@@products.categoryAccessories">Accessories</option>
           <option value="FOOTWEAR" i18n="@@products.categoryFootwear">Footwear</option>
+          <option value="ACCESSORIES" i18n="@@products.categoryAccessories">Accessories</option>
+          <option value="OUTERWEAR" i18n="@@products.categoryOuterwear">Outerwear</option>
         </select>
       </label>
       <label>
-        <span i18n="@@products.filterAvailability">Availability</span>
+        <span class="visually-hidden" i18n="@@products.filterAvailability">Availability</span>
         <select
           #availabilityFilter
           id="catalog-filter-availability"
