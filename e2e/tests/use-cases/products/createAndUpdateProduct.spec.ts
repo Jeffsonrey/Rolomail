@@ -41,7 +41,8 @@ test('creates a product with an image and then updates it', async ({ page, login
   await loginPage.assertSignedInAs(accounts.sales);
   await page.goto('/products');
   await page.getByRole('link', { name: 'Add product' }).click();
-  await page.getByLabel('Name').fill('Polo shirt');
+  await page.locator('#name').fill('Polo shirt');
+  await expect(page.locator('#name')).toHaveValue('Polo shirt');
   await page.getByLabel('Style number').fill('PS-101');
   await page.getByLabel('Category').selectOption('TOPS');
   await page.getByLabel('Base price (CAD)').fill('24.00');
@@ -61,7 +62,7 @@ test('creates a product with an image and then updates it', async ({ page, login
   await expect(page.getByRole('heading', { name: 'Catalog' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Polo shirt/ })).toBeVisible();
   await page.getByRole('link', { name: 'Edit', exact: true }).click();
-  await page.getByLabel('Name').fill('Updated polo shirt');
+  await page.locator('#name').fill('Updated polo shirt');
   await page.locator('[data-size="XL"]').click();
   await page.getByLabel(/Extra price for XL/).fill('4.00');
   await page.getByRole('button', { name: 'Save product' }).click();
@@ -89,7 +90,8 @@ test('shows a conflict when creating a duplicate style number', async ({ page, l
   await loginPage.assertSignedInAs(accounts.sales);
   await page.goto('/products');
   await page.getByRole('link', { name: 'Add product' }).click();
-  await page.getByLabel('Name').fill('Polo shirt');
+  await page.locator('#name').fill('Polo shirt');
+  await expect(page.locator('#name')).toHaveValue('Polo shirt');
   await page.getByLabel('Style number').fill('PS-101');
   await page.getByLabel('Category').selectOption('TOPS');
   await page.getByLabel('Base price (CAD)').fill('24.00');
