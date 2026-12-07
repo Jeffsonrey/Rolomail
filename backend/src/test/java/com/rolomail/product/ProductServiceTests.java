@@ -57,9 +57,19 @@ class ProductServiceTests {
         when(products.existsByStyleNumberIgnoreCaseAndIdNot("PS-101", 3L)).thenReturn(false);
         when(products.save(product)).thenReturn(product);
 
-        ProductResponse response = service.update(3L, request("PS-101"));
+        ProductRequest variantRequest = new ProductRequest(
+                "Polo shirt", "PS-101", "TOPS", new BigDecimal("24.00"),
+                "data:image/png;base64,abc", "FRONT_TOP_LEFT",
+                List.of(new ProductRequest.SizeVariantRequest("XL", new BigDecimal("4.00"))),
+                List.of("Blue", "Red"), new BigDecimal("15.00"));
+
+        ProductResponse response = service.update(3L, variantRequest);
 
         assertThat(response.name()).isEqualTo("Polo shirt");
+        assertThat(response.sizes()).containsExactly(
+                new ProductSizeResponse("XL", new BigDecimal("4.00"), new BigDecimal("23.80")));
+        assertThat(response.colours()).containsExactly("Blue", "Red");
+        assertThat(response.standardDiscount()).isEqualByComparingTo("15.00");
         verify(products).existsByStyleNumberIgnoreCaseAndIdNot("PS-101", 3L);
     }
 
@@ -96,12 +106,22 @@ class ProductServiceTests {
 
     @Test
     void listsOnlyActiveProductsForClientQueries() {
-        Product active = new Product(request("PS-101"));
+        Product active = new Product(new ProductRequest(
+                "Polo shirt", "PS-101", "TOPS", new BigDecimal("24.00"),
+                "data:image/png;base64,abc", "FRONT_TOP_LEFT",
+                List.of(
+                        new ProductRequest.SizeVariantRequest("M", BigDecimal.ZERO),
+                        new ProductRequest.SizeVariantRequest("XL", new BigDecimal("4.00"))),
+                List.of("Blue"), new BigDecimal("10.00")));
         when(products.findAllByActiveTrueOrderByNameAsc()).thenReturn(List.of(active));
 
         assertThat(service.findAllActive()).hasSize(1);
         assertThat(service.findAllActive().get(0).active()).isTrue();
-        verify(products, org.mockito.Mockito.times(2))
+        assertThat(service.findAllActive().get(0).sizes())
+                .containsExactly(
+                        new ProductSizeResponse("M", BigDecimal.ZERO, new BigDecimal("21.60")),
+                        new ProductSizeResponse("XL", new BigDecimal("4.00"), new BigDecimal("25.20")));
+        verify(products, org.mockito.Mockito.times(3))
                 .findAllByActiveTrueOrderByNameAsc();
     }
 

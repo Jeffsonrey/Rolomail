@@ -6,7 +6,11 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.NotEmpty;
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.Objects;
 
 public record ProductRequest(
         @NotBlank(message = "Name is required.")
@@ -31,5 +35,51 @@ public record ProductRequest(
         @NotBlank(message = "Choose an embroidery place.")
         @Pattern(regexp = "NONE|FRONT_TOP_LEFT|FRONT_TOP_RIGHT|LEFT_SLEEVE|RIGHT_SLEEVE|BACK",
                 message = "Choose an embroidery place.")
-        String embroideryPlace
-) {}
+        String embroideryPlace,
+        @NotEmpty(message = "Add at least one size.")
+        List<@jakarta.validation.Valid SizeVariantRequest> sizes,
+        @Size(max = 100, message = "Add 100 colours or fewer.")
+        List<@NotBlank(message = "Colour is required.") @Size(max = 40, message = "Colour must be 40 characters or fewer.") String> colours,
+        @NotNull(message = "Discount must be between 0 and 100.")
+        @DecimalMin(value = "0", message = "Discount must be between 0 and 100.")
+        @DecimalMax(value = "100", message = "Discount must be between 0 and 100.")
+        BigDecimal standardDiscount
+) {
+    public ProductRequest(String name, String styleNumber, String category, BigDecimal basePrice,
+                          String imageDataUrl, String embroideryPlace) {
+        this(name, styleNumber, category, basePrice, imageDataUrl, embroideryPlace,
+                List.of(), List.of(), BigDecimal.ZERO);
+    }
+
+    public java.util.Map<String, BigDecimal> sizePrices() {
+        if (sizes == null) return java.util.Map.of();
+        java.util.LinkedHashMap<String, BigDecimal> prices = new java.util.LinkedHashMap<>();
+        for (SizeVariantRequest size : sizes) {
+            if (size != null && size.name() != null) {
+                String name = size.name().trim();
+                if (!name.isEmpty()) prices.put(name, size.extraPrice());
+            }
+        }
+        return prices;
+    }
+
+    public java.util.List<String> savedColours() {
+        if (colours == null) return java.util.List.of();
+        return colours.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(colour -> !colour.isEmpty())
+                .distinct()
+                .toList();
+    }
+
+    public record SizeVariantRequest(
+            @NotBlank(message = "Enter a size.")
+            @Size(max = 40, message = "Size must be 40 characters or fewer.")
+            String name,
+            @NotNull(message = "Price cannot be below 0.")
+            @DecimalMin(value = "0", message = "Price cannot be below 0.")
+            @Digits(integer = 8, fraction = 2, message = "Enter a valid price.")
+            BigDecimal extraPrice
+    ) {}
+}

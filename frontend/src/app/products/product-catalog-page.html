@@ -3,7 +3,9 @@
     <h1 i18n="@@products.catalogTitle">Catalog</h1>
     <p i18n="@@products.catalogDescription">Products that clients can order.</p>
   </div>
-  <a class="button button-primary" routerLink="/products/new" i18n="@@products.addProduct">Add product</a>
+  @if (isSalesRepresentative) {
+    <a class="button button-primary" routerLink="/products/new" i18n="@@products.addProduct">Add product</a>
+  }
 </section>
 
 <section class="catalog-card" aria-label="Product catalog" i18n-aria-label="@@products.catalog">
@@ -27,41 +29,64 @@
           <tr>
             <th scope="col" i18n="@@products.product">Product</th>
             <th scope="col" i18n="@@products.category">Category</th>
-            <th scope="col" i18n="@@products.price">Price (CAD)</th>
+            @if (isBusinessClient) {
+              <th scope="col" i18n="@@products.standardClientPrice">Standard client price by size (CAD)</th>
+            } @else {
+              <th scope="col" i18n="@@products.price">Price (CAD)</th>
+            }
             <th scope="col" i18n="@@products.styleNumber">Style number</th>
-            <th scope="col" i18n="@@products.status">Status</th>
-            <th scope="col"><span i18n="@@products.actions">Actions</span></th>
+            @if (isSalesRepresentative) {
+              <th scope="col" i18n="@@products.status">Status</th>
+              <th scope="col"><span i18n="@@products.actions">Actions</span></th>
+            }
           </tr>
         </thead>
         <tbody>
           @for (product of products; track product.id) {
             <tr>
               <td>
-                <a class="product-link" [routerLink]="['/products', product.id, 'edit']">
+                @if (isSalesRepresentative) {
+                  <a class="product-link" [routerLink]="['/products', product.id, 'edit']">
+                    <img class="product-thumbnail" [src]="product.imageDataUrl" [alt]="product.name" />
+                    <span>{{ product.name }}</span>
+                  </a>
+                } @else {
                   <img class="product-thumbnail" [src]="product.imageDataUrl" [alt]="product.name" />
                   <span>{{ product.name }}</span>
-                </a>
+                }
               </td>
               <td>{{ categoryName(product.category) }}</td>
-              <td>{{ product.basePrice | currency: 'CAD' : 'symbol' : '1.2-2' }}</td>
+              <td>
+                @if (isBusinessClient) {
+                  <span class="size-prices">
+                    @for (size of product.sizes; track size.name) {
+                      <span><strong>{{ size.name }}:</strong> {{ size.standardClientPrice | currency: 'CAD' : 'symbol' : '1.2-2' }}</span>
+                    }
+                  </span>
+                } @else {
+                  {{ product.basePrice | currency: 'CAD' : 'symbol' : '1.2-2' }}
+                }
+              </td>
               <td>{{ product.styleNumber }}</td>
-              <td>
-                <label class="availability-switch">
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    [checked]="product.active"
-                    [disabled]="changingStatusId === product.id"
-                    i18n-aria-label="@@products.productAvailability"
-                    aria-label="Product availability"
-                    (change)="setActive(product, $any($event.target))"
-                  />
-                  <span class="switch-track" aria-hidden="true"></span>
-                </label>
-              </td>
-              <td>
-                <a class="text-button" [routerLink]="['/products', product.id, 'edit']" i18n="@@products.edit">Edit</a>
-              </td>
+              @if (isSalesRepresentative) {
+                <td>
+                  <label class="availability-switch">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      [checked]="product.active"
+                      [disabled]="changingStatusId === product.id"
+                      i18n-aria-label="@@products.productAvailability"
+                      aria-label="Product availability"
+                      (change)="setActive(product, $any($event.target))"
+                    />
+                    <span class="switch-track" aria-hidden="true"></span>
+                  </label>
+                </td>
+                <td>
+                  <a class="text-button" [routerLink]="['/products', product.id, 'edit']" i18n="@@products.edit">Edit</a>
+                </td>
+              }
             </tr>
           }
         </tbody>
