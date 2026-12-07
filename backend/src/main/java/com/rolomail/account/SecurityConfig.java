@@ -27,6 +27,7 @@ public class SecurityConfig {
         return http
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/actuator/health", "/error").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/auth/password-reset").permitAll()
                         .requestMatchers("/api/**").hasAnyRole(roles)
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(server -> server

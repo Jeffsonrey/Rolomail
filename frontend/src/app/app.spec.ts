@@ -1,3 +1,4 @@
+import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -22,6 +23,7 @@ describe('App shell', () => {
       imports: [App],
       providers: [
         provideRouter(routes),
+        provideHttpClient(),
         { provide: RELOAD_PAGE, useValue: () => {} },
         { provide: AccountService, useValue: accounts },
         { provide: ProductService, useValue: { list: () => of([]), listActive: () => of([]) } },
@@ -261,11 +263,16 @@ describe('App shell', () => {
       const { heading, harness } = await open('/', null);
 
       expect(heading).toBe('Sign in');
+      expect(harness.routeNativeElement?.querySelector('a[href="/forgot-password"]')).not.toBeNull();
       expect(harness.routeNativeElement?.textContent).toContain('Request an account');
     });
 
     it('sends a signed-out person from a role page to the login page', async () => {
       expect((await open('/admin', null)).heading).toBe('Sign in');
+    });
+
+    it('opens the password reset page when signed out', async () => {
+      expect((await open('/forgot-password', null)).heading).toBe('Forgot your password?');
     });
 
     it('opens the account request page when signed out', async () => {

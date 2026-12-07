@@ -73,6 +73,10 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/forbidden-page').then((m) => m.ForbiddenPage),
   },
   {
+    path: 'forgot-password',
+    loadComponent: () => import('./auth/forgot-password-page').then((m) => m.ForgotPasswordPage),
+  },
+  {
     path: '**',
     loadComponent: () => import('./pages/not-found-page').then((m) => m.NotFoundPage),
   },
