@@ -74,7 +74,7 @@ export const routes: Routes = [
   },
   {
     path: 'forgot-password',
-    loadComponent: () => import('./pages/forgot-password-page').then((m) => m.ForgotPasswordPage),
+    loadComponent: () => import('./auth/forgot-password-page').then((m) => m.ForgotPasswordPage),
   },
   {
     path: '**',

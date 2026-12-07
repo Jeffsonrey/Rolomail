@@ -15,21 +15,22 @@ import org.springframework.web.client.RestClient;
 class Auth0PasswordResetServiceTests {
 
     @Test
-    void sendsAuth0ResetEmailForTheConfiguredDatabaseConnection() {
+    void sendsOnlyOneResetDuringTheCooldownForTheSameEmail() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         Auth0PasswordResetService service = new Auth0PasswordResetService(
-                builder, "example.us.auth0.com", "rolomail-client", "Username-Password-Authentication");
+                builder.build(), "https://example.ca.auth0.com/", "rolomail-client", "Username-Password-Authentication");
 
-        server.expect(requestTo("https://example.us.auth0.com/dbconnections/change_password"))
+        server.expect(requestTo("https://example.ca.auth0.com/dbconnections/change_password"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(content().json("""
-                        {"client_id":"rolomail-client","email":"person@example.com", 
+                        {"client_id":"rolomail-client","email":"person@example.com",
                          "connection":"Username-Password-Authentication"}
                         """))
                 .andRespond(withSuccess("We've just sent you an email to reset your password.", MediaType.TEXT_PLAIN));
 
         service.sendResetEmail("person@example.com");
+        service.sendResetEmail("PERSON@example.com");
 
         server.verify();
     }
@@ -39,8 +40,8 @@ class Auth0PasswordResetServiceTests {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         Auth0PasswordResetService service = new Auth0PasswordResetService(
-                builder, "example.us.auth0.com", "rolomail-client", "Username-Password-Authentication");
-        server.expect(requestTo("https://example.us.auth0.com/dbconnections/change_password"))
+                builder.build(), "https://example.ca.auth0.com/", "rolomail-client", "Username-Password-Authentication");
+        server.expect(requestTo("https://example.ca.auth0.com/dbconnections/change_password"))
                 .andRespond(withBadRequest());
 
         service.sendResetEmail("person@example.com");
@@ -49,9 +50,13 @@ class Auth0PasswordResetServiceTests {
 
     @Test
     void doesNotSendAProviderRequestWhenAuth0ConfigurationIsMissing() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         Auth0PasswordResetService service = new Auth0PasswordResetService(
-                RestClient.builder(), "", "", "Username-Password-Authentication");
+                builder.build(), "https://example.ca.auth0.com/", "", "Username-Password-Authentication");
 
         service.sendResetEmail("person@example.com");
+
+        server.verify();
     }
 }
