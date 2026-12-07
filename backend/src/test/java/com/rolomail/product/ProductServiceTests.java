@@ -84,6 +84,25 @@ class ProductServiceTests {
     }
 
     @Test
+    void searchesProductsByNameCategoryAndAvailability() {
+        Product product = new Product(request("PS-101"));
+        when(products.search("polo", "TOPS", true)).thenReturn(List.of(product));
+
+        assertThat(service.search(" polo ", "TOPS", true))
+                .extracting(ProductResponse::styleNumber)
+                .containsExactly("PS-101");
+        verify(products).search("polo", "TOPS", true);
+    }
+
+    @Test
+    void treatsBlankSearchFieldsAsUnfiltered() {
+        when(products.search(null, null, null)).thenReturn(List.of());
+
+        assertThat(service.search("  ", "", null)).isEmpty();
+        verify(products).search(null, null, null);
+    }
+
+    @Test
     void returnsNotFoundForAnUnknownProduct() {
         when(products.findById(404L)).thenReturn(Optional.empty());
 

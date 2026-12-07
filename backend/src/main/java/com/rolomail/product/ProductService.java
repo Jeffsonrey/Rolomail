@@ -26,6 +26,15 @@ class ProductService {
     }
 
     @Transactional(readOnly = true)
+    List<ProductResponse> search(String name, String category, Boolean active) {
+        String normalizedName = name == null || name.isBlank() ? null : name.trim();
+        String normalizedCategory = category == null || category.isBlank() ? null : category;
+        return products.search(normalizedName, normalizedCategory, active).stream()
+                .map(ProductResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     ProductResponse findById(Long id) {
         return ProductResponse.from(findProduct(id));
     }

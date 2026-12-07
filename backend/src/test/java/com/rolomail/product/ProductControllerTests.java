@@ -41,10 +41,18 @@ class ProductControllerTests {
         ProductResponse product = response();
         when(service.findAll()).thenReturn(List.of(product));
         when(service.findById(1L)).thenReturn(product);
+        when(service.search("Polo", "TOPS", true)).thenReturn(List.of(product));
 
         mvc.perform(get("/api/products"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].styleNumber").value("PS-101"));
+        mvc.perform(get("/api/products/search")
+                        .queryParam("name", "Polo")
+                        .queryParam("category", "TOPS")
+                        .queryParam("active", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].basePrice").value(24.0))
+                .andExpect(jsonPath("$[0].active").value(true));
         mvc.perform(get("/api/products/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Polo shirt"));

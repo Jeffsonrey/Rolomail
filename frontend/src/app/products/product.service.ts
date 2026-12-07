@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -31,6 +31,14 @@ export class ProductService {
 
   listActive(): Observable<Product[]> {
     return this.http.get<Product[]>(`${this.url}/active`);
+  }
+
+  search(name: string, category: string, active: boolean | null): Observable<Product[]> {
+    let params = new HttpParams();
+    if (name) params = params.set('name', name);
+    if (category) params = params.set('category', category);
+    if (active !== null) params = params.set('active', active);
+    return this.http.get<Product[]>(`${this.url}/search`, { params });
   }
 
   get(id: number): Observable<Product> {

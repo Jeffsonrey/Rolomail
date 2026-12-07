@@ -143,3 +143,42 @@ test('deactivates and reactivates a product', async ({ page, loginPage }) => {
   await availabilitySwitch.check();
   await expect(availabilitySwitch).toBeChecked();
 });
+
+test('searches and filters products and shows an empty search result', async ({ page, loginPage }) => {
+  await page.route('**/api/products/search**', async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const matches = params.get('name')?.toLowerCase().includes('hood')
+      && params.get('category') === 'OUTERWEAR'
+      && params.get('active') === 'false';
+    await route.fulfill({
+      json: matches ? [{
+        id: 2,
+        name: 'Hooded jacket',
+        styleNumber: 'HJ-202',
+        category: 'OUTERWEAR',
+        basePrice: 79,
+        imageDataUrl: 'data:image/png;base64,abc',
+        embroideryPlace: 'NONE',
+        sizes: [],
+        colours: [],
+        standardDiscount: 0,
+        active: false,
+      }] : [],
+    });
+  });
+
+  await loginPage.signInAs(accounts.sales);
+  await loginPage.assertSignedInAs(accounts.sales);
+  await page.goto('/products');
+  await page.getByPlaceholder('Enter a product name').fill('hood');
+  await page.locator('#catalog-filter-category').selectOption('OUTERWEAR');
+  await page.locator('#catalog-filter-availability').selectOption('UNAVAILABLE');
+
+  await expect(page.getByText('Hooded jacket')).toBeVisible();
+  await expect(page.getByText('HJ-202')).toBeVisible();
+  await expect(page.getByText('$79.00')).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Product availability' })).not.toBeChecked();
+
+  await page.getByPlaceholder('Enter a product name').fill('no match');
+  await expect(page.getByText('No product found')).toBeVisible();
+});

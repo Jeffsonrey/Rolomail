@@ -22,6 +22,7 @@ const product: Product = {
 describe('ProductCatalogPage', () => {
   let list: ReturnType<typeof vi.fn>;
   let listActive: ReturnType<typeof vi.fn>;
+  let search: ReturnType<typeof vi.fn>;
   let setActive: ReturnType<typeof vi.fn>;
   let role: 'BUSINESS_CLIENT' | 'SALES_REPRESENTATIVE';
 
@@ -35,6 +36,7 @@ describe('ProductCatalogPage', () => {
     role = 'SALES_REPRESENTATIVE';
     list = vi.fn().mockReturnValue(of([]));
     listActive = vi.fn().mockReturnValue(of([]));
+    search = vi.fn().mockReturnValue(of([]));
     setActive = vi.fn().mockImplementation((_id: number, active: boolean) =>
       of({ ...product, active }),
     );
@@ -42,7 +44,7 @@ describe('ProductCatalogPage', () => {
       imports: [ProductCatalogPage],
       providers: [
         provideRouter([]),
-        { provide: ProductService, useValue: { list, listActive, setActive } },
+        { provide: ProductService, useValue: { list, listActive, search, setActive } },
         { provide: AccountService, useValue: { account: () => ({ role }) } },
       ],
     });
@@ -56,7 +58,7 @@ describe('ProductCatalogPage', () => {
   });
 
   it('shows product details and a localized category label', () => {
-    list.mockReturnValue(of([product]));
+    search.mockReturnValue(of([product]));
     const page = render();
 
     expect(page.textContent).toContain('Polo shirt');
@@ -81,17 +83,50 @@ describe('ProductCatalogPage', () => {
     expect(page.querySelector('a[href="/products/1/edit"]')).toBeNull();
   });
 
+  it('shows the base price for legacy products without sizes', () => {
+    role = 'BUSINESS_CLIENT';
+    listActive.mockReturnValue(of([{ ...product, sizes: [] }]));
+
+    const page = render();
+
+    expect(page.textContent).toContain('$24.00');
+    expect(page.textContent).not.toContain('M:');
+  });
+
+  it('searches and filters the catalog and shows the no-match state', async () => {
+    search.mockImplementation((name: string, category: string, active: boolean | null) =>
+      of(name === 'Polo' && category === 'TOPS' && active === true ? [product] : []),
+    );
+    const page = render();
+    const searchInput = page.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const selects = page.querySelectorAll<HTMLSelectElement>('select');
+
+    searchInput.value = 'Polo';
+    searchInput.dispatchEvent(new Event('input'));
+    selects[0]!.value = 'TOPS';
+    selects[0]!.dispatchEvent(new Event('change'));
+    selects[1]!.value = 'AVAILABLE';
+    selects[1]!.dispatchEvent(new Event('change'));
+
+    await vi.waitFor(() => expect(page.textContent).toContain('Polo shirt'));
+    expect(search).toHaveBeenLastCalledWith('Polo', 'TOPS', true);
+
+    searchInput.value = 'No match';
+    searchInput.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(page.textContent).toContain('No product found'));
+  });
+
   it('offers retry when products cannot be loaded', () => {
-    list.mockReturnValue(throwError(() => new Error('offline')));
+    search.mockReturnValue(throwError(() => new Error('offline')));
     const page = render();
 
     expect(page.textContent).toContain('Could not load products.');
     page.querySelector('button')?.click();
-    expect(list).toHaveBeenCalledTimes(2);
+    expect(search).toHaveBeenCalledTimes(2);
   });
 
   it('deactivates and reactivates a product', () => {
-    list.mockReturnValue(of([{ ...product }]));
+    search.mockReturnValue(of([{ ...product }]));
     const page = render();
 
     const switchInput = page.querySelector<HTMLInputElement>('input[role="switch"]');
@@ -102,7 +137,7 @@ describe('ProductCatalogPage', () => {
   });
 
   it('restores the switch state when changing availability fails', () => {
-    list.mockReturnValue(of([{ ...product }]));
+    search.mockReturnValue(of([{ ...product }]));
     setActive.mockReturnValue(throwError(() => new Error('offline')));
     const page = render();
 

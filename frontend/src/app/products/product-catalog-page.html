@@ -9,6 +9,51 @@
 </section>
 
 <section class="catalog-card" aria-label="Product catalog" i18n-aria-label="@@products.catalog">
+  @if (isSalesRepresentative) {
+    <div class="catalog-filters">
+      <label>
+        <span i18n="@@products.searchName">Search by name</span>
+        <input
+          #nameFilter
+          id="catalog-search-name"
+          type="search"
+          [value]="searchName"
+          (input)="updateSearch(nameFilter.value, categoryFilter.value, availabilityFilter.value)"
+          i18n-placeholder="@@products.searchNamePlaceholder"
+          placeholder="Enter a product name"
+        />
+      </label>
+      <label>
+        <span i18n="@@products.filterCategory">Category</span>
+        <select
+          #categoryFilter
+          id="catalog-filter-category"
+          [value]="searchCategory"
+          (change)="updateSearch(nameFilter.value, categoryFilter.value, availabilityFilter.value)"
+        >
+          <option value="" i18n="@@products.allCategories">All categories</option>
+          <option value="TOPS" i18n="@@products.categoryTops">Tops</option>
+          <option value="BOTTOMS" i18n="@@products.categoryBottoms">Bottoms</option>
+          <option value="OUTERWEAR" i18n="@@products.categoryOuterwear">Outerwear</option>
+          <option value="ACCESSORIES" i18n="@@products.categoryAccessories">Accessories</option>
+          <option value="FOOTWEAR" i18n="@@products.categoryFootwear">Footwear</option>
+        </select>
+      </label>
+      <label>
+        <span i18n="@@products.filterAvailability">Availability</span>
+        <select
+          #availabilityFilter
+          id="catalog-filter-availability"
+          [value]="searchAvailability"
+          (change)="updateSearch(nameFilter.value, categoryFilter.value, availabilityFilter.value)"
+        >
+          <option value="ALL" i18n="@@products.allAvailability">All products</option>
+          <option value="AVAILABLE" i18n="@@products.available">Available</option>
+          <option value="UNAVAILABLE" i18n="@@products.unavailable">Unavailable</option>
+        </select>
+      </label>
+    </div>
+  }
   @if (loading) {
     <p class="status-message" role="status" i18n="@@products.loading">Loading products...</p>
   } @else if (loadError) {
@@ -16,6 +61,8 @@
       <span i18n="@@products.loadError">Could not load products.</span>
       <button class="text-button" type="button" (click)="loadProducts()" i18n="@@products.retry">Try again</button>
     </div>
+  } @else if (products.length === 0 && hasSearchCriteria) {
+    <p class="empty-state" role="status" i18n="@@products.noProductFound">No product found</p>
   } @else if (products.length === 0) {
     <div class="empty-state">
       <h2 i18n="@@products.emptyTitle">Your catalog is empty</h2>
@@ -61,6 +108,8 @@
                   <span class="size-prices">
                     @for (size of product.sizes; track size.name) {
                       <span><strong>{{ size.name }}:</strong> {{ size.standardClientPrice | currency: 'CAD' : 'symbol' : '1.2-2' }}</span>
+                    } @empty {
+                      {{ product.basePrice | currency: 'CAD' : 'symbol' : '1.2-2' }}
                     }
                   </span>
                 } @else {
