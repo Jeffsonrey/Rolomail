@@ -1,16 +1,18 @@
 import { signal } from '@angular/core';
-import { BehaviorSubject, Observable, of } from 'rxjs';
+import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import { Account } from '../app/auth/account';
 
 /** Stands in for the Auth0 SDK service in unit tests: no network, and it records what was asked. */
 export class FakeAuth0 {
   readonly isLoading$ = new BehaviorSubject(false);
-  readonly isAuthenticated$: Observable<boolean>;
+  readonly isAuthenticated$: BehaviorSubject<boolean>;
   readonly loginCalls: unknown[] = [];
   readonly logoutCalls: unknown[] = [];
+  /** Set to true to make the next logouts fail before leaving the app. */
+  failLogout = false;
 
   constructor(authenticated: boolean) {
-    this.isAuthenticated$ = of(authenticated);
+    this.isAuthenticated$ = new BehaviorSubject(authenticated);
   }
 
   loginWithRedirect(options: unknown): Observable<void> {
@@ -18,8 +20,13 @@ export class FakeAuth0 {
     return of(undefined);
   }
 
+  /** Like Auth0: afterwards, nobody is signed in any more. */
   logout(options: unknown): Observable<void> {
     this.logoutCalls.push(options);
+    if (this.failLogout) {
+      return throwError(() => new Error('Auth0 could not be reached'));
+    }
+    this.isAuthenticated$.next(false);
     return of(undefined);
   }
 }
@@ -33,6 +40,11 @@ export function fakeAccounts(account: Account | null, signInProblem: 'deactivate
     signInCalls: 0,
     signIn() {
       this.signInCalls++;
+    },
+    signOutFailed: signal(false),
+    signOutCalls: 0,
+    signOut() {
+      this.signOutCalls++;
     },
     signInProblem: () => signInProblem,
   };

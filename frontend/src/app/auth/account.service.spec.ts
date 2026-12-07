@@ -117,6 +117,77 @@ describe('AccountService', () => {
     expect(auth0.loginCalls).toEqual([{ authorizationParams: { ui_locales: 'fr-CA fr' } }]);
   });
 
+  describe('signOut (RM-ACC-02 Log out)', () => {
+    async function signedInService(): Promise<AccountService> {
+      const service = createService(true);
+      const loading = service.current();
+      await vi.waitFor(() => http.expectOne('/api/me').flush(SALES));
+      await loading;
+      return service;
+    }
+
+    it('forgets the account and role, and ends the Auth0 session with a return to the login page', async () => {
+      const service = await signedInService();
+
+      service.signOut();
+
+      expect(service.account()).toBeNull();
+      expect(service.signingOut).toBe(true);
+      expect(auth0.logoutCalls).toEqual([{ logoutParams: { returnTo: `${location.origin}/login` } }]);
+    });
+
+    it('clears an old sign-in problem, so the login page shows no warning', async () => {
+      const service = await signedInService();
+      sessionStorage.setItem(SIGN_IN_PROBLEM_KEY, 'deactivated');
+
+      service.signOut();
+
+      expect(service.signInProblem()).toBeNull();
+    });
+
+    it('keeps the person signed in and lets them try again when the Auth0 logout fails', async () => {
+      const service = await signedInService();
+      auth0.failLogout = true;
+
+      service.signOut();
+
+      expect(service.account()).toEqual(SALES);
+      expect(service.signingOut).toBe(false);
+      expect(service.signOutFailed()).toBe(true);
+
+      auth0.failLogout = false;
+      service.signOut();
+
+      expect(service.signOutFailed()).toBe(false);
+      expect(service.account()).toBeNull();
+      expect(auth0.logoutCalls.length).toBe(2);
+    });
+
+    it('lets the login page open when a deactivated account cannot be signed out of Auth0', async () => {
+      const service = createService(true);
+      auth0.failLogout = true;
+
+      const loading = service.current();
+      await vi.waitFor(() =>
+        http.expectOne('/api/me').flush({ code: 'ACCOUNT_DEACTIVATED' }, { status: 403, statusText: 'Forbidden' }),
+      );
+
+      expect(await loading).toBeNull();
+      expect(service.account()).toBeNull();
+      expect(service.signingOut).toBe(false);
+      expect(service.signInProblem()).toBe('deactivated');
+    });
+
+    it('gives no account any more after logout, without asking the server again', async () => {
+      const service = await signedInService();
+
+      service.signOut();
+
+      expect(await service.current()).toBeNull();
+      http.expectNone('/api/me');
+    });
+  });
+
   it('ignores an unknown sign-in problem', () => {
     const service = createService(false);
     sessionStorage.setItem(SIGN_IN_PROBLEM_KEY, 'something-else');
