@@ -13,14 +13,17 @@ import { RELOAD_PAGE } from './i18n/language.service';
 import { ProductService } from './products/product.service';
 
 describe('App shell', () => {
+  let accounts: ReturnType<typeof fakeAccounts>;
+
   function setUp(account: Account | null) {
     localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
+    accounts = fakeAccounts(account);
     TestBed.configureTestingModule({
       imports: [App],
       providers: [
         provideRouter(routes),
         { provide: RELOAD_PAGE, useValue: () => {} },
-        { provide: AccountService, useValue: fakeAccounts(account) },
+        { provide: AccountService, useValue: accounts },
         { provide: ProductService, useValue: { list: () => of([]), listActive: () => of([]) } },
         { provide: AccountManagementService, useValue: { companies: () => of([]) } },
       ],
