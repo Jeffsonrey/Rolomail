@@ -1,3 +1,4 @@
+import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -10,7 +11,7 @@ const STANDARD_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
 
 @Component({
   selector: 'app-product-form',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [CurrencyPipe, ReactiveFormsModule, RouterLink],
   templateUrl: './product-form.html',
   styleUrl: './product-form.css',
 })
@@ -82,6 +83,17 @@ export class ProductForm implements OnInit {
   protected fieldInvalid(field: keyof typeof this.productForm.controls): boolean {
     const control = this.productForm.controls[field];
     return control.invalid && (control.touched || this.submitted);
+  }
+
+  protected categoryName(category: string): string {
+    const labels: Record<string, string> = {
+      TOPS: $localize`:@@products.categoryTops:Tops`,
+      BOTTOMS: $localize`:@@products.categoryBottoms:Bottoms`,
+      OUTERWEAR: $localize`:@@products.categoryOuterwear:Outerwear`,
+      ACCESSORIES: $localize`:@@products.categoryAccessories:Accessories`,
+      FOOTWEAR: $localize`:@@products.categoryFootwear:Footwear`,
+    };
+    return labels[category] ?? category;
   }
 
   protected selectImage(event: Event): void {

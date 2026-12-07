@@ -123,6 +123,42 @@ class ProductDatabaseTests {
                         .value(org.hamcrest.Matchers.contains(25.2)));
     }
 
+    @Test
+    void returnsSizesInStandardOrderAndTrimsDuplicateColoursAfterDatabaseRoundTrip() throws Exception {
+        mvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Polo shirt",
+                                  "styleNumber": "PS-103",
+                                  "category": "TOPS",
+                                  "basePrice": 24.00,
+                                  "imageDataUrl": "data:image/png;base64,abc",
+                                  "embroideryPlace": "FRONT_TOP_LEFT",
+                                  "sizes": [
+                                    {"name":"L","extraPrice":0},
+                                    {"name":"S","extraPrice":0},
+                                    {"name":"M","extraPrice":0}
+                                  ],
+                                  "colours": ["Blue ", "Red", "Blue"],
+                                  "standardDiscount": 0
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.sizes[*].name")
+                        .value(org.hamcrest.Matchers.contains("S", "M", "L")))
+                .andExpect(jsonPath("$.colours")
+                        .value(org.hamcrest.Matchers.contains("Blue", "Red")));
+
+        Long id = products.findAll().getFirst().getId();
+        mvc.perform(get("/api/products/" + id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sizes[*].name")
+                        .value(org.hamcrest.Matchers.contains("S", "M", "L")))
+                .andExpect(jsonPath("$.colours")
+                        .value(org.hamcrest.Matchers.contains("Blue", "Red")));
+    }
+
     private String productRequest(String styleNumber) {
         return """
                 {

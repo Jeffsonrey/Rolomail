@@ -203,6 +203,15 @@ describe('ProductForm', () => {
     });
   });
 
+  it('shows a localized category and currency for an existing product', () => {
+    routeId = '3';
+    const fixture = createForm();
+
+    expect(fixture.nativeElement.querySelector('.form-heading p').textContent).toContain('Tops');
+    expect(fixture.nativeElement.querySelector('.form-heading p').textContent).toContain('$24.00');
+    expect(fixture.nativeElement.textContent).toContain('Choose a PNG, JPEG, WebP, or GIF image (1 MB maximum).');
+  });
+
   it('validates each selected size price independently', () => {
     const fixture = createForm();
     fillRequiredFields(fixture);

@@ -11,7 +11,7 @@
     @if (productId === null) {
       <p i18n="@@products.formDescription">Enter the product details for your catalog.</p>
     } @else {
-      <p>{{ productForm.controls.category.value }} · ${{ productForm.controls.basePrice.value }} CAD</p>
+      <p>{{ categoryName(productForm.controls.category.value) }} · {{ productForm.controls.basePrice.value | currency: 'CAD' }}</p>
     }
   </div>
   <div class="form-actions">
@@ -120,6 +120,7 @@
       <div class="field field-wide">
         <label for="image" i18n="@@products.image">Product image</label>
         <input id="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif" (change)="selectImage($event)" />
+        <span class="field-hint" i18n="@@products.imageHint">Choose a PNG, JPEG, WebP, or GIF image (1 MB maximum).</span>
         @if (imageError === 'invalid') {
           <span class="field-error" role="alert" i18n="@@products.imageTypeInvalid">Choose a supported image file.</span>
         } @else if (imageError === 'tooLarge') {

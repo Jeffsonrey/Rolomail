@@ -10,6 +10,7 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.NotEmpty;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Objects;
 
 public record ProductRequest(
         @NotBlank(message = "Name is required.")
@@ -63,7 +64,13 @@ public record ProductRequest(
     }
 
     public java.util.List<String> savedColours() {
-        return colours == null ? java.util.List.of() : colours;
+        if (colours == null) return java.util.List.of();
+        return colours.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(colour -> !colour.isEmpty())
+                .distinct()
+                .toList();
     }
 
     public record SizeVariantRequest(
