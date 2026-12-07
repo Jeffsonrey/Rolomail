@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { AccountService } from '../auth/account.service';
 import { ProductCatalogPage } from './product-catalog-page';
 import { Product, ProductService } from './product.service';
 
@@ -12,7 +13,7 @@ const product: Product = {
   basePrice: 24,
   imageDataUrl: 'data:image/png;base64,abc',
   embroideryPlace: 'FRONT_TOP_LEFT',
-  sizes: [{ name: 'M', extraPrice: 0 }],
+  sizes: [{ name: 'M', extraPrice: 0, standardClientPrice: 21.6 }],
   colours: ['Blue'],
   standardDiscount: 10,
   active: true,
@@ -20,7 +21,9 @@ const product: Product = {
 
 describe('ProductCatalogPage', () => {
   let list: ReturnType<typeof vi.fn>;
+  let listActive: ReturnType<typeof vi.fn>;
   let setActive: ReturnType<typeof vi.fn>;
+  let role: 'BUSINESS_CLIENT' | 'SALES_REPRESENTATIVE';
 
   function render(): HTMLElement {
     const fixture = TestBed.createComponent(ProductCatalogPage);
@@ -29,13 +32,19 @@ describe('ProductCatalogPage', () => {
   }
 
   beforeEach(() => {
+    role = 'SALES_REPRESENTATIVE';
     list = vi.fn().mockReturnValue(of([]));
+    listActive = vi.fn().mockReturnValue(of([]));
     setActive = vi.fn().mockImplementation((_id: number, active: boolean) =>
       of({ ...product, active }),
     );
     TestBed.configureTestingModule({
       imports: [ProductCatalogPage],
-      providers: [provideRouter([]), { provide: ProductService, useValue: { list, setActive } }],
+      providers: [
+        provideRouter([]),
+        { provide: ProductService, useValue: { list, listActive, setActive } },
+        { provide: AccountService, useValue: { account: () => ({ role }) } },
+      ],
     });
   });
 
@@ -53,7 +62,23 @@ describe('ProductCatalogPage', () => {
     expect(page.textContent).toContain('Polo shirt');
     expect(page.textContent).toContain('Tops');
     expect(page.textContent).toContain('PS-101');
+    expect(page.textContent).toContain('$24.00');
+    expect(page.textContent).not.toContain('$21.60');
     expect(page.querySelector('img')?.getAttribute('src')).toBe(product.imageDataUrl);
+  });
+
+  it('shows discounted per-size prices and only active products to business clients', () => {
+    role = 'BUSINESS_CLIENT';
+    listActive.mockReturnValue(of([product]));
+    const page = render();
+
+    expect(listActive).toHaveBeenCalledOnce();
+    expect(list).not.toHaveBeenCalled();
+    expect(page.textContent).toContain('Standard client price by size (CAD)');
+    expect(page.textContent).toContain('M: CA$21.60');
+    expect(page.querySelector('a[href="/products/new"]')).toBeNull();
+    expect(page.querySelector('input[role="switch"]')).toBeNull();
+    expect(page.querySelector('a[href="/products/1/edit"]')).toBeNull();
   });
 
   it('offers retry when products cannot be loaded', () => {

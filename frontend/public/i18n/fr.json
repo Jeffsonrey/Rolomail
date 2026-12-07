@@ -68,6 +68,7 @@
     "products.product": "Produit",
     "products.category": "Catégorie",
     "products.price": "Prix (CAD)",
+    "products.standardClientPrice": "Prix client standard par taille (CAD)",
     "products.styleNumber": "Numéro de style",
     "products.actions": "Actions",
     "products.edit": "Modifier",

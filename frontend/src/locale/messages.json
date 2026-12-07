@@ -101,6 +101,7 @@
     "products.product": "Product",
     "products.category": "Category",
     "products.price": "Price (CAD)",
+    "products.standardClientPrice": "Standard client price by size (CAD)",
     "products.styleNumber": "Style number",
     "products.status": "Status",
     "products.actions": "Actions",

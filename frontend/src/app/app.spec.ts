@@ -21,7 +21,7 @@ describe('App shell', () => {
         provideRouter(routes),
         { provide: RELOAD_PAGE, useValue: () => {} },
         { provide: AccountService, useValue: fakeAccounts(account) },
-        { provide: ProductService, useValue: { list: () => of([]) } },
+        { provide: ProductService, useValue: { list: () => of([]), listActive: () => of([]) } },
         { provide: AccountManagementService, useValue: { companies: () => of([]) } },
       ],
     });

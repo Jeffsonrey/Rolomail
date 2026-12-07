@@ -1,6 +1,7 @@
 import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AccountService } from '../auth/account.service';
 import { Product, ProductService } from './product.service';
 
 @Component({
@@ -11,7 +12,10 @@ import { Product, ProductService } from './product.service';
 })
 export class ProductCatalogPage implements OnInit {
   private readonly productsApi = inject(ProductService);
+  private readonly accounts = inject(AccountService);
   private readonly changeDetector = inject(ChangeDetectorRef);
+  protected readonly isBusinessClient = this.accounts.account()?.role === 'BUSINESS_CLIENT';
+  protected readonly isSalesRepresentative = this.accounts.account()?.role === 'SALES_REPRESENTATIVE';
   protected products: Product[] = [];
   protected loading = true;
   protected loadError = false;
@@ -42,7 +46,8 @@ export class ProductCatalogPage implements OnInit {
   protected loadProducts(): void {
     this.loading = true;
     this.loadError = false;
-    this.productsApi.list().subscribe({
+    const request = this.isBusinessClient ? this.productsApi.listActive() : this.productsApi.list();
+    request.subscribe({
       next: (products) => {
         this.products = products;
         this.loading = false;

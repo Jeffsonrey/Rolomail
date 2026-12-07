@@ -10,13 +10,15 @@ export interface Product {
   basePrice: number;
   imageDataUrl: string;
   embroideryPlace: string;
-  sizes: { name: string; extraPrice: number; standardClientPrice?: number }[];
+  sizes: { name: string; extraPrice: number; standardClientPrice: number }[];
   colours: string[];
   standardDiscount: number;
   active: boolean;
 }
 
-export type ProductInput = Omit<Product, 'id' | 'active'>;
+export type ProductInput = Omit<Product, 'id' | 'active' | 'sizes'> & {
+  sizes: { name: string; extraPrice: number }[];
+};
 
 @Injectable({ providedIn: 'root' })
 export class ProductService {
@@ -25,6 +27,10 @@ export class ProductService {
 
   list(): Observable<Product[]> {
     return this.http.get<Product[]>(this.url);
+  }
+
+  listActive(): Observable<Product[]> {
+    return this.http.get<Product[]>(`${this.url}/active`);
   }
 
   get(id: number): Observable<Product> {

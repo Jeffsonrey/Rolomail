@@ -35,10 +35,17 @@ describe('ProductService', () => {
     service.list().subscribe((products) => expect(products).toEqual([product]));
     http.expectOne({ method: 'GET', url: '/api/products' }).flush([product]);
 
+    service.listActive().subscribe((products) => expect(products).toEqual([product]));
+    http.expectOne({ method: 'GET', url: '/api/products/active' }).flush([product]);
+
     service.get(1).subscribe((result) => expect(result).toEqual(product));
     http.expectOne({ method: 'GET', url: '/api/products/1' }).flush(product);
 
-    const { id: _id, ...input } = product;
+    const { id: _id, ...responseInput } = product;
+    const input = {
+      ...responseInput,
+      sizes: responseInput.sizes.map(({ name, extraPrice }) => ({ name, extraPrice })),
+    };
     service.create(input).subscribe((result) => expect(result).toEqual(product));
     http.expectOne({ method: 'POST', url: '/api/products' }).flush(product);
 
