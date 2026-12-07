@@ -1,0 +1,92 @@
+<a class="back-link" routerLink="/clients" i18n="@@clients.backToList">← Back to clients</a>
+<section class="page-heading">
+  <div>
+    <p class="eyebrow" i18n="@@clients.eyebrow">Client management</p>
+    <h1>{{ isNew ? addTitle : editTitle }}</h1>
+  </div>
+</section>
+
+@if (loading) {
+  <p role="status" i18n="@@clients.loading">Loading clients…</p>
+} @else if (loadError) {
+  <p class="notice error" role="alert">{{ loadError }}</p>
+} @else {
+  @if (saved) {
+    <p class="notice success" role="status" i18n="@@clients.saved">Client saved successfully.</p>
+  }
+  @if (geocodingWarning) {
+    <p class="notice warning" role="status" i18n="@@clients.geocodingWarning">The client was saved, but we could not find coordinates for this address.</p>
+  }
+  @if (formError) {
+    <p class="notice error" role="alert">{{ formError }}</p>
+  }
+  <form class="panel client-form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <div class="form-grid">
+      <div class="field">
+        <label for="companyName" i18n="@@clients.companyName">Company name</label>
+        <input id="companyName" formControlName="companyName" autocomplete="organization" required />
+        @if (fieldMessage('companyName'); as message) { <small class="field-error">{{ message }}</small> }
+      </div>
+      <div class="field">
+        <label for="contactName" i18n="@@clients.contactName">Contact name</label>
+        <input id="contactName" formControlName="contactName" autocomplete="name" required />
+        @if (fieldMessage('contactName'); as message) { <small class="field-error">{{ message }}</small> }
+      </div>
+      <div class="field">
+        <label for="email" i18n="@@clients.email">Email</label>
+        <input id="email" type="email" formControlName="email" autocomplete="email" required />
+        @if (fieldMessage('email'); as message) { <small class="field-error">{{ message }}</small> }
+      </div>
+      <div class="field">
+        <label for="phoneNumber" i18n="@@clients.phone">Phone</label>
+        <input id="phoneNumber" type="tel" formControlName="phoneNumber" autocomplete="tel" required />
+        @if (fieldMessage('phoneNumber'); as message) { <small class="field-error">{{ message }}</small> }
+      </div>
+      <div class="field field-wide">
+        <label for="street" i18n="@@clients.street">Street</label>
+        <input id="street" formControlName="street" autocomplete="street-address" required />
+        @if (fieldMessage('street'); as message) { <small class="field-error">{{ message }}</small> }
+      </div>
+      <div class="field">
+        <label for="city" i18n="@@clients.city">City</label>
+        <input id="city" formControlName="city" autocomplete="address-level2" required />
+        @if (fieldMessage('city'); as message) { <small class="field-error">{{ message }}</small> }
+      </div>
+      <div class="field">
+        <label for="province" i18n="@@clients.province">Province or territory</label>
+        <select id="province" formControlName="province" autocomplete="address-level1" required>
+          <option value="" i18n="@@clients.selectProvince">Select a province or territory</option>
+          @for (code of provinceCodes; track code) {
+            <option [value]="code">{{ code }}</option>
+          }
+        </select>
+        @if (fieldMessage('province'); as message) { <small class="field-error">{{ message }}</small> }
+      </div>
+      <div class="field">
+        <label for="postalCode" i18n="@@clients.postalCode">Postal code</label>
+        <input id="postalCode" formControlName="postalCode" autocomplete="postal-code" required />
+        @if (fieldMessage('postalCode'); as message) { <small class="field-error">{{ message }}</small> }
+      </div>
+      <div class="field">
+        <label for="approvedCredit" i18n="@@clients.approvedCredit">Approved credit (CAD, optional)</label>
+        <input id="approvedCredit" type="text" inputmode="decimal" formControlName="approvedCredit" />
+        <small i18n="@@clients.creditHelp">Display only; this amount is not used elsewhere in the system.</small>
+        @if (fieldMessage('approvedCredit'); as message) { <small class="field-error">{{ message }}</small> }
+      </div>
+      <div class="field field-wide">
+        <label for="description" i18n="@@clients.description">Description (optional)</label>
+        <textarea id="description" rows="3" formControlName="description"></textarea>
+        @if (fieldMessage('description'); as message) { <small class="field-error">{{ message }}</small> }
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <a class="button secondary" routerLink="/clients" i18n="@@clients.cancel">Cancel</a>
+      <button class="button primary" type="submit" [disabled]="saving">
+        @if (saving) { <span i18n="@@clients.saving">Saving…</span> }
+        @else { <span i18n="@@clients.save">Save client</span> }
+      </button>
+    </div>
+  </form>
+}
+<p class="attribution" i18n="@@clients.geocodingAttribution">Location data © OpenStreetMap contributors.</p>

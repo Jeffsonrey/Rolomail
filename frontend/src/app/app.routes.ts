@@ -27,6 +27,13 @@ export const routes: Routes = [
   { path: 'embroidery', canActivate: [roleGuard('EMBROIDERY_EMPLOYEE')], loadComponent: roleHome },
   { path: 'admin', canActivate: [roleGuard('ADMINISTRATOR')], loadComponent: roleHome },
 
+  // Accounts (ROL-15): only the Administrator creates accounts and assigns their role.
+  {
+    path: 'admin/accounts/new',
+    canActivate: [roleGuard('ADMINISTRATOR')],
+    loadComponent: () => import('./accounts/create-account-page').then((m) => m.CreateAccountPage),
+  },
+
   // Products (System Document, Product Controller): clients browse, sales representatives manage.
   {
     path: 'products/new',
@@ -42,6 +49,22 @@ export const routes: Routes = [
     path: 'products',
     canActivate: [roleGuard('BUSINESS_CLIENT', 'SALES_REPRESENTATIVE')],
     loadComponent: () => import('./products/product-catalog-page').then((m) => m.ProductCatalogPage),
+  },
+
+  {
+    path: 'clients/new',
+    canActivate: [roleGuard('SALES_REPRESENTATIVE')],
+    loadComponent: () => import('./client/client-form-page').then((m) => m.ClientFormPage),
+  },
+  {
+    path: 'clients/:id',
+    canActivate: [roleGuard('SALES_REPRESENTATIVE')],
+    loadComponent: () => import('./client/client-form-page').then((m) => m.ClientFormPage),
+  },
+  {
+    path: 'clients',
+    canActivate: [roleGuard('SALES_REPRESENTATIVE')],
+    loadComponent: () => import('./client/client-list-page').then((m) => m.ClientListPage),
   },
 
   {
