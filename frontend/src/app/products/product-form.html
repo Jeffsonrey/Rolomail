@@ -5,10 +5,14 @@
       @if (productId === null) {
         <span i18n="@@products.addProductTitle">Add product</span>
       } @else {
-        <span i18n="@@products.editProductTitle">Edit product</span>
+        <span>{{ productForm.controls.name.value }}</span>
       }
     </h1>
-    <p i18n="@@products.formDescription">Enter the product details for your catalog.</p>
+    @if (productId === null) {
+      <p i18n="@@products.formDescription">Enter the product details for your catalog.</p>
+    } @else {
+      <p>{{ categoryName(productForm.controls.category.value) }} · {{ productForm.controls.basePrice.value | currency: 'CAD' }}</p>
+    }
   </div>
   <div class="form-actions">
     <a class="button button-secondary" routerLink="/products" i18n="@@products.cancel">Cancel</a>
@@ -89,6 +93,30 @@
         }
       </div>
 
+      <div class="field">
+        <label id="sizes-label" i18n="@@products.sizesTitle">Sizes</label>
+        <div class="size-toggle-bar" role="group" aria-labelledby="sizes-label">
+          @for (size of sizeOptions; track size) {
+            <button
+              class="size-toggle"
+              [attr.data-size]="size"
+              type="button"
+              [class.selected]="isSizeSelected(size)"
+              [attr.aria-pressed]="isSizeSelected(size)"
+              (click)="toggleSize(size)"
+            >{{ size }}</button>
+          }
+        </div>
+        @if (sizesRequired && submitted) {
+          <span class="field-error" role="alert" i18n="@@products.sizesRequired">Add at least one size.</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="colours" i18n="@@products.coloursTitle">Colours</label>
+        <input id="colours" type="text" formControlName="coloursText" i18n-placeholder="@@products.colourPlaceholder" placeholder="Navy, Black, White, Grey, Red" />
+      </div>
+
       <div class="field field-wide">
         <label for="image" i18n="@@products.image">Product image</label>
         <input id="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif" (change)="selectImage($event)" />
@@ -121,6 +149,26 @@
           <option value="RIGHT_SLEEVE" i18n="@@products.embroideryRightSleeve">Right sleeve</option>
           <option value="BACK" i18n="@@products.embroideryBack">Back</option>
         </select>
+      </div>
+      @for (size of selectedSizes; track size) {
+        <div class="field">
+          <label [for]="'size-price-' + size">
+            <ng-container i18n="@@products.extraPriceForSize">Extra price for {{ size }} (CAD)</ng-container>
+          </label>
+          <input [id]="'size-price-' + size" [attr.data-size-price]="size" type="number" min="0" step="0.01"
+                 [value]="sizePrice(size)" (input)="updateSizePrice(size, $event)" />
+          @if (sizePriceInvalid(size)) {
+            <span class="field-error" role="alert" i18n="@@products.extraPriceInvalid">Price cannot be below 0.</span>
+          }
+        </div>
+      }
+      <div class="field">
+        <label for="standard-discount" i18n="@@products.standardDiscount">Standard discount (%)</label>
+        <input id="standard-discount" type="number" min="0" max="100" step="0.01"
+               formControlName="standardDiscount" />
+        @if (fieldInvalid('standardDiscount')) {
+          <span class="field-error" role="alert" i18n="@@products.discountInvalid">Discount must be between 0 and 100.</span>
+        }
       </div>
     </aside>
 

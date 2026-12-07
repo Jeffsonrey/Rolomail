@@ -12,6 +12,9 @@ test('creates a product with an image and then updates it', async ({ page, login
     basePrice: number;
     imageDataUrl: string;
     embroideryPlace: string;
+    sizes: { name: string; extraPrice: number }[];
+    colours: string[];
+    standardDiscount: number;
     active: boolean;
   } | null = null;
 
@@ -42,6 +45,10 @@ test('creates a product with an image and then updates it', async ({ page, login
   await page.getByLabel('Style number').fill('PS-101');
   await page.getByLabel('Category').selectOption('TOPS');
   await page.getByLabel('Base price (CAD)').fill('24.00');
+  await page.locator('[data-size="M"]').click();
+  await page.getByLabel('Colours').fill('Blue');
+  await page.getByLabel(/Extra price/).fill('0');
+  await page.getByLabel('Standard discount (%)').fill('10');
   await page.getByLabel('Embroidery place').selectOption('FRONT_TOP_LEFT');
   await page.locator('#image').setInputFiles({
     name: 'shirt.png',
@@ -55,9 +62,15 @@ test('creates a product with an image and then updates it', async ({ page, login
   await expect(page.getByRole('link', { name: /Polo shirt/ })).toBeVisible();
   await page.getByRole('link', { name: 'Edit', exact: true }).click();
   await page.getByLabel('Name').fill('Updated polo shirt');
+  await page.locator('[data-size="XL"]').click();
+  await page.getByLabel(/Extra price for XL/).fill('4.00');
   await page.getByRole('button', { name: 'Save product' }).click();
 
   await expect(page.getByRole('link', { name: /Updated polo shirt/ })).toBeVisible();
+  expect(product?.sizes).toEqual([
+    { name: 'M', extraPrice: 0 },
+    { name: 'XL', extraPrice: 4 },
+  ]);
 });
 
 test('shows a conflict when creating a duplicate style number', async ({ page, loginPage }) => {
@@ -80,6 +93,10 @@ test('shows a conflict when creating a duplicate style number', async ({ page, l
   await page.getByLabel('Style number').fill('PS-101');
   await page.getByLabel('Category').selectOption('TOPS');
   await page.getByLabel('Base price (CAD)').fill('24.00');
+  await page.locator('[data-size="M"]').click();
+  await page.getByLabel('Colours').fill('Blue');
+  await page.getByLabel(/Extra price/).fill('0');
+  await page.getByLabel('Standard discount (%)').fill('10');
   await page.getByLabel('Embroidery place').selectOption('FRONT_TOP_LEFT');
   await page.locator('#image').setInputFiles({
     name: 'shirt.png',
@@ -100,6 +117,9 @@ test('deactivates and reactivates a product', async ({ page, loginPage }) => {
     basePrice: 24,
     imageDataUrl: 'data:image/png;base64,abc',
     embroideryPlace: 'FRONT_TOP_LEFT',
+    sizes: [{ name: 'M', extraPrice: 0 }],
+    colours: ['Blue'],
+    standardDiscount: 10,
     active: true,
   };
 

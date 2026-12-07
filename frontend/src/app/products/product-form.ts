@@ -1,15 +1,17 @@
+import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ProductInput, ProductService } from './product.service';
+import { Product, ProductInput, ProductService } from './product.service';
 
 const MAX_IMAGE_SIZE = 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+const STANDARD_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
 
 @Component({
   selector: 'app-product-form',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [CurrencyPipe, ReactiveFormsModule, RouterLink],
   templateUrl: './product-form.html',
   styleUrl: './product-form.css',
 })
@@ -19,6 +21,9 @@ export class ProductForm implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly changeDetector = inject(ChangeDetectorRef);
+  protected readonly sizeOptions = [...STANDARD_SIZES];
+  protected selectedSizes: string[] = [];
+  protected sizePrices: Record<string, string> = {};
 
   protected readonly productForm = this.formBuilder.nonNullable.group({
     name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(120)]],
@@ -27,6 +32,8 @@ export class ProductForm implements OnInit {
     basePrice: ['', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/), Validators.min(0.01)]],
     imageDataUrl: ['', Validators.required],
     embroideryPlace: ['NONE', Validators.required],
+    coloursText: ['', [Validators.maxLength(200)]],
+    standardDiscount: ['0', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/), Validators.min(0), Validators.max(100)]],
   });
   protected productId: number | null = null;
   protected loading = false;
@@ -58,7 +65,10 @@ export class ProductForm implements OnInit {
           basePrice: String(product.basePrice),
           imageDataUrl: product.imageDataUrl,
           embroideryPlace: product.embroideryPlace,
+          standardDiscount: String(product.standardDiscount),
         });
+        this.setSelectedSizes(product.sizes);
+        this.productForm.controls.coloursText.setValue(product.colours.join(', '));
         this.loading = false;
         this.changeDetector.markForCheck();
       },
@@ -73,6 +83,17 @@ export class ProductForm implements OnInit {
   protected fieldInvalid(field: keyof typeof this.productForm.controls): boolean {
     const control = this.productForm.controls[field];
     return control.invalid && (control.touched || this.submitted);
+  }
+
+  protected categoryName(category: string): string {
+    const labels: Record<string, string> = {
+      TOPS: $localize`:@@products.categoryTops:Tops`,
+      BOTTOMS: $localize`:@@products.categoryBottoms:Bottoms`,
+      OUTERWEAR: $localize`:@@products.categoryOuterwear:Outerwear`,
+      ACCESSORIES: $localize`:@@products.categoryAccessories:Accessories`,
+      FOOTWEAR: $localize`:@@products.categoryFootwear:Footwear`,
+    };
+    return labels[category] ?? category;
   }
 
   protected selectImage(event: Event): void {
@@ -131,19 +152,81 @@ export class ProductForm implements OnInit {
     });
   }
 
+  protected toggleSize(size: string): void {
+    if (this.isSizeSelected(size)) {
+      this.selectedSizes = this.selectedSizes.filter((selected) => selected !== size);
+      const { [size]: _removed, ...remainingPrices } = this.sizePrices;
+      this.sizePrices = remainingPrices;
+    } else {
+      this.selectedSizes = [...this.selectedSizes, size];
+      this.sizePrices = { ...this.sizePrices, [size]: '0' };
+    }
+    this.sizesRequired = false;
+  }
+
+  protected sizesRequired = false;
+  protected sizePricesInvalid = false;
+
+  protected isSizeSelected(size: string): boolean {
+    return this.selectedSizes.includes(size);
+  }
+
+  protected sizePriceInvalid(size: string): boolean {
+    const price = this.sizePrices[size] ?? '';
+    return this.submitted && !this.validSizePrice(price);
+  }
+
+  protected updateSizePrice(size: string, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.sizePrices = { ...this.sizePrices, [size]: input.value };
+  }
+
+  protected sizePrice(size: string): string {
+    return this.sizePrices[size] ?? '0';
+  }
+
+  private setSelectedSizes(sizes: Product['sizes']): void {
+    this.selectedSizes = [];
+    this.sizePrices = {};
+    for (const size of sizes) {
+      if (!this.sizeOptions.includes(size.name)) this.sizeOptions.push(size.name);
+      this.selectedSizes.push(size.name);
+      this.sizePrices[size.name] = String(size.extraPrice);
+    }
+  }
+
+  private validSizePrice(value: string): boolean {
+    return /^\d+(\.\d{1,2})?$/.test(value) && Number(value) >= 0;
+  }
+
   protected save(): void {
     this.submitted = true;
     this.requestError = false;
     this.duplicateStyleNumber = false;
-    if (this.productForm.invalid || this.saving || this.loading) {
+    this.sizesRequired = this.selectedSizes.length === 0;
+    this.sizePricesInvalid = this.selectedSizes.some((size) => !this.validSizePrice(this.sizePrices[size] ?? ''));
+    if (this.productForm.invalid || this.saving || this.loading || this.sizesRequired || this.sizePricesInvalid) {
       this.productForm.markAllAsTouched();
       return;
     }
 
     const values = this.productForm.getRawValue();
+    const colours = [...new Set(
+      values.coloursText.split(',').map((colour) => colour.trim()).filter((colour) => colour.length > 0),
+    )];
     const product: ProductInput = {
-      ...values,
+      name: values.name,
+      styleNumber: values.styleNumber,
+      category: values.category,
       basePrice: Number(values.basePrice),
+      imageDataUrl: values.imageDataUrl,
+      embroideryPlace: values.embroideryPlace,
+      standardDiscount: Number(values.standardDiscount),
+      sizes: this.selectedSizes.map((name) => ({
+        name,
+        extraPrice: Number(this.sizePrices[name]),
+      })),
+      colours,
     };
     this.saving = true;
     // The same form handles both creation and editing; the route determines which API operation to use.
