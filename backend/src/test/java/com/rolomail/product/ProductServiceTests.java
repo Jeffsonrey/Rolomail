@@ -95,6 +95,15 @@ class ProductServiceTests {
     }
 
     @Test
+    void escapesLikeWildcardsInSearchNames() {
+        when(products.search("polo\\%\\_\\\\", "", null)).thenReturn(List.of());
+
+        assertThat(service.search("polo%_\\", "", null)).isEmpty();
+
+        verify(products).search("polo\\%\\_\\\\", "", null);
+    }
+
+    @Test
     void treatsBlankSearchFieldsAsUnfiltered() {
         when(products.search("", "", null)).thenReturn(List.of());
 

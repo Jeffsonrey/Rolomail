@@ -39,14 +39,16 @@ export class ProductCatalogPage implements OnInit {
           const active = this.searchAvailability === 'ALL'
             ? null
             : this.searchAvailability === 'AVAILABLE';
-          this.loading = true;
-          this.loadError = false;
-          this.changeDetector.markForCheck();
           return (name ? timer(250) : of(0)).pipe(
-            switchMap(() => this.productsApi.search(name, category, active).pipe(
-              map((products) => ({ products, failed: false })),
-              catchError(() => of({ products: [], failed: true })),
-            )),
+            switchMap(() => {
+              this.loading = this.products.length === 0;
+              this.loadError = false;
+              this.changeDetector.markForCheck();
+              return this.productsApi.search(name, category, active).pipe(
+                map((products) => ({ products, failed: false })),
+                catchError(() => of({ products: [], failed: true })),
+              );
+            }),
           );
         }),
         takeUntilDestroyed(this.destroyRef),
@@ -70,6 +72,10 @@ export class ProductCatalogPage implements OnInit {
     this.searchCategory = category;
     this.searchAvailability = availability;
     this.searches.next();
+  }
+
+  protected clearSearch(): void {
+    this.updateSearch('', '', 'ALL');
   }
 
   protected categoryName(category: string): string {

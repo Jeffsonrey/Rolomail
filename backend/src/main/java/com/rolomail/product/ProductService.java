@@ -27,11 +27,17 @@ class ProductService {
 
     @Transactional(readOnly = true)
     List<ProductResponse> search(String name, String category, Boolean active) {
-        String normalizedName = name == null || name.isBlank() ? "" : name.trim();
+        String normalizedName = name == null || name.isBlank() ? "" : escapeLikePattern(name.trim());
         String normalizedCategory = category == null || category.isBlank() ? "" : category;
         return products.search(normalizedName, normalizedCategory, active).stream()
                 .map(ProductResponse::from)
                 .toList();
+    }
+
+    private String escapeLikePattern(String value) {
+        return value.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
     }
 
     @Transactional(readOnly = true)

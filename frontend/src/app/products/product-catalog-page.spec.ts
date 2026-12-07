@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { AccountService } from '../auth/account.service';
 import { ProductCatalogPage } from './product-catalog-page';
 import { Product, ProductService } from './product.service';
@@ -63,6 +63,7 @@ describe('ProductCatalogPage', () => {
 
     expect(page.textContent).toContain('Polo shirt');
     expect(page.textContent).toContain('Tops');
+    expect(page.textContent).toContain('Search, filter by category or switch availability.');
     expect(page.textContent).toContain('PS-101');
     expect(page.textContent).toContain('$24.00');
     expect(page.textContent).not.toContain('$21.60');
@@ -78,6 +79,8 @@ describe('ProductCatalogPage', () => {
     expect(list).not.toHaveBeenCalled();
     expect(page.textContent).toContain('Standard client price by size (CAD)');
     expect(page.textContent).toContain('M: CA$21.60');
+    expect(page.textContent).toContain('Products that clients can order.');
+    expect(page.textContent).not.toContain('Search, filter by category or switch availability.');
     expect(page.querySelector('a[href="/products/new"]')).toBeNull();
     expect(page.querySelector('input[role="switch"]')).toBeNull();
     expect(page.querySelector('a[href="/products/1/edit"]')).toBeNull();
@@ -113,6 +116,34 @@ describe('ProductCatalogPage', () => {
 
     searchInput.value = 'No match';
     searchInput.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(page.textContent).toContain('No product found'));
+    expect(page.textContent).toContain('Try adjusting your search or filters.');
+
+    search.mockReturnValueOnce(of([product]));
+    page.querySelector<HTMLButtonElement>('button')!.click();
+    await vi.waitFor(() => expect(search).toHaveBeenLastCalledWith('', '', null));
+    await vi.waitFor(() => expect(page.textContent).toContain('Polo shirt'));
+    expect(searchInput.value).toBe('');
+    expect(selects[0]!.value).toBe('');
+    expect(selects[1]!.value).toBe('ALL');
+  });
+
+  it('keeps the existing results visible while a debounced search is pending', async () => {
+    const pendingResults = new Subject<Product[]>();
+    search.mockReturnValueOnce(of([product])).mockReturnValueOnce(pendingResults);
+    const page = render();
+    const searchInput = page.querySelector<HTMLInputElement>('input[type="search"]')!;
+
+    searchInput.value = 'Polo';
+    searchInput.dispatchEvent(new Event('input'));
+
+    expect(page.textContent).toContain('Polo shirt');
+    expect(page.textContent).not.toContain('Loading products...');
+    await vi.waitFor(() => expect(search).toHaveBeenCalledTimes(2));
+    expect(page.textContent).toContain('Polo shirt');
+    expect(page.textContent).not.toContain('Loading products...');
+
+    pendingResults.next([]);
     await vi.waitFor(() => expect(page.textContent).toContain('No product found'));
   });
 

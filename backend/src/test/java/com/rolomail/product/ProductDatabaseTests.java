@@ -125,6 +125,20 @@ class ProductDatabaseTests {
     }
 
     @Test
+    void treatsLikeWildcardsInSearchNamesLiterally() throws Exception {
+        mvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productRequest("PS-101")))
+                .andExpect(status().isCreated());
+
+        for (String search : java.util.List.of("%", "_", "\\")) {
+            mvc.perform(get("/api/products/search").param("name", search))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$", is(java.util.Collections.emptyList())));
+        }
+    }
+
+    @Test
     void persistsDifferentSizePricesAndCalculatesStandardClientPrices() throws Exception {
         mvc.perform(post("/api/products")
                         .contentType(MediaType.APPLICATION_JSON)
