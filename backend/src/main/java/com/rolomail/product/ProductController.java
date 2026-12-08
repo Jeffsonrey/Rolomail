@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -36,6 +37,15 @@ class ProductController {
     @PreAuthorize("hasAnyRole('BUSINESS_CLIENT', 'SALES_REPRESENTATIVE')")
     List<ProductResponse> findAllActive() {
         return products.findAllActive();
+    }
+
+    @GetMapping("/search")
+    @PreAuthorize("hasRole('SALES_REPRESENTATIVE')")
+    List<ProductResponse> search(
+            @RequestParam(required = false) String name,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) Boolean active) {
+        return products.search(name, category, active);
     }
 
     @GetMapping("/{id}")

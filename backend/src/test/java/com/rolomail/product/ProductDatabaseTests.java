@@ -90,6 +90,55 @@ class ProductDatabaseTests {
     }
 
     @Test
+    void searchesByNameCategoryAndAvailability() throws Exception {
+        mvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productRequest("PS-101")))
+                .andExpect(status().isCreated());
+
+        Long id = products.findAll().getFirst().getId();
+        mvc.perform(patch("/api/products/" + id + "/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"active\":false}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/products/search")
+                        .param("name", "polo")
+                        .param("category", "TOPS")
+                        .param("active", "false"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name", is("Polo shirt")))
+                .andExpect(jsonPath("$[0].styleNumber", is("PS-101")))
+                .andExpect(jsonPath("$[0].basePrice").value(24.0))
+                .andExpect(jsonPath("$[0].active", is(false)));
+        mvc.perform(get("/api/products/search"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name", is("Polo shirt")));
+        mvc.perform(get("/api/products/search").param("name", "does not exist"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", is(java.util.Collections.emptyList())));
+        mvc.perform(get("/api/products/search")
+                        .param("category", "BOTTOMS")
+                        .param("active", "false"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", is(java.util.Collections.emptyList())));
+    }
+
+    @Test
+    void treatsLikeWildcardsInSearchNamesLiterally() throws Exception {
+        mvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productRequest("PS-101")))
+                .andExpect(status().isCreated());
+
+        for (String search : java.util.List.of("%", "_", "\\")) {
+            mvc.perform(get("/api/products/search").param("name", search))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$", is(java.util.Collections.emptyList())));
+        }
+    }
+
+    @Test
     void persistsDifferentSizePricesAndCalculatesStandardClientPrices() throws Exception {
         mvc.perform(post("/api/products")
                         .contentType(MediaType.APPLICATION_JSON)

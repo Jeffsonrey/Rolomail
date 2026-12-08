@@ -38,6 +38,9 @@ describe('ProductService', () => {
     service.listActive().subscribe((products) => expect(products).toEqual([product]));
     http.expectOne({ method: 'GET', url: '/api/products/active' }).flush([product]);
 
+    service.search('Polo', 'TOPS', false).subscribe((products) => expect(products).toEqual([product]));
+    http.expectOne('/api/products/search?name=Polo&category=TOPS&active=false').flush([product]);
+
     service.get(1).subscribe((result) => expect(result).toEqual(product));
     http.expectOne({ method: 'GET', url: '/api/products/1' }).flush(product);
 

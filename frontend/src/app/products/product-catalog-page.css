@@ -37,6 +37,14 @@ p { color: #716664; margin: 4px 0 0; }
   min-height: 280px;
   padding: 26px;
 }
+.catalog-filters { align-items: center; display: grid; gap: 16px; grid-template-columns: minmax(280px, 450px) minmax(230px, 300px) minmax(230px, 300px); margin-bottom: 18px; }
+.catalog-filters label { color: #716664; display: grid; font-size: 14px; gap: 6px; min-width: 0; }
+.visually-hidden { clip: rect(0, 0, 0, 0); clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
+.search-input { align-items: center; border: 1px solid #9a8d88; border-radius: 999px; display: flex; height: 56px; padding: 0 20px; }
+.search-input svg { fill: none; flex: 0 0 20px; height: 20px; stroke: #716664; stroke-linecap: round; stroke-width: 2; width: 20px; }
+.catalog-filters input { background: transparent; border: 0; color: #201918; font: inherit; min-width: 0; outline: none; padding: 0 0 0 12px; width: 100%; }
+.search-input:focus-within { outline: 3px solid rgb(223 59 0 / 25%); outline-offset: 3px; }
+.catalog-filters select { appearance: none; background-color: #fff; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%23201918' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8'/%3E%3C/svg%3E"); background-position: right 22px center; background-repeat: no-repeat; border: 2px solid #201918; border-radius: 999px; color: #201918; font: inherit; height: 64px; padding: 0 52px 0 20px; width: 100%; }
 .table-scroll { overflow-x: auto; }
 table { border-collapse: collapse; min-width: 700px; text-align: left; width: 100%; }
 th { background: #f3efed; color: #716664; font-size: 14px; font-weight: 500; padding: 13px 16px; }
@@ -63,4 +71,7 @@ tbody tr:last-child td { border-bottom: 0; }
 @media (max-width: 760px) {
   :host { margin-top: 8px; padding: 0 16px; }
   .page-heading { align-items: flex-start; flex-direction: column; gap: 18px; }
+}
+@media (max-width: 900px) {
+  .catalog-filters { grid-template-columns: minmax(0, 1fr); }
 }
