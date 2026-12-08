@@ -1,5 +1,6 @@
 package com.rolomail.client;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -7,6 +8,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.rolomail.account.AppUserRepository;
+import com.rolomail.account.CompanyPerson;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -15,9 +19,34 @@ import org.springframework.transaction.PlatformTransactionManager;
 class ClientServiceTests {
 
     private final ClientRepository repository = mock(ClientRepository.class);
+    private final AppUserRepository users = mock(AppUserRepository.class);
     private final GeocodingClient geocodingClient = mock(GeocodingClient.class);
-    private final ClientService service = new ClientService(repository, geocodingClient,
+    private final ClientService service = new ClientService(repository, users, geocodingClient,
             mock(PlatformTransactionManager.class));
+
+    @Test
+    void listsPeopleLinkedToTheClient() {
+        var person = new CompanyPerson("Jordan Lee", "jordan@example.ca");
+        when(repository.existsById(7L)).thenReturn(true);
+        when(users.findByClientIdOrderByNameAscEmailAsc(7L)).thenReturn(List.of(person));
+
+        assertThat(service.listCompanyPeople(7L)).containsExactly(person);
+    }
+
+    @Test
+    void returnsAnEmptyListForAClientWithoutAccounts() {
+        when(repository.existsById(7L)).thenReturn(true);
+        when(users.findByClientIdOrderByNameAscEmailAsc(7L)).thenReturn(List.of());
+
+        assertThat(service.listCompanyPeople(7L)).isEmpty();
+    }
+
+    @Test
+    void rejectsAnUnknownClient() {
+        assertThatThrownBy(() -> service.listCompanyPeople(7L))
+                .isInstanceOf(ClientNotFoundException.class);
+        verify(users, never()).findByClientIdOrderByNameAscEmailAsc(7L);
+    }
 
     @Test
     void translatesEmailIndexRaceToDuplicateEmailError() {

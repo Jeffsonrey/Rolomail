@@ -69,6 +69,7 @@ describe('ClientFormPage', () => {
     request.flush({ ...client(), id: 7, geocodingWarning: true }, { status: 201, statusText: 'Created' });
     await harness.fixture.whenStable();
     http.expectOne('/api/clients/7').flush({ ...client(), id: 7, geocodingWarning: true });
+    http.expectOne('/api/clients/7/users').flush([]);
     await harness.fixture.whenStable();
     harness.fixture.detectChanges();
 
@@ -113,6 +114,7 @@ describe('ClientFormPage', () => {
   it('loads and updates an existing client while retaining its standard price level', async () => {
     const harness = await RouterTestingHarness.create('/clients/8');
     http.expectOne('/api/clients/8').flush(client(8));
+    http.expectOne('/api/clients/8/users').flush([]);
     await harness.fixture.whenStable();
     harness.fixture.detectChanges();
     setFields(harness, { companyName: 'Acme Updated' });
@@ -125,6 +127,39 @@ describe('ClientFormPage', () => {
     harness.fixture.detectChanges();
 
     expect(harness.routeNativeElement?.textContent).toContain('Client saved successfully.');
+  });
+
+  it('shows the linked people by name and email', async () => {
+    const harness = await RouterTestingHarness.create('/clients/8');
+    http.expectOne('/api/clients/8').flush(client(8));
+    http.expectOne('/api/clients/8/users').flush([{ name: 'Casey Roy', email: 'casey@example.ca' }]);
+    harness.fixture.detectChanges();
+
+    const people = harness.routeNativeElement?.querySelector('.company-people');
+    expect(people?.textContent).toContain('Casey Roy');
+    expect(people?.textContent).toContain('casey@example.ca');
+    expect(people?.textContent).not.toContain('No account yet');
+  });
+
+  it('shows the empty state and leaves the client editable when there are no linked accounts', async () => {
+    const harness = await RouterTestingHarness.create('/clients/8');
+    http.expectOne('/api/clients/8').flush(client(8));
+    http.expectOne('/api/clients/8/users').flush([]);
+    harness.fixture.detectChanges();
+
+    expect(harness.routeNativeElement?.textContent).toContain('No account yet');
+    expect(harness.routeNativeElement?.querySelector<HTMLInputElement>('#companyName')?.disabled).toBe(false);
+  });
+
+  it('shows a People error and keeps the client form available when the lookup fails', async () => {
+    const harness = await RouterTestingHarness.create('/clients/8');
+    http.expectOne('/api/clients/8').flush(client(8));
+    http.expectOne('/api/clients/8/users').flush({}, { status: 500, statusText: 'Server error' });
+    harness.fixture.detectChanges();
+
+    expect(harness.routeNativeElement?.textContent).toContain('Company people could not be loaded.');
+    expect(harness.routeNativeElement?.textContent).not.toContain('No account yet');
+    expect(harness.routeNativeElement?.querySelector('form')).not.toBeNull();
   });
 
   it('shows a not-found message for an unknown client', async () => {

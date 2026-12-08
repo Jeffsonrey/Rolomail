@@ -1,5 +1,6 @@
 package com.rolomail.client;
 
+import com.rolomail.account.CompanyPerson;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
@@ -33,6 +34,11 @@ public class ClientController {
     @GetMapping("/{id}")
     public ClientResponse get(@PathVariable Long id) {
         return clientService.get(id);
+    }
+
+    @GetMapping("/{id}/users")
+    public List<CompanyPerson> listCompanyPeople(@PathVariable Long id) {
+        return clientService.listCompanyPeople(id);
     }
 
     @PostMapping
