@@ -13,4 +13,6 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     boolean existsByEmailIgnoreCase(String email);
 
     List<CompanyPerson> findByClientIdAndActiveTrueOrderByNameAscEmailAsc(Long clientId);
+
+    List<AppUser> findAllByOrderByNameAscIdAsc();
 }
