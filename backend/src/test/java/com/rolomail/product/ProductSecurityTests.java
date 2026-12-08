@@ -85,6 +85,20 @@ class ProductSecurityTests {
     }
 
     @Test
+    void salesRepresentativeCanSearchTheCatalog() throws Exception {
+        mvc.perform(as(Role.SALES_REPRESENTATIVE, get("/api/products/search")))
+                .andExpect(status().isOk());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = "SALES_REPRESENTATIVE", mode = EnumSource.Mode.EXCLUDE)
+    void otherRolesCannotSearchTheCatalog(Role role) throws Exception {
+        mvc.perform(as(role, get("/api/products/search")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
     void salesRepresentativeCreatesUpdatesAndChangesTheStatus() throws Exception {
         mvc.perform(as(Role.SALES_REPRESENTATIVE, post("/api/products").content(product("PS-101"))))
                 .andExpect(status().isCreated());
@@ -133,6 +147,7 @@ class ProductSecurityTests {
     private List<RequestBuilder> allEndpoints() {
         var all = new java.util.ArrayList<RequestBuilder>();
         all.addAll(catalogReads());
+        all.add(get("/api/products/search"));
         changes().forEach(change -> all.add(change.contentType(MediaType.APPLICATION_JSON)));
         return all;
     }
@@ -156,7 +171,10 @@ class ProductSecurityTests {
                   "category": "TOPS",
                   "basePrice": 24.00,
                   "imageDataUrl": "data:image/png;base64,abc",
-                  "embroideryPlace": "FRONT_TOP_LEFT"
+                  "embroideryPlace": "FRONT_TOP_LEFT",
+                  "sizes": [{"name": "M", "extraPrice": 0}],
+                  "colours": ["Blue"],
+                  "standardDiscount": 0
                 }
                 """.formatted(styleNumber);
     }

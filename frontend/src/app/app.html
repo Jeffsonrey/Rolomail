@@ -20,16 +20,56 @@
     <div class="end">
       <app-language-switch />
       @if (account(); as account) {
-        <div class="person" data-testid="signed-in-person">
-          <span class="avatar" aria-hidden="true">{{ initials(account.name) }}</span>
-          <span class="person-text">
-            <span class="person-name">{{ account.name }}</span>
-            <span class="person-role">{{ roleLabel(account.role) }}</span>
-          </span>
+        <!-- User menu (Figma 708:834). "My profile" comes with the profile pages. -->
+        <div
+          class="user-menu"
+          data-testid="user-menu"
+          (keydown.escape)="closeMenu(true)"
+          (focusout)="closeWhenFocusLeaves($event)"
+        >
+          <button
+            #menuButton
+            type="button"
+            class="person"
+            data-testid="signed-in-person"
+            aria-haspopup="menu"
+            aria-controls="user-menu-items"
+            [attr.aria-expanded]="menuOpen()"
+            (click)="toggleMenu()"
+          >
+            <span class="avatar" aria-hidden="true">{{ initials(account.name) }}</span>
+            <span class="person-text">
+              <span class="person-name">{{ account.name }}</span>
+              <span class="person-role">{{ roleLabel(account.role) }}</span>
+            </span>
+            <img
+              class="chevron"
+              [src]="menuOpen() ? '/icons/chevron-up.svg' : '/icons/chevron-down.svg'"
+              width="14"
+              height="14"
+              alt=""
+            />
+          </button>
+
+          @if (menuOpen()) {
+            <div class="menu" id="user-menu-items" role="menu" (keydown.tab)="closeMenu()" (keydown.shift.tab)="closeMenu()">
+              <button #logOutItem type="button" class="menu-item" role="menuitem" data-testid="log-out" (click)="logOut()">
+                <img src="/icons/log-out.svg" width="16" height="16" alt="" />
+                <span i18n="@@userMenu.logOut">Log out</span>
+              </button>
+            </div>
+          }
         </div>
       }
     </div>
   </header>
+
+  @if (account() && signOutFailed()) {
+    <p class="sign-out-failed" role="alert" data-testid="sign-out-failed">
+      <span i18n="@@userMenu.logOutFailed">Log out did not work. Check your connection and try again.</span>
+      <button type="button" (click)="logOut()" i18n="@@userMenu.tryAgain">Try again</button>
+    </p>
+  }
 
   <main>
     <router-outlet />

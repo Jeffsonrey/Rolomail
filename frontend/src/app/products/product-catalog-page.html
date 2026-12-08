@@ -2,17 +2,83 @@
   <div>
     <h1 i18n="@@products.catalogTitle">Catalog</h1>
     <p i18n="@@products.catalogDescription">Products that clients can order.</p>
+    @if (isSalesRepresentative) {
+      <p i18n="@@products.catalogSalesDescription">Search, filter by category or switch availability.</p>
+    }
   </div>
-  <a class="button button-primary" routerLink="/products/new" i18n="@@products.addProduct">Add product</a>
+  @if (isSalesRepresentative) {
+    <a class="button button-primary" routerLink="/products/new" i18n="@@products.addProduct">Add product</a>
+  }
 </section>
 
 <section class="catalog-card" aria-label="Product catalog" i18n-aria-label="@@products.catalog">
+  @if (isSalesRepresentative) {
+    <div class="catalog-filters">
+      <label class="catalog-search">
+        <span class="visually-hidden" i18n="@@products.searchName">Search by name</span>
+        <span class="search-input">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="10.8" cy="10.8" r="6.8"></circle>
+            <path d="m16 16 4.5 4.5"></path>
+          </svg>
+          <input
+            #nameFilter
+            id="catalog-search-name"
+            type="search"
+            [value]="searchName"
+            (input)="updateSearch(nameFilter.value, categoryFilter.value, availabilityFilter.value)"
+            i18n-placeholder="@@products.searchNamePlaceholder"
+            placeholder="Search by name"
+          />
+        </span>
+      </label>
+      <label>
+        <span class="visually-hidden" i18n="@@products.filterCategory">Category</span>
+        <select
+          #categoryFilter
+          id="catalog-filter-category"
+          [value]="searchCategory"
+          (change)="updateSearch(nameFilter.value, categoryFilter.value, availabilityFilter.value)"
+        >
+          <option value="" i18n="@@products.allCategories">All categories</option>
+          <option value="TOPS" i18n="@@products.categoryTops">Tops</option>
+          <option value="BOTTOMS" i18n="@@products.categoryBottoms">Bottoms</option>
+          <option value="FOOTWEAR" i18n="@@products.categoryFootwear">Footwear</option>
+          <option value="ACCESSORIES" i18n="@@products.categoryAccessories">Accessories</option>
+          <option value="OUTERWEAR" i18n="@@products.categoryOuterwear">Outerwear</option>
+        </select>
+      </label>
+      <label>
+        <span class="visually-hidden" i18n="@@products.filterAvailability">Availability</span>
+        <select
+          #availabilityFilter
+          id="catalog-filter-availability"
+          [value]="searchAvailability"
+          (change)="updateSearch(nameFilter.value, categoryFilter.value, availabilityFilter.value)"
+        >
+          <option value="ALL" i18n="@@products.allAvailability">All products</option>
+          <option value="AVAILABLE" i18n="@@products.available">Available</option>
+          <option value="UNAVAILABLE" i18n="@@products.unavailable">Unavailable</option>
+        </select>
+      </label>
+    </div>
+  }
   @if (loading) {
     <p class="status-message" role="status" i18n="@@products.loading">Loading products...</p>
   } @else if (loadError) {
     <div class="status-message error-message" role="alert">
       <span i18n="@@products.loadError">Could not load products.</span>
       <button class="text-button" type="button" (click)="loadProducts()" i18n="@@products.retry">Try again</button>
+    </div>
+  } @else if (products.length === 0 && hasSearchCriteria) {
+    <div class="empty-state" role="status">
+      <svg aria-hidden="true" viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="#716664" stroke-linecap="round" stroke-width="2">
+        <circle cx="20" cy="20" r="13"></circle>
+        <path d="m30 30 10 10M15 20h10"></path>
+      </svg>
+      <h2 i18n="@@products.noProductFound">No product found</h2>
+      <p i18n="@@products.noProductFoundDescription">Try adjusting your search or filters.</p>
+      <button class="text-button" type="button" (click)="clearSearch()" i18n="@@products.clearSearch">Clear search</button>
     </div>
   } @else if (products.length === 0) {
     <div class="empty-state">
@@ -27,41 +93,66 @@
           <tr>
             <th scope="col" i18n="@@products.product">Product</th>
             <th scope="col" i18n="@@products.category">Category</th>
-            <th scope="col" i18n="@@products.price">Price (CAD)</th>
+            @if (isBusinessClient) {
+              <th scope="col" i18n="@@products.standardClientPrice">Standard client price by size (CAD)</th>
+            } @else {
+              <th scope="col" i18n="@@products.price">Price (CAD)</th>
+            }
             <th scope="col" i18n="@@products.styleNumber">Style number</th>
-            <th scope="col" i18n="@@products.status">Status</th>
-            <th scope="col"><span i18n="@@products.actions">Actions</span></th>
+            @if (isSalesRepresentative) {
+              <th scope="col" i18n="@@products.status">Status</th>
+              <th scope="col"><span i18n="@@products.actions">Actions</span></th>
+            }
           </tr>
         </thead>
         <tbody>
           @for (product of products; track product.id) {
             <tr>
               <td>
-                <a class="product-link" [routerLink]="['/products', product.id, 'edit']">
+                @if (isSalesRepresentative) {
+                  <a class="product-link" [routerLink]="['/products', product.id, 'edit']">
+                    <img class="product-thumbnail" [src]="product.imageDataUrl" [alt]="product.name" />
+                    <span>{{ product.name }}</span>
+                  </a>
+                } @else {
                   <img class="product-thumbnail" [src]="product.imageDataUrl" [alt]="product.name" />
                   <span>{{ product.name }}</span>
-                </a>
+                }
               </td>
               <td>{{ categoryName(product.category) }}</td>
-              <td>{{ product.basePrice | currency: 'CAD' : 'symbol' : '1.2-2' }}</td>
+              <td>
+                @if (isBusinessClient) {
+                  <span class="size-prices">
+                    @for (size of product.sizes; track size.name) {
+                      <span><strong>{{ size.name }}:</strong> {{ size.standardClientPrice | currency: 'CAD' : 'symbol' : '1.2-2' }}</span>
+                    } @empty {
+                      {{ product.basePrice | currency: 'CAD' : 'symbol' : '1.2-2' }}
+                    }
+                  </span>
+                } @else {
+                  {{ product.basePrice | currency: 'CAD' : 'symbol' : '1.2-2' }}
+                }
+              </td>
               <td>{{ product.styleNumber }}</td>
-              <td>
-                <label class="availability-switch">
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    [checked]="product.active"
-                    [disabled]="changingStatusId === product.id"
-                    i18n-aria-label="@@products.productAvailability"
-                    aria-label="Product availability"
-                    (change)="setActive(product, $any($event.target))"
-                  />
-                  <span class="switch-track" aria-hidden="true"></span>
-                </label>
-              </td>
-              <td>
-                <a class="text-button" [routerLink]="['/products', product.id, 'edit']" i18n="@@products.edit">Edit</a>
-              </td>
+              @if (isSalesRepresentative) {
+                <td>
+                  <label class="availability-switch">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      [checked]="product.active"
+                      [disabled]="changingStatusId === product.id"
+                      i18n-aria-label="@@products.productAvailability"
+                      aria-label="Product availability"
+                      (change)="setActive(product, $any($event.target))"
+                    />
+                    <span class="switch-track" aria-hidden="true"></span>
+                  </label>
+                </td>
+                <td>
+                  <a class="text-button" [routerLink]="['/products', product.id, 'edit']" i18n="@@products.edit">Edit</a>
+                </td>
+              }
             </tr>
           }
         </tbody>

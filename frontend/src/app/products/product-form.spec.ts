@@ -15,6 +15,9 @@ const savedProduct: Product = {
   basePrice: 24,
   imageDataUrl: 'data:image/png;base64,abc',
   embroideryPlace: 'FRONT_TOP_LEFT',
+  sizes: [{ name: 'M', extraPrice: 0, standardClientPrice: 21.6 }],
+  colours: ['Blue'],
+  standardDiscount: 10,
   active: true,
 };
 
@@ -37,6 +40,10 @@ describe('ProductForm', () => {
     if (selector === '#image') {
       fixture.debugElement.query(By.directive(FormGroupDirective))
         .injector.get(FormGroupDirective).form.get('imageDataUrl')?.setValue(value);
+    } else if (selector.startsWith('#size-price-')) {
+      const input: HTMLInputElement = fixture.nativeElement.querySelector(selector);
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
     } else {
       fixture.debugElement.query(By.css(selector)).injector.get(NgControl).control?.setValue(value);
     }
@@ -48,7 +55,21 @@ describe('ProductForm', () => {
     setValue(fixture, '#style-number', 'PS-101');
     setValue(fixture, '#category', 'TOPS');
     setValue(fixture, '#base-price', '24.00');
+    selectSizes(fixture, 'M');
+    setValue(fixture, '#size-price-M', '0');
+    setValue(fixture, '#colours', 'Blue');
+    setValue(fixture, '#standard-discount', '10');
     setValue(fixture, '#image', 'data:image/png;base64,abc');
+  }
+
+  function selectSizes(fixture: ReturnType<typeof createForm>, ...sizes: string[]): void {
+    const buttons: HTMLButtonElement[] = Array.from(fixture.nativeElement.querySelectorAll('.size-toggle'));
+    for (const button of buttons) {
+      if (sizes.includes(button.dataset['size'] ?? '') !== button.classList.contains('selected')) {
+        button.click();
+      }
+    }
+    fixture.detectChanges();
   }
 
   function submit(fixture: ReturnType<typeof createForm>): void {
@@ -107,6 +128,9 @@ describe('ProductForm', () => {
       basePrice: 24,
       imageDataUrl: 'data:image/png;base64,abc',
       embroideryPlace: 'NONE',
+      sizes: [{ name: 'M', extraPrice: 0 }],
+      colours: ['Blue'],
+      standardDiscount: 10,
     });
     expect(fixture.nativeElement.textContent).toContain('this product already exists.');
   });
@@ -121,16 +145,101 @@ describe('ProductForm', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Could not save the product.');
   });
 
+  it('saves with the default zero extra price without extra interaction', () => {
+    const fixture = createForm();
+    setValue(fixture, '#name', 'Polo shirt');
+    setValue(fixture, '#style-number', 'PS-101');
+    setValue(fixture, '#category', 'TOPS');
+    setValue(fixture, '#base-price', '24.00');
+    selectSizes(fixture, 'M');
+    setValue(fixture, '#colours', 'Blue');
+    setValue(fixture, '#image', 'data:image/png;base64,abc');
+
+    submit(fixture);
+
+    expect(api.create).toHaveBeenCalledOnce();
+    expect(api.create.mock.calls[0][0].sizes[0].extraPrice).toBe(0);
+  });
+
+  it('shows discount and extra price validation messages', () => {
+    const fixture = createForm();
+    fillRequiredFields(fixture);
+    setValue(fixture, '#size-price-M', '-1');
+    setValue(fixture, '#standard-discount', '101');
+
+    submit(fixture);
+
+    expect(fixture.nativeElement.textContent).toContain('Discount must be between 0 and 100.');
+    expect(fixture.nativeElement.textContent).toContain('Price cannot be below 0.');
+  });
+
   it('loads an existing product and submits edits using PUT', () => {
     routeId = '3';
     const fixture = createForm();
     fixture.detectChanges();
     setValue(fixture, '#name', 'Updated polo shirt');
+    selectSizes(fixture, 'M', 'XL');
+    setValue(fixture, '#size-price-M', '0');
+    setValue(fixture, '#size-price-XL', '4');
+    setValue(fixture, '#colours', 'Blue, Red');
+    setValue(fixture, '#standard-discount', '15');
 
     submit(fixture);
 
     expect(api.get).toHaveBeenCalledWith(3);
-    expect(api.update).toHaveBeenCalledWith(3, expect.objectContaining({ name: 'Updated polo shirt' }));
+    expect(api.update).toHaveBeenCalledWith(3, {
+      name: 'Updated polo shirt',
+      styleNumber: 'PS-101',
+      category: 'TOPS',
+      basePrice: 24,
+      imageDataUrl: 'data:image/png;base64,abc',
+      embroideryPlace: 'FRONT_TOP_LEFT',
+      sizes: [
+        { name: 'M', extraPrice: 0 },
+        { name: 'XL', extraPrice: 4 },
+      ],
+      colours: ['Blue', 'Red'],
+      standardDiscount: 15,
+    });
+  });
+
+  it('shows a localized category and currency for an existing product', () => {
+    routeId = '3';
+    const fixture = createForm();
+
+    expect(fixture.nativeElement.querySelector('.form-heading p').textContent).toContain('Tops');
+    expect(fixture.nativeElement.querySelector('.form-heading p').textContent).toContain('$24.00');
+    expect(fixture.nativeElement.textContent).toContain('Choose a PNG, JPEG, WebP, or GIF image (1 MB maximum).');
+  });
+
+  it('validates each selected size price independently', () => {
+    const fixture = createForm();
+    fillRequiredFields(fixture);
+    selectSizes(fixture, 'M', 'XL');
+    setValue(fixture, '#size-price-M', '0');
+    setValue(fixture, '#size-price-XL', '-1');
+
+    submit(fixture);
+
+    expect(api.create).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Price cannot be below 0.');
+  });
+
+  it('lets an existing product with no saved sizes select a size and update', () => {
+    routeId = '3';
+    api.get.mockReturnValue(of({ ...savedProduct, sizes: [] }));
+    const fixture = createForm();
+    fixture.detectChanges();
+
+    setValue(fixture, '#name', 'Updated polo shirt');
+    selectSizes(fixture, 'M');
+    submit(fixture);
+
+    expect(api.update).toHaveBeenCalledWith(
+      3,
+      expect.objectContaining({ sizes: [{ name: 'M', extraPrice: 0 }] }),
+    );
+    expect(fixture.nativeElement.textContent).not.toContain('Add at least one size.');
   });
 
   it('changes availability with a switch when updating a product', () => {

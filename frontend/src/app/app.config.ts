@@ -21,7 +21,7 @@ export const appConfig: ApplicationConfig = {
       useRefreshTokens: true,
       errorPath: '/login',
       // Adds "Authorization: Bearer <token>" to every call to our API.
-      httpInterceptor: { allowedList: ['/api/*'] },
+      httpInterceptor: { allowedList: [{ uriMatcher: (uri) => uri.startsWith('/api/') && uri !== '/api/auth/password-reset' }] },
     }),
     provideHttpClient(withInterceptors([authHttpInterceptorFn])),
   ],
