@@ -9,7 +9,7 @@
           <a routerLink="/clients" routerLinkActive="active" i18n="@@clients.nav">Clients</a>
         }
         @if (account.role === 'ADMINISTRATOR') {
-          <a routerLink="/admin/accounts/new" routerLinkActive="active" i18n="@@accounts.nav">Create account</a>
+          <a routerLink="/admin/accounts" routerLinkActive="active" i18n="@@accounts.nav">Accounts</a>
         }
         @if (seesCatalog(account)) {
           <a routerLink="/products" routerLinkActive="active" i18n="@@nav.catalog">Catalog</a>

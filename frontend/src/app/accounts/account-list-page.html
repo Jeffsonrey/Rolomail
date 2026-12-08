@@ -1,0 +1,47 @@
+<section class="page-heading">
+  <div>
+    <h1 i18n="@@accounts.listTitle">Accounts</h1>
+    <p i18n="@@accounts.listIntro">Everyone who can sign in. Deactivated accounts stay here with their history.</p>
+  </div>
+  <a class="button primary" routerLink="/admin/accounts/new" i18n="@@accounts.create">Create account</a>
+</section>
+
+<section class="card">
+  @if (loading) {
+    <p role="status" i18n="@@accounts.loading">Loading accounts…</p>
+  } @else if (loadError) {
+    <p class="notice error" role="alert">
+      <span i18n="@@accounts.loadError">Could not load the accounts.</span>
+      <button class="text-button" type="button" (click)="load()" i18n="@@accounts.retry">Try again</button>
+    </p>
+  } @else {
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col" i18n="@@accounts.name">Full name</th>
+            <th scope="col" i18n="@@accounts.email">Email</th>
+            <th scope="col" i18n="@@accounts.role">Role</th>
+            <th scope="col" i18n="@@accounts.status">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (account of list; track account.id) {
+            <tr [class.inactive]="!account.active">
+              <td><a [routerLink]="['/admin/accounts', account.id]">{{ account.name }}</a></td>
+              <td>{{ account.email }}</td>
+              <td>{{ roleLabel(account.role) }}</td>
+              <td>
+                @if (account.active) {
+                  <span class="badge active" i18n="@@accounts.active">Active</span>
+                } @else {
+                  <span class="badge" i18n="@@accounts.deactivated">Deactivated</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

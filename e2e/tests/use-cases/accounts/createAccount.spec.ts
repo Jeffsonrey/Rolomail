@@ -14,6 +14,10 @@ async function fakeAccountsApi(page: Page) {
     route.fulfill({ json: [{ id: 4, name: 'Acme Construction' }, { id: 7, name: 'Zeta Plumbing' }] }),
   );
   await page.route('**/api/accounts', async (route) => {
+    if (route.request().method() === 'GET') {
+      await route.fulfill({ json: [] });
+      return;
+    }
     const body = route.request().postDataJSON();
     if (usedEmails.has(body.email.toLowerCase())) {
       await route.fulfill({ status: 409, json: { code: 'duplicate_email', fieldErrors: {} } });

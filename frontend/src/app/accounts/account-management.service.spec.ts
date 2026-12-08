@@ -25,4 +25,23 @@ describe('AccountManagementService', () => {
     expect(sent.request.body).toEqual(request);
     sent.flush({ ...request, id: 9, active: true });
   });
+
+  it('lists, opens, updates, deactivates and reactivates accounts', () => {
+    service.list().subscribe((accounts) => expect(accounts).toHaveLength(1));
+    http.expectOne({ method: 'GET', url: '/api/accounts' }).flush([{ id: 9 }]);
+
+    service.get(9).subscribe((account) => expect(account.id).toBe(9));
+    http.expectOne({ method: 'GET', url: '/api/accounts/9' }).flush({ id: 9, history: [] });
+
+    const request = { name: 'Julie Tremblay', role: 'SALES_REPRESENTATIVE' as const, clientId: null };
+    service.update(9, request).subscribe();
+    const update = http.expectOne({ method: 'PUT', url: '/api/accounts/9' });
+    expect(update.request.body).toEqual(request);
+    update.flush({ id: 9, history: [] });
+
+    service.setActive(9, false).subscribe();
+    const status = http.expectOne({ method: 'PATCH', url: '/api/accounts/9/status' });
+    expect(status.request.body).toEqual({ active: false });
+    status.flush({ id: 9, history: [] });
+  });
 });

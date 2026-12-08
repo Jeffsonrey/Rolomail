@@ -6,7 +6,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -36,5 +39,31 @@ class AccountController {
     AccountResponse create(@Valid @RequestBody CreateAccountRequest request,
             @AuthenticationPrincipal SignedInAccount administrator) {
         return accounts.create(request, administrator);
+    }
+
+    @GetMapping
+    @PreAuthorize("hasRole('ADMINISTRATOR')")
+    List<AccountResponse> findAll() {
+        return accounts.findAll();
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasRole('ADMINISTRATOR')")
+    AccountDetails findById(@PathVariable Long id) {
+        return accounts.findById(id);
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMINISTRATOR')")
+    AccountDetails update(@PathVariable Long id, @Valid @RequestBody UpdateAccountRequest request,
+            @AuthenticationPrincipal SignedInAccount administrator) {
+        return accounts.update(id, request, administrator);
+    }
+
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("hasRole('ADMINISTRATOR')")
+    AccountDetails setActive(@PathVariable Long id, @Valid @RequestBody AccountStatusRequest request,
+            @AuthenticationPrincipal SignedInAccount administrator) {
+        return accounts.setActive(id, request.active(), administrator);
     }
 }

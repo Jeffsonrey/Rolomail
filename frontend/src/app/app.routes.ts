@@ -27,11 +27,21 @@ export const routes: Routes = [
   { path: 'embroidery', canActivate: [roleGuard('EMBROIDERY_EMPLOYEE')], loadComponent: roleHome },
   { path: 'admin', canActivate: [roleGuard('ADMINISTRATOR')], loadComponent: roleHome },
 
-  // Accounts (ROL-15): only the Administrator creates accounts and assigns their role.
+  // Accounts (ROL-15, ROL-16): only the Administrator creates, updates and deactivates accounts.
+  {
+    path: 'admin/accounts',
+    canActivate: [roleGuard('ADMINISTRATOR')],
+    loadComponent: () => import('./accounts/account-list-page').then((m) => m.AccountListPage),
+  },
   {
     path: 'admin/accounts/new',
     canActivate: [roleGuard('ADMINISTRATOR')],
     loadComponent: () => import('./accounts/create-account-page').then((m) => m.CreateAccountPage),
+  },
+  {
+    path: 'admin/accounts/:id',
+    canActivate: [roleGuard('ADMINISTRATOR')],
+    loadComponent: () => import('./accounts/account-detail-page').then((m) => m.AccountDetailPage),
   },
 
   // Products (System Document, Product Controller): clients browse, sales representatives manage.
