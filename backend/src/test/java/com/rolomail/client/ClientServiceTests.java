@@ -28,7 +28,7 @@ class ClientServiceTests {
     void listsPeopleLinkedToTheClient() {
         var person = new CompanyPerson("Jordan Lee", "jordan@example.ca");
         when(repository.existsById(7L)).thenReturn(true);
-        when(users.findByClientIdOrderByNameAscEmailAsc(7L)).thenReturn(List.of(person));
+        when(users.findByClientIdAndActiveTrueOrderByNameAscEmailAsc(7L)).thenReturn(List.of(person));
 
         assertThat(service.listCompanyPeople(7L)).containsExactly(person);
     }
@@ -36,7 +36,7 @@ class ClientServiceTests {
     @Test
     void returnsAnEmptyListForAClientWithoutAccounts() {
         when(repository.existsById(7L)).thenReturn(true);
-        when(users.findByClientIdOrderByNameAscEmailAsc(7L)).thenReturn(List.of());
+        when(users.findByClientIdAndActiveTrueOrderByNameAscEmailAsc(7L)).thenReturn(List.of());
 
         assertThat(service.listCompanyPeople(7L)).isEmpty();
     }
@@ -45,7 +45,7 @@ class ClientServiceTests {
     void rejectsAnUnknownClient() {
         assertThatThrownBy(() -> service.listCompanyPeople(7L))
                 .isInstanceOf(ClientNotFoundException.class);
-        verify(users, never()).findByClientIdOrderByNameAscEmailAsc(7L);
+        verify(users, never()).findByClientIdAndActiveTrueOrderByNameAscEmailAsc(7L);
     }
 
     @Test

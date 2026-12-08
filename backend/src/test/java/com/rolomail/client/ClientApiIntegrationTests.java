@@ -175,6 +175,7 @@ class ClientApiIntegrationTests {
         long linked = createClient("Linked Company", "linked@example.ca");
         long unlinked = createClient("Unlinked Company", "unlinked@example.ca");
         users.save(new AppUser("Casey Roy", "casey@example.ca", Role.BUSINESS_CLIENT, true, linked));
+        users.save(new AppUser("Pat Gone", "pat@example.ca", Role.BUSINESS_CLIENT, false, linked));
         users.save(new AppUser("Alex Lee", "alex@example.ca", Role.BUSINESS_CLIENT, true, linked));
         users.save(new AppUser("Sam Li", "sam@example.ca", Role.BUSINESS_CLIENT, true));
 

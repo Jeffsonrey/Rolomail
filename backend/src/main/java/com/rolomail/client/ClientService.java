@@ -50,7 +50,7 @@ public class ClientService {
         if (!repository.existsById(id)) {
             throw new ClientNotFoundException(id);
         }
-        return users.findByClientIdOrderByNameAscEmailAsc(id);
+        return users.findByClientIdAndActiveTrueOrderByNameAscEmailAsc(id);
     }
 
     public ClientResponse create(ClientRequest request) {
