@@ -28,6 +28,16 @@ class AccountExceptionHandler {
         throw exception;
     }
 
+    @ExceptionHandler(AccountNotFoundException.class)
+    ResponseEntity<ApiError> notFound() {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError("account_not_found", Map.of()));
+    }
+
+    @ExceptionHandler(OwnAccountException.class)
+    ResponseEntity<ApiError> ownAccount() {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError("own_account", Map.of()));
+    }
+
     @ExceptionHandler(CompanyRequiredException.class)
     ResponseEntity<ApiError> companyRequired() {
         return ResponseEntity.badRequest()
