@@ -27,7 +27,7 @@ describe('App shell', () => {
         { provide: RELOAD_PAGE, useValue: () => {} },
         { provide: AccountService, useValue: accounts },
         { provide: ProductService, useValue: { list: () => of([]), listActive: () => of([]) } },
-        { provide: AccountManagementService, useValue: { companies: () => of([]) } },
+        { provide: AccountManagementService, useValue: { companies: () => of([]), list: () => of([]) } },
       ],
     });
   }
@@ -80,13 +80,13 @@ describe('App shell', () => {
       expect(embroidery.querySelector('nav a[href="/products"]')).toBeNull();
     });
 
-    it('links account creation for the administrator only', async () => {
+    it('links the accounts for the administrator only', async () => {
       const admin = await renderShell(ADMIN);
-      expect(admin.querySelector('nav a[href="/admin/accounts/new"]')?.textContent).toBe('Create account');
+      expect(admin.querySelector('nav a[href="/admin/accounts"]')?.textContent).toBe('Accounts');
 
       TestBed.resetTestingModule();
       const sales = await renderShell(SALES);
-      expect(sales.querySelector('nav a[href="/admin/accounts/new"]')).toBeNull();
+      expect(sales.querySelector('nav a[href="/admin/accounts"]')).toBeNull();
     });
   });
 
@@ -299,6 +299,14 @@ describe('App shell', () => {
       expect((await open('/admin/accounts/new', ADMIN)).heading).toBe('Create account');
       TestBed.resetTestingModule();
       expect((await open('/admin/accounts/new', SALES)).heading).toBe('Access denied');
+    });
+
+    it('lets only the administrator list and open accounts', async () => {
+      expect((await open('/admin/accounts', ADMIN)).heading).toBe('Accounts');
+      TestBed.resetTestingModule();
+      expect((await open('/admin/accounts', SALES)).heading).toBe('Access denied');
+      TestBed.resetTestingModule();
+      expect((await open('/admin/accounts/1', EMBROIDERY)).heading).toBe('Access denied');
     });
 
     it('lets only sales representatives add products', async () => {

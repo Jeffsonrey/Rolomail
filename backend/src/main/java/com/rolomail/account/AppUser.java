@@ -50,6 +50,18 @@ public class AppUser {
         this.clientId = clientId;
     }
 
+    /** The Administrator changes the name or the role (ROL-16). Only a Business Client keeps a company. */
+    void update(String name, Role role, Long clientId) {
+        this.name = name;
+        this.role = role;
+        this.clientId = role == Role.BUSINESS_CLIENT ? clientId : null;
+    }
+
+    /** A deactivated account keeps its data and history but is refused on its next request (ROL-16). */
+    void setActive(boolean active) {
+        this.active = active;
+    }
+
     /** Saves the Auth0 id on the first sign-in, so later sign-ins find the account by id. */
     void linkAuth0Id(String auth0Id) {
         this.auth0Id = auth0Id;

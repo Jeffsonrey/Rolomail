@@ -1,0 +1,132 @@
+<a class="back-link" routerLink="/admin/accounts" i18n="@@accounts.backToList">← Accounts</a>
+
+@if (loading) {
+  <p role="status" i18n="@@accounts.loadingAccount">Loading the account…</p>
+} @else if (!account) {
+  @if (serverError === 'notFound') {
+    <p class="notice error" role="alert" i18n="@@accounts.notFound">This account does not exist.</p>
+  } @else {
+    <p class="notice error" role="alert" i18n="@@accounts.loadAccountError">Could not load the account. Please try again.</p>
+  }
+} @else {
+  <div class="title">
+    <h1>{{ account.name }}</h1>
+    @if (account.active) {
+      <span class="badge active" i18n="@@accounts.active">Active</span>
+    } @else {
+      <span class="badge" data-testid="account-deactivated-badge" i18n="@@accounts.deactivated">Deactivated</span>
+    }
+  </div>
+  <p class="intro">{{ account.email }} · {{ roleLabel(account.role) }}@if (account.companyName) { · {{ account.companyName }} }</p>
+
+  @if (notice === 'saved') {
+    <p class="notice success" role="status" data-testid="account-notice" i18n="@@accounts.savedNotice">Changes saved.</p>
+  } @else if (notice === 'deactivated') {
+    <p class="notice success" role="status" data-testid="account-notice" i18n="@@accounts.deactivatedNotice">Account deactivated. This person can no longer sign in.</p>
+  } @else if (notice === 'reactivated') {
+    <p class="notice success" role="status" data-testid="account-notice" i18n="@@accounts.reactivatedNotice">Account reactivated. This person can sign in again.</p>
+  }
+  @if (serverError === 'ownAccount') {
+    <p class="notice error" role="alert" i18n="@@accounts.ownAccountError">You cannot deactivate your own account or change your own role.</p>
+  } @else if (serverError === 'notFound') {
+    <p class="notice error" role="alert" i18n="@@accounts.notFound">This account does not exist.</p>
+  } @else if (serverError === 'saveFailed') {
+    <p class="notice error" role="alert" i18n="@@accounts.updateError">Could not save the changes. Please try again.</p>
+  }
+
+  <form class="card" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <h2 i18n="@@accounts.editTitle">Name and role</h2>
+    <div class="field">
+      <label for="name" i18n="@@accounts.name">Full name</label>
+      <input id="name" type="text" formControlName="name" autocomplete="off" />
+      @if (invalid('name')) {
+        @if (form.controls.name.hasError('maxlength')) {
+          <small class="field-error" role="alert" i18n="@@accounts.nameTooLong">Name must be 100 characters or fewer.</small>
+        } @else {
+          <small class="field-error" role="alert" i18n="@@accounts.nameRequired">Name is required.</small>
+        }
+      }
+    </div>
+
+    <div class="field">
+      <label for="role" i18n="@@accounts.role">Role</label>
+      <select id="role" formControlName="role">
+        <option value="BUSINESS_CLIENT" i18n="@@role.businessClient">Business Client</option>
+        <option value="SALES_REPRESENTATIVE" i18n="@@role.salesRepresentative">Sales Representative</option>
+        <option value="EMBROIDERY_EMPLOYEE" i18n="@@role.embroideryEmployee">Embroidery Employee</option>
+        <option value="ADMINISTRATOR" i18n="@@role.administrator">Administrator</option>
+      </select>
+      @if (isOwnAccount) {
+        <small i18n="@@accounts.ownRoleHint">You cannot change your own role.</small>
+      } @else {
+        <small i18n="@@accounts.roleHint">The new role applies on the person's next action.</small>
+      }
+    </div>
+
+    @if (isBusinessClient) {
+      <div class="field">
+        <label for="company" i18n="@@accounts.company">Company</label>
+        <select id="company" formControlName="clientId">
+          <option value="" i18n="@@accounts.chooseCompany">Choose a company</option>
+          @for (company of companies; track company.id) {
+            <option [value]="company.id">{{ company.name }}</option>
+          }
+        </select>
+        @if (companiesError) {
+          <small class="field-error" role="alert" i18n="@@accounts.companiesError">Could not load the companies.</small>
+        }
+        @if (invalid('clientId')) {
+          <small class="field-error" role="alert" i18n="@@accounts.companyRequired">Choose a company.</small>
+        }
+      </div>
+    }
+
+    <div class="actions">
+      <button class="button primary" type="submit" [disabled]="saving" i18n="@@accounts.saveChanges">Save changes</button>
+    </div>
+  </form>
+
+  @if (!isOwnAccount) {
+    <section class="card access">
+      <h2 i18n="@@accounts.accessTitle">Access</h2>
+      @if (account.active) {
+        @if (confirmingDeactivation) {
+          <p i18n="@@accounts.deactivateConfirm">Deactivate this account? The person loses access at their next action. Nothing is deleted, and you can reactivate it later.</p>
+          <div class="actions">
+            <button class="button secondary" type="button" (click)="confirmingDeactivation = false" i18n="@@accounts.cancel">Cancel</button>
+            <button class="button danger" type="button" [disabled]="saving" (click)="setActive(false)" i18n="@@accounts.confirmDeactivate">Yes, deactivate</button>
+          </div>
+        } @else {
+          <p i18n="@@accounts.deactivateHint">For someone who left: they can no longer sign in, and their history stays.</p>
+          <div class="actions">
+            <button class="button danger-outline" type="button" (click)="confirmingDeactivation = true" i18n="@@accounts.deactivate">Deactivate account</button>
+          </div>
+        }
+      } @else {
+        <p i18n="@@accounts.reactivateHint">This account is deactivated. Reactivate it to let the person sign in again.</p>
+        <div class="actions">
+          <button class="button secondary" type="button" [disabled]="saving" (click)="setActive(true)" i18n="@@accounts.reactivate">Reactivate account</button>
+        </div>
+      }
+    </section>
+  }
+
+  <section class="card">
+    <h2 i18n="@@accounts.historyTitle">History</h2>
+    @if (account.history.length === 0) {
+      <p class="muted" i18n="@@accounts.historyEmpty">Nothing recorded yet.</p>
+    } @else {
+      <ol class="history">
+        @for (line of account.history; track $index) {
+          <li>
+            <strong>{{ actionLabel(line.action) }}</strong>
+            <span class="muted">{{ when(line) }} · {{ line.actorEmail }}</span>
+            @if (line.details) {
+              <code>{{ line.details }}</code>
+            }
+          </li>
+        }
+      </ol>
+    }
+  </section>
+}
