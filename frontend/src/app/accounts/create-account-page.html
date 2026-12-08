@@ -1,4 +1,4 @@
-<a class="back-link" routerLink="/admin" i18n="@@accounts.backHome">← Home</a>
+<a class="back-link" routerLink="/admin/accounts" i18n="@@accounts.backToList">← Accounts</a>
 <h1 i18n="@@accounts.createTitle">Create account</h1>
 <p class="intro" i18n="@@accounts.createIntro">The person signs in with this email and gets this role, and nothing more.</p>
 
@@ -77,7 +77,7 @@
   }
 
   <div class="actions">
-    <a class="button secondary" routerLink="/admin" i18n="@@accounts.cancel">Cancel</a>
+    <a class="button secondary" routerLink="/admin/accounts" i18n="@@accounts.cancel">Cancel</a>
     <button class="button primary" type="submit" [disabled]="saving">
       @if (saving) {
         <span i18n="@@accounts.saving">Creating…</span>
