@@ -12,6 +12,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.rolomail.TestcontainersConfiguration;
+import com.rolomail.account.AppUser;
+import com.rolomail.account.AppUserRepository;
+import com.rolomail.account.Role;
 import com.rolomail.account.TestTokens;
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -26,6 +29,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.context.annotation.Import;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -37,6 +41,7 @@ class ClientApiIntegrationTests {
     @Autowired private MockMvc mockMvc;
     @Autowired private JsonMapper objectMapper;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private AppUserRepository users;
     @MockitoBean private GeocodingClient geocodingClient;
 
     @BeforeEach
@@ -165,10 +170,45 @@ class ClientApiIntegrationTests {
     }
 
     @Test
+    @Transactional
+    void listsOnlyTheRequestedCompanyPeopleAndReturnsAnEmptyListForAnUnlinkedCompany() throws Exception {
+        long linked = createClient("Linked Company", "linked@example.ca");
+        long unlinked = createClient("Unlinked Company", "unlinked@example.ca");
+        users.save(new AppUser("Casey Roy", "casey@example.ca", Role.BUSINESS_CLIENT, true, linked));
+        users.save(new AppUser("Pat Gone", "pat@example.ca", Role.BUSINESS_CLIENT, false, linked));
+        users.save(new AppUser("Alex Lee", "alex@example.ca", Role.BUSINESS_CLIENT, true, linked));
+        users.save(new AppUser("Sam Li", "sam@example.ca", Role.BUSINESS_CLIENT, true));
+
+        performAsSales(get("/api/clients/{id}/users", linked))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].length()").value(2))
+                .andExpect(jsonPath("$[0].name").value("Alex Lee"))
+                .andExpect(jsonPath("$[0].email").value("alex@example.ca"))
+                .andExpect(jsonPath("$[1].name").value("Casey Roy"));
+        performAsSales(get("/api/clients/{id}/users", unlinked))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        performAsSales(get("/api/clients/{id}/users", Long.MAX_VALUE))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void requiresTheSalesRepresentativeRole() throws Exception {
         mockMvc.perform(get("/api/clients")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/clients").with(user("client").roles("BUSINESS_CLIENT")))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/clients/1/users")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/clients/1/users").with(user("client").roles("BUSINESS_CLIENT")))
+                .andExpect(status().isForbidden());
+    }
+
+    private long createClient(String companyName, String email) throws Exception {
+        String response = performAsSales(post("/api/clients").contentType(MediaType.APPLICATION_JSON)
+                        .content(request(companyName, email, null)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response).get("id").asLong();
     }
 
     private org.springframework.test.web.servlet.ResultActions performAsSales(MockHttpServletRequestBuilder request)

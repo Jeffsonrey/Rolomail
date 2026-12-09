@@ -88,5 +88,26 @@
       </button>
     </div>
   </form>
+  @if (!isNew) {
+    <section class="panel company-people" aria-labelledby="company-people-heading">
+      <h2 id="company-people-heading" i18n="@@clients.peopleTitle">People who can order</h2>
+      @let companyPeople = people();
+      @if (companyPeople === 'loading') {
+        <p role="status" i18n="@@clients.peopleLoading">Loading company people.</p>
+      } @else if (companyPeople === 'error') {
+        <p role="alert" i18n="@@clients.peopleLoadError">Company people could not be loaded.</p>
+      } @else {
+        @if (companyPeople.length) {
+          <ul>
+            @for (person of companyPeople; track person.email) {
+              <li>{{ person.name }} · {{ person.email }}</li>
+            }
+          </ul>
+        } @else {
+          <p i18n="@@clients.noAccount">No account yet</p>
+        }
+      }
+    </section>
+  }
 }
 <p class="attribution" i18n="@@clients.geocodingAttribution">Location data © OpenStreetMap contributors.</p>

@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ClientApiError, ClientRequest } from './client.model';
+import { ClientApiError, ClientRequest, CompanyPerson } from './client.model';
 import { ClientService } from './client.service';
 
 type ClientForm = {
@@ -29,6 +30,8 @@ export class ClientFormPage implements OnInit {
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  protected readonly people = signal<CompanyPerson[] | 'loading' | 'error'>('loading');
   protected readonly addTitle = $localize`:@@clients.addTitle:Add client`;
   protected readonly editTitle = $localize`:@@clients.editTitle:Edit client`;
   protected readonly provinceCodes = ['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT'];
@@ -67,7 +70,7 @@ export class ClientFormPage implements OnInit {
     this.clientId = Number(id);
     this.isNew = false;
     this.loading = true;
-    this.clientService.get(this.clientId).subscribe({
+    this.clientService.get(this.clientId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (client) => {
         const province = client.province.toUpperCase();
         this.form.patchValue({
@@ -85,6 +88,7 @@ export class ClientFormPage implements OnInit {
         this.geocodingWarning = client.geocodingWarning;
         this.loading = false;
         this.changeDetector.markForCheck();
+        this.loadCompanyPeople(client.id);
       },
       error: (error: HttpErrorResponse) => {
         this.loadError = error.status === 404
@@ -93,6 +97,13 @@ export class ClientFormPage implements OnInit {
         this.loading = false;
         this.changeDetector.markForCheck();
       },
+    });
+  }
+
+  private loadCompanyPeople(id: number): void {
+    this.clientService.listCompanyPeople(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (people) => this.people.set(people),
+      error: () => this.people.set('error'),
     });
   }
 

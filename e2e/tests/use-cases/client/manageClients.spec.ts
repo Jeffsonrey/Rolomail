@@ -25,6 +25,10 @@ test('Sales Representative adds, searches, updates, and validates a client', asy
   await page.route(/\/api\/clients(?:[/?]|$)/, async (route) => {
     const request = route.request();
     const url = new URL(request.url());
+    if (request.method() === 'GET' && url.pathname.endsWith('/users')) {
+      await route.fulfill({ json: [] });
+      return;
+    }
     if (request.method() === 'GET' && url.pathname === '/api/clients') {
       const search = (url.searchParams.get('search') ?? '').toLowerCase();
       await route.fulfill({
@@ -113,4 +117,45 @@ test('Sales Representative adds, searches, updates, and validates a client', asy
   await page.getByLabel('Approved credit (CAD, optional)').fill('0');
   await page.getByRole('button', { name: 'Save client' }).click();
   await expect(page.getByText('This email is already used by another client.')).toBeVisible();
+});
+
+test('Sales Representative sees linked people and the empty state on client pages', async ({ page, loginPage }) => {
+  const clientDetails = {
+    contactName: 'Jordan Lee',
+    email: 'contact@example.ca',
+    phoneNumber: '450-555-0123',
+    street: '100 Main Street',
+    city: 'Longueuil',
+    province: 'QC',
+    postalCode: 'J4K 2V1',
+    description: null,
+    priceLevel: 'STANDARD',
+    approvedCredit: null,
+    latitude: 45.5,
+    longitude: -73.5,
+    geocodingWarning: false,
+  };
+  const linked = { ...clientDetails, id: 1, companyName: 'Acme Workwear' };
+  const unlinked = { ...clientDetails, id: 2, companyName: 'Second Company' };
+  await page.route(/\/api\/clients(?:\?.*)?$/, (route) => route.fulfill({ json: [linked, unlinked] }));
+  await page.route('**/api/clients/1', (route) => route.fulfill({ json: linked }));
+  await page.route('**/api/clients/2', (route) => route.fulfill({ json: unlinked }));
+  await page.route('**/api/clients/1/users', (route) =>
+    route.fulfill({ json: [{ name: 'Casey Roy', email: 'casey@example.ca' }] }));
+  await page.route('**/api/clients/2/users', (route) => route.fulfill({ json: [] }));
+
+  await loginPage.signInAs(accounts.sales);
+  await loginPage.assertSignedInAs(accounts.sales);
+  await page.goto('/clients');
+
+  const people = page.getByRole('region', { name: 'People who can order' });
+  await page.getByRole('row').filter({ hasText: linked.companyName }).getByRole('link', { name: 'Open' }).click();
+  await expect(people.getByRole('listitem')).toContainText('Casey Roy');
+  await expect(people.getByRole('listitem')).toContainText('casey@example.ca');
+
+  await page.locator('.back-link').click();
+  await page.getByRole('row').filter({ hasText: unlinked.companyName }).getByRole('link', { name: 'Open' }).click();
+  await expect(people.getByText('No account yet')).toBeVisible();
+  await expect(people.getByRole('listitem')).toHaveCount(0);
+  await expect(page.getByLabel('Company name')).toHaveValue(unlinked.companyName);
 });

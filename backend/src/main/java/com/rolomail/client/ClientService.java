@@ -1,5 +1,7 @@
 package com.rolomail.client;
 
+import com.rolomail.account.AppUserRepository;
+import com.rolomail.account.CompanyPerson;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
@@ -14,12 +16,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class ClientService {
 
     private final ClientRepository repository;
+    private final AppUserRepository users;
     private final GeocodingClient geocodingClient;
     private final TransactionTemplate transaction;
 
-    public ClientService(ClientRepository repository, GeocodingClient geocodingClient,
+    public ClientService(ClientRepository repository, AppUserRepository users, GeocodingClient geocodingClient,
                          PlatformTransactionManager transactionManager) {
         this.repository = repository;
+        this.users = users;
         this.geocodingClient = geocodingClient;
         this.transaction = new TransactionTemplate(transactionManager);
     }
@@ -39,6 +43,14 @@ public class ClientService {
     public ClientResponse get(Long id) {
         Client client = findClient(id);
         return ClientResponse.from(client, client.getContactInformation().getLatitude() == null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CompanyPerson> listCompanyPeople(Long id) {
+        if (!repository.existsById(id)) {
+            throw new ClientNotFoundException(id);
+        }
+        return users.findByClientIdAndActiveTrueOrderByNameAscEmailAsc(id);
     }
 
     public ClientResponse create(ClientRequest request) {

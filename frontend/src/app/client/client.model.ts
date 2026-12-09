@@ -16,6 +16,11 @@ export interface Client {
   geocodingWarning: boolean;
 }
 
+export interface CompanyPerson {
+  name: string;
+  email: string;
+}
+
 export interface ClientRequest {
   companyName: string;
   contactName: string;
