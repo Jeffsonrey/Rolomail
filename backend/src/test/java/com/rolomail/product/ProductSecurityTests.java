@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
 import com.jayway.jsonpath.JsonPath;
 import com.rolomail.TestcontainersConfiguration;
@@ -90,6 +92,37 @@ class ProductSecurityTests {
                 .andExpect(status().isOk());
     }
 
+    @Test
+    void hidesInactiveProductsFromBusinessClientsAndServesImagesByAddress() throws Exception {
+        mvc.perform(as(Role.SALES_REPRESENTATIVE, patch("/api/products/" + productId + "/status")
+                        .content("{\"active\":false}")))
+                .andExpect(status().isOk());
+
+        mvc.perform(as(Role.BUSINESS_CLIENT, get("/api/products")))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+        mvc.perform(as(Role.BUSINESS_CLIENT, get("/api/products/active")))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+        mvc.perform(as(Role.BUSINESS_CLIENT, get("/api/products/" + productId)))
+                .andExpect(status().isNotFound());
+        mvc.perform(as(Role.BUSINESS_CLIENT, get("/api/products/" + productId + "/image")))
+                .andExpect(status().isNotFound());
+
+        mvc.perform(as(Role.SALES_REPRESENTATIVE, get("/api/products")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].active").value(false))
+                .andExpect(jsonPath("$[0].imageUrl")
+                        .value(org.hamcrest.Matchers.startsWith("/api/products/" + productId + "/image?v=")))
+                .andExpect(jsonPath("$[0].imageDataUrl").doesNotExist());
+        mvc.perform(as(Role.SALES_REPRESENTATIVE, get("/api/products/" + productId)))
+                .andExpect(status().isOk());
+        mvc.perform(as(Role.SALES_REPRESENTATIVE, get("/api/products/" + productId + "/image?v=test")))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_PNG))
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("private")));
+    }
+
     @ParameterizedTest
     @EnumSource(value = Role.class, names = "SALES_REPRESENTATIVE", mode = EnumSource.Mode.EXCLUDE)
     void otherRolesCannotSearchTheCatalog(Role role) throws Exception {
@@ -148,6 +181,7 @@ class ProductSecurityTests {
         var all = new java.util.ArrayList<RequestBuilder>();
         all.addAll(catalogReads());
         all.add(get("/api/products/search"));
+        all.add(get("/api/products/" + productId + "/image"));
         changes().forEach(change -> all.add(change.contentType(MediaType.APPLICATION_JSON)));
         return all;
     }
