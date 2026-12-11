@@ -1,6 +1,6 @@
 # Contributing to RoloMail
 
-These rules keep our work simple and predictable. They apply to all four team members. Questions or changes go to the Scrum Master, and the team agrees on any change.
+These rules keep our work simple and predictable. They apply to all five team members. Questions or changes go to the Scrum Master, and the team agrees on any change.
 
 ## 1. The basic flow
 
@@ -50,7 +50,7 @@ Service prefixes: `ACC` accounts, `CLI` clients, `PRD` products, `STO` stores, `
 2. Open the pull request early as a **draft**. Mark it **Ready for review** only when it runs locally and CI is green.
 3. Keep it small enough to review in about 15 minutes. Above roughly 400 changed lines, split it.
 4. Fill in the pull request template. The Jira ticket link is mandatory.
-5. When it is ready for review, move the Jira ticket to **Code Review** and tag the reviewer.
+5. When it is ready for review, move the Jira ticket to **Code Review**, tag the reviewer, and post the pull request link in the Teams channel and the Discord channel.
 
 ## 4. Review rules
 
@@ -60,9 +60,10 @@ Service prefixes: `ACC` accounts, `CLI` clients, `PRD` products, `STO` stores, `
    | Author | Reviewer |
    | --- | --- |
    | Elias | Dennis |
-   | Etienne | Elias |
-   | Maxime | Etienne |
    | Dennis | Maxime |
+   | Maxime | Etienne |
+   | Etienne | Jack |
+   | Jack | Elias |
 
    If the reviewer is away or busy, any other teammate can step in.
 3. **First response within one working day.** If you are blocked, say so in the team chat.
@@ -75,10 +76,11 @@ Each of us owns one use case and answers questions about it individually. So the
 
 | Owner | Owned use case |
 | --- | --- |
-| Etienne | UC-01 Manage Clients |
+| Etienne | UC-01 Manage Client Information |
 | Maxime | UC-02 Manage Billing |
 | Dennis | UC-03 Manage Products |
-| Elias | UC-07 Manage Embroidery |
+| Elias | UC-17 Place Order, with UC-04 Set Needs |
+| Jack | UC-07 Manage Embroidery, with UC-25 Create Embroidery Job |
 
 - If a pull request changes code that belongs to **someone else's owned use case**, the author also requests the owner as a **second reviewer**.
 - If the change alters behaviour (rules, data, screens), the owner's approval is **required** before the merge. For a typo, a rename or a formatting change, a heads-up to the owner is enough.
@@ -133,7 +135,8 @@ Settings → Branches (or Rules) → add a rule for `main`:
 /backend/src/main/java/**/client/       @<Jeffsonrey>
 /backend/src/main/java/**/billing/      @<Maxime-Bergeron>
 /backend/src/main/java/**/product/      @<thedangerfox>
-/backend/src/main/java/**/embroidery/   @<ELS20680>
+/backend/src/main/java/**/order/        @<ELS20680>
+/backend/src/main/java/**/embroidery/   @<JackSchool935>
 ```
 
 Do not turn on "Require review from Code Owners" for now. It would make the owner's approval mandatory on every change in their area, which is stricter than our rule. The team can switch it on later if it works well.
