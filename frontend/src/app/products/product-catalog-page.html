@@ -123,11 +123,19 @@
               <td>
                 @if (isSalesRepresentative) {
                   <a class="product-link" [routerLink]="['/products', product.id, 'edit']">
-                    <img class="product-thumbnail" [src]="product.imageDataUrl" [alt]="product.name" />
+                    @if (imageLoadErrors[product.id]) {
+                      <span i18n="@@products.imageLoadError">Could not load the product image.</span>
+                    } @else {
+                      <img class="product-thumbnail" [src]="imageSources[product.id] || null" [alt]="product.name" />
+                    }
                     <span>{{ product.name }}</span>
                   </a>
                 } @else {
-                  <img class="product-thumbnail" [src]="product.imageDataUrl" [alt]="product.name" />
+                  @if (imageLoadErrors[product.id]) {
+                    <span i18n="@@products.imageLoadError">Could not load the product image.</span>
+                  } @else {
+                    <img class="product-thumbnail" [src]="imageSources[product.id] || null" [alt]="product.name" />
+                  }
                   <span>{{ product.name }}</span>
                 }
               </td>

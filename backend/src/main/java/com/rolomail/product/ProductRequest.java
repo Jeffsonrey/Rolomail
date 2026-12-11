@@ -27,9 +27,10 @@ public record ProductRequest(
         @DecimalMin(value = "0.01", message = "Enter a valid price.")
         @Digits(integer = 8, fraction = 2, message = "Enter a valid price.")
         BigDecimal basePrice,
-        @NotBlank(message = "Choose an image.")
+        @NotBlank(message = "Choose an image.", groups = OnCreate.class)
         @Size(max = 1_398_128, message = "Choose an image smaller than 1 MB.")
-        @Pattern(regexp = "data:image/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}",
+        @Pattern(regexp = "data:image/(png|jpeg|webp|gif);base64,(?=.+)(?:[A-Za-z0-9+/]{4})*"
+                + "(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{2}|[A-Za-z0-9+/]{3})?",
                 message = "Choose a supported image file.")
         String imageDataUrl,
         @NotBlank(message = "Choose an embroidery place.")
@@ -45,6 +46,8 @@ public record ProductRequest(
         @DecimalMax(value = "100", message = "Discount must be between 0 and 100.")
         BigDecimal standardDiscount
 ) {
+    interface OnCreate extends jakarta.validation.groups.Default {}
+
     public ProductRequest(String name, String styleNumber, String category, BigDecimal basePrice,
                           String imageDataUrl, String embroideryPlace) {
         this(name, styleNumber, category, basePrice, imageDataUrl, embroideryPlace,

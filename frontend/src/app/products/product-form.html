@@ -133,10 +133,14 @@
 
     <aside class="form-card image-card">
       <div class="image-preview">
-        @if (productForm.controls.imageDataUrl.value) {
-          <img [src]="productForm.controls.imageDataUrl.value" alt="" />
+        @if (imagePreviewUrl) {
+          <img [src]="imagePreviewUrl" alt="" />
         } @else {
-          <span i18n="@@products.imagePreview">Product image preview</span>
+          @if (imageLoadError) {
+            <span i18n="@@products.imageLoadError">Could not load the product image.</span>
+          } @else {
+            <span i18n="@@products.imagePreview">Product image preview</span>
+          }
         }
       </div>
       <div class="field">
