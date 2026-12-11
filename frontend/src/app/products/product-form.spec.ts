@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { FormGroupDirective, NgControl } from '@angular/forms';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { ProductForm } from './product-form';
 import { Product, ProductService } from './product.service';
 
@@ -111,6 +111,7 @@ describe('ProductForm', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     if (originalCreateObjectURL) {
       Object.defineProperty(URL, 'createObjectURL', originalCreateObjectURL);
     } else {
@@ -227,6 +228,57 @@ describe('ProductForm', () => {
       colours: ['Blue', 'Red'],
       standardDiscount: 15,
     });
+  });
+
+  it('does not let a late saved-image response replace the newly selected preview', () => {
+    routeId = '3';
+    const savedImageRequest = new Subject<Blob>();
+    api.getImage.mockReturnValue(savedImageRequest);
+    let finishFileRead: (() => void) | undefined;
+    class PendingFileReader {
+      result = 'data:image/png;base64,newimage';
+
+      addEventListener(type: string, listener: EventListenerOrEventListenerObject): void {
+        if (type === 'load' && typeof listener === 'function') {
+          finishFileRead = () => listener(new Event('load'));
+        }
+      }
+
+      readAsDataURL(): void {}
+    }
+    vi.stubGlobal('FileReader', PendingFileReader);
+    const fixture = createForm();
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('#image');
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [new File(['new image'], 'new.png', { type: 'image/png' })],
+    });
+    input.dispatchEvent(new Event('change'));
+
+    savedImageRequest.next(new Blob(['saved image']));
+    finishFileRead!();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.image-preview img')?.getAttribute('src'))
+      .toBe('data:image/png;base64,newimage');
+    vi.unstubAllGlobals();
+  });
+
+  it('restores the saved preview after rejecting an image while editing', () => {
+    routeId = '3';
+    const fixture = createForm();
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('#image');
+
+    for (const file of [
+      new File(['text'], 'shirt.txt', { type: 'text/plain' }),
+      new File([new Uint8Array(1024 * 1024 + 1)], 'large.png', { type: 'image/png' }),
+    ]) {
+      Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+      input.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.image-preview img')?.getAttribute('src'))
+        .toBe('blob:product-image');
+    }
   });
 
   it('shows a localized category and currency for an existing product', () => {

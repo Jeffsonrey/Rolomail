@@ -172,6 +172,20 @@ describe('ProductCatalogPage', () => {
     await vi.waitFor(() => expect(page.textContent).toContain('No product found'));
   });
 
+  it('reuses loaded image URLs when search results contain unchanged products', async () => {
+    search.mockReturnValue(of([product]));
+    const page = render();
+    const imageSource = page.querySelector('img')?.getAttribute('src');
+    const searchInput = page.querySelector<HTMLInputElement>('input[type="search"]')!;
+
+    searchInput.value = 'Polo';
+    searchInput.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(search).toHaveBeenCalledTimes(2));
+
+    expect(getImage).toHaveBeenCalledOnce();
+    expect(page.querySelector('img')?.getAttribute('src')).toBe(imageSource);
+  });
+
   it('offers retry when products cannot be loaded', () => {
     search.mockReturnValue(throwError(() => new Error('offline')));
     const page = render();

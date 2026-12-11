@@ -2,6 +2,8 @@ package com.rolomail.product;
 
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -19,23 +21,40 @@ class ProductService {
 
     @Transactional(readOnly = true)
     List<ProductResponse> findAll(boolean includeInactive) {
-        List<Product> catalog = includeInactive
-                ? products.findAllByOrderByNameAsc()
-                : products.findAllByActiveTrueOrderByNameAsc();
-        return catalog.stream().map(ProductResponse::from).toList();
+        List<ProductCatalogItem> catalog = includeInactive
+                ? products.findCatalogByOrderByNameAsc()
+                : products.findActiveCatalogByOrderByNameAsc();
+        return mapCatalog(catalog);
     }
 
     @Transactional(readOnly = true)
     List<ProductResponse> findAllActive() {
-        return products.findAllByActiveTrueOrderByNameAsc().stream().map(ProductResponse::from).toList();
+        return mapCatalog(products.findActiveCatalogByOrderByNameAsc());
     }
 
     @Transactional(readOnly = true)
     List<ProductResponse> search(String name, String category, Boolean active) {
         String normalizedName = name == null || name.isBlank() ? "" : escapeLikePattern(name.trim());
         String normalizedCategory = category == null || category.isBlank() ? "" : category;
-        return products.search(normalizedName, normalizedCategory, active).stream()
-                .map(ProductResponse::from)
+        return mapCatalog(products.searchCatalog(normalizedName, normalizedCategory, active));
+    }
+
+    private List<ProductResponse> mapCatalog(List<ProductCatalogItem> catalog) {
+        if (catalog.isEmpty()) {
+            return List.of();
+        }
+        List<Long> productIds = catalog.stream().map(ProductCatalogItem::id).toList();
+        Map<Long, List<ProductCatalogSize>> sizes = products.findCatalogSizes(productIds).stream()
+                .collect(Collectors.groupingBy(ProductCatalogSize::productId));
+        Map<Long, List<String>> colours = products.findCatalogColours(productIds).stream()
+                .collect(Collectors.groupingBy(
+                        ProductCatalogColour::productId,
+                        Collectors.mapping(ProductCatalogColour::name, Collectors.toList())));
+        return catalog.stream()
+                .map(product -> ProductResponse.from(
+                        product,
+                        sizes.getOrDefault(product.id(), List.of()),
+                        colours.getOrDefault(product.id(), List.of())))
                 .toList();
     }
 
@@ -53,10 +72,19 @@ class ProductService {
     @Transactional(readOnly = true)
     ProductImage findImage(Long id, boolean includeInactive) {
         String imageDataUrl = findVisibleProduct(id, includeInactive).getImageDataUrl();
-        int separator = imageDataUrl.indexOf(',');
-        String contentType = imageDataUrl.substring("data:".length(), imageDataUrl.indexOf(';'));
-        byte[] content = Base64.getDecoder().decode(imageDataUrl.substring(separator + 1));
-        return new ProductImage(content, MediaType.parseMediaType(contentType));
+        int typeSeparator = imageDataUrl.indexOf(';');
+        int dataSeparator = imageDataUrl.indexOf(',');
+        if (!imageDataUrl.startsWith("data:image/") || typeSeparator < 0 || dataSeparator < typeSeparator
+                || !imageDataUrl.substring(typeSeparator, dataSeparator).equals(";base64")) {
+            throw invalidImageData(null);
+        }
+        try {
+            String contentType = imageDataUrl.substring("data:".length(), typeSeparator);
+            byte[] content = Base64.getDecoder().decode(imageDataUrl.substring(dataSeparator + 1));
+            return new ProductImage(content, MediaType.parseMediaType(contentType));
+        } catch (IllegalArgumentException exception) {
+            throw invalidImageData(exception);
+        }
     }
 
     @Transactional
@@ -92,6 +120,10 @@ class ProductService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found.");
         }
         return product;
+    }
+
+    private ResponseStatusException invalidImageData(Throwable cause) {
+        return new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Product image data is invalid.", cause);
     }
 
     private void ensureStyleNumberIsUnique(String styleNumber, Long id) {

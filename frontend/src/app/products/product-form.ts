@@ -23,6 +23,7 @@ export class ProductForm implements OnInit {
   private readonly router = inject(Router);
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly imageObjectUrls = new Set<string>();
   protected readonly sizeOptions = [...STANDARD_SIZES];
   protected selectedSizes: string[] = [];
   protected sizePrices: Record<string, string> = {};
@@ -50,6 +51,9 @@ export class ProductForm implements OnInit {
   protected imageLoadError = false;
   protected changingStatus = false;
   protected statusChangeError = false;
+  private savedImagePreviewUrl = '';
+  private imageReadGeneration = 0;
+  private isReadingImage = false;
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
@@ -60,7 +64,7 @@ export class ProductForm implements OnInit {
     this.productId = Number(id);
     this.productForm.controls.imageDataUrl.clearValidators();
     this.productForm.controls.imageDataUrl.updateValueAndValidity();
-    this.destroyRef.onDestroy(() => this.releaseImagePreview());
+    this.destroyRef.onDestroy(() => this.releaseImagePreviews());
     this.loading = true;
     this.productsApi.get(this.productId).subscribe({
       next: (product) => {
@@ -77,11 +81,18 @@ export class ProductForm implements OnInit {
           takeUntilDestroyed(this.destroyRef),
         ).subscribe({
           next: (image) => {
-            this.setImagePreview(URL.createObjectURL(image));
+            const imageSource = URL.createObjectURL(image);
+            this.imageObjectUrls.add(imageSource);
+            this.savedImagePreviewUrl = imageSource;
+            if (!this.isReadingImage && !this.productForm.controls.imageDataUrl.value) {
+              this.setImagePreview(imageSource);
+            }
             this.changeDetector.markForCheck();
           },
           error: () => {
-            this.imageLoadError = true;
+            if (!this.isReadingImage && !this.productForm.controls.imageDataUrl.value) {
+              this.imageLoadError = true;
+            }
             this.changeDetector.markForCheck();
           },
         });
@@ -121,25 +132,33 @@ export class ProductForm implements OnInit {
     if (!file) {
       return;
     }
+    const readGeneration = ++this.imageReadGeneration;
+    this.isReadingImage = false;
     if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
       this.imageError = 'invalid';
-      this.setImagePreview('');
       this.productForm.controls.imageDataUrl.setValue('');
+      this.restoreSavedImagePreview();
       input.value = '';
       return;
     }
     if (file.size > MAX_IMAGE_SIZE) {
       this.imageError = 'tooLarge';
-      this.setImagePreview('');
       this.productForm.controls.imageDataUrl.setValue('');
+      this.restoreSavedImagePreview();
       input.value = '';
       return;
     }
 
     this.productForm.controls.imageDataUrl.setValue('');
+    this.isReadingImage = true;
+    this.setImagePreview('');
     // Store a self-contained preview with the product so it remains available after navigation.
     const reader = new FileReader();
     reader.addEventListener('load', () => {
+      if (readGeneration !== this.imageReadGeneration) {
+        return;
+      }
+      this.isReadingImage = false;
       if (typeof reader.result === 'string') {
         this.productForm.controls.imageDataUrl.setValue(reader.result);
         this.setImagePreview(reader.result);
@@ -148,22 +167,33 @@ export class ProductForm implements OnInit {
       }
     });
     reader.addEventListener('error', () => {
+      if (readGeneration !== this.imageReadGeneration) {
+        return;
+      }
+      this.isReadingImage = false;
       this.imageError = 'invalid';
+      this.restoreSavedImagePreview();
       this.changeDetector.markForCheck();
     });
     reader.readAsDataURL(file);
   }
 
+  private restoreSavedImagePreview(): void {
+    if (this.productId === null || this.savedImagePreviewUrl) {
+      this.setImagePreview(this.savedImagePreviewUrl);
+    }
+  }
+
   private setImagePreview(imageSource: string): void {
-    this.releaseImagePreview();
     this.imagePreviewUrl = imageSource;
     this.imageLoadError = false;
   }
 
-  private releaseImagePreview(): void {
-    if (this.imagePreviewUrl.startsWith('blob:')) {
-      URL.revokeObjectURL(this.imagePreviewUrl);
+  private releaseImagePreviews(): void {
+    for (const imageSource of this.imageObjectUrls) {
+      URL.revokeObjectURL(imageSource);
     }
+    this.imageObjectUrls.clear();
   }
 
   protected setActive(input: HTMLInputElement): void {

@@ -30,7 +30,7 @@ export class ProductCatalogPage implements OnInit {
   protected loadError = false;
   protected statusChangeError = false;
   protected changingStatusId: number | null = null;
-  private imageLoadGeneration = 0;
+  private readonly imageUrlsById = new Map<number, string>();
 
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => this.clearProductImages());
@@ -122,16 +122,31 @@ export class ProductCatalogPage implements OnInit {
   }
 
   private setProducts(products: Product[]): void {
-    const generation = ++this.imageLoadGeneration;
-    this.clearProductImages();
+    const newImageUrls = new Map(products.map((product) => [product.id, product.imageUrl]));
+    for (const [productId, currentImageUrl] of this.imageUrlsById) {
+      if (newImageUrls.get(productId) !== currentImageUrl) {
+        this.imageUrlsById.delete(productId);
+        this.removeProductImage(productId);
+      }
+    }
+    for (const productId of Object.keys(this.imageLoadErrors).map(Number)) {
+      if (!newImageUrls.has(productId)) {
+        this.clearImageLoadError(productId);
+      }
+    }
     this.products = products;
     for (const product of products) {
+      if (this.imageUrlsById.get(product.id) === product.imageUrl) {
+        continue;
+      }
+      this.imageUrlsById.set(product.id, product.imageUrl);
+      this.clearImageLoadError(product.id);
       this.productsApi.getImage(product.imageUrl).pipe(
         takeUntilDestroyed(this.destroyRef),
       ).subscribe({
         next: (image) => {
           const imageSource = URL.createObjectURL(image);
-          if (generation !== this.imageLoadGeneration) {
+          if (this.imageUrlsById.get(product.id) !== product.imageUrl) {
             URL.revokeObjectURL(imageSource);
             return;
           }
@@ -139,7 +154,8 @@ export class ProductCatalogPage implements OnInit {
           this.changeDetector.markForCheck();
         },
         error: () => {
-          if (generation === this.imageLoadGeneration) {
+          if (this.imageUrlsById.get(product.id) === product.imageUrl) {
+            this.imageUrlsById.delete(product.id);
             this.imageLoadErrors = { ...this.imageLoadErrors, [product.id]: true };
             this.changeDetector.markForCheck();
           }
@@ -154,6 +170,22 @@ export class ProductCatalogPage implements OnInit {
     }
     this.imageSources = {};
     this.imageLoadErrors = {};
+    this.imageUrlsById.clear();
+  }
+
+  private removeProductImage(productId: number): void {
+    const imageSource = this.imageSources[productId];
+    if (imageSource) {
+      URL.revokeObjectURL(imageSource);
+    }
+    const { [productId]: _removed, ...remainingSources } = this.imageSources;
+    this.imageSources = remainingSources;
+    this.clearImageLoadError(productId);
+  }
+
+  private clearImageLoadError(productId: number): void {
+    const { [productId]: _removed, ...remainingErrors } = this.imageLoadErrors;
+    this.imageLoadErrors = remainingErrors;
   }
 
   protected setActive(product: Product, input: HTMLInputElement): void {

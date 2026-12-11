@@ -29,7 +29,8 @@ public record ProductRequest(
         BigDecimal basePrice,
         @NotBlank(message = "Choose an image.", groups = OnCreate.class)
         @Size(max = 1_398_128, message = "Choose an image smaller than 1 MB.")
-        @Pattern(regexp = "data:image/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}",
+        @Pattern(regexp = "data:image/(png|jpeg|webp|gif);base64,(?=.+)(?:[A-Za-z0-9+/]{4})*"
+                + "(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{2}|[A-Za-z0-9+/]{3})?",
                 message = "Choose a supported image file.")
         String imageDataUrl,
         @NotBlank(message = "Choose an embroidery place.")

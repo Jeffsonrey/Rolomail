@@ -1,11 +1,7 @@
 package com.rolomail.product;
 
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Comparator;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 
@@ -38,7 +34,7 @@ public record ProductResponse(
                 product.getStyleNumber(),
                 product.getCategory(),
                 product.getBasePrice(),
-                imageUrl(product),
+                imageUrl(product.getId(), product.getImageVersion()),
                 product.getEmbroideryPlace(),
                 product.getSizePrices().entrySet().stream()
                         .sorted(Comparator
@@ -61,15 +57,47 @@ public record ProductResponse(
         return index < 0 ? STANDARD_SIZE_ORDER.size() : index;
     }
 
-    private static String imageUrl(Product product) {
-        try {
-            byte[] fingerprint = MessageDigest.getInstance("SHA-256")
-                    .digest(product.getImageDataUrl().getBytes(StandardCharsets.UTF_8));
-            return "/api/products/" + product.getId() + "/image?v=" + HexFormat.of().formatHex(fingerprint);
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256 is not available.", exception);
-        }
+    static ProductResponse from(ProductCatalogItem product, List<ProductCatalogSize> sizes, List<String> colours) {
+        List<ProductSizeResponse> sizeResponses = sizes.stream()
+                .sorted(Comparator
+                        .comparingInt((ProductCatalogSize size) -> sizeOrder(size.name()))
+                        .thenComparing(ProductCatalogSize::name))
+                .map(size -> new ProductSizeResponse(
+                        size.name(),
+                        size.extraPrice(),
+                        Product.standardClientPrice(product.basePrice(), size.extraPrice(), product.standardDiscount())))
+                .toList();
+        return new ProductResponse(
+                product.id(),
+                product.name(),
+                product.styleNumber(),
+                product.category(),
+                product.basePrice(),
+                imageUrl(product.id(), product.imageVersion()),
+                product.embroideryPlace(),
+                sizeResponses,
+                colours.stream()
+                        .sorted(String.CASE_INSENSITIVE_ORDER.thenComparing(Comparator.naturalOrder()))
+                        .toList(),
+                product.standardDiscount(),
+                product.active());
+    }
+
+    private static String imageUrl(Long id, String version) {
+        return "/api/products/" + id + "/image?v=" + version;
     }
 }
 
 record ProductSizeResponse(String name, BigDecimal extraPrice, BigDecimal standardClientPrice) {}
+record ProductCatalogItem(
+        Long id,
+        String name,
+        String styleNumber,
+        String category,
+        BigDecimal basePrice,
+        String imageVersion,
+        String embroideryPlace,
+        BigDecimal standardDiscount,
+        boolean active) {}
+record ProductCatalogSize(Long productId, String name, BigDecimal extraPrice) {}
+record ProductCatalogColour(Long productId, String name) {}

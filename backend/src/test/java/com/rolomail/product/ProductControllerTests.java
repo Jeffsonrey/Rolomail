@@ -166,6 +166,18 @@ class ProductControllerTests {
     }
 
     @Test
+    void rejectsMalformedBase64ImageData() throws Exception {
+        String malformedImage = validRequest().replace(
+                "data:image/png;base64,abc", "data:image/png;base64,abcde");
+
+        mvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(malformedImage))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.imageDataUrl").value("Choose a supported image file."));
+    }
+
+    @Test
     void rejectsMissingSizesAndInvalidVariantPricing() throws Exception {
         String missingSize = validRequest().replace(
                 "\"sizes\": [{\"name\":\"M\",\"extraPrice\":0}],",

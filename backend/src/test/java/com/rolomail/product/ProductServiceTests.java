@@ -102,41 +102,58 @@ class ProductServiceTests {
     }
 
     @Test
+    void returnsUnprocessableEntityForMalformedStoredImageData() {
+        Product product = new Product(request("PS-101"));
+        product.updateFrom(new ProductRequest(
+                "Polo shirt", "PS-101", "TOPS", new BigDecimal("24.00"),
+                "data:image/png;base64,abcde", "FRONT_TOP_LEFT"));
+        when(products.findById(3L)).thenReturn(Optional.of(product));
+
+        assertThatThrownBy(() -> service.findImage(3L, false))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .hasMessageContaining("422 UNPROCESSABLE_ENTITY");
+    }
+
+    @Test
     void listsProductsByNameAndFindsAProductById() {
         Product product = new Product(request("PS-101"));
-        when(products.findAllByActiveTrueOrderByNameAsc()).thenReturn(List.of(product));
+        when(products.findActiveCatalogByOrderByNameAsc()).thenReturn(List.of(catalogProduct(true)));
+        when(products.findCatalogSizes(List.of(3L)))
+                .thenReturn(List.of(new ProductCatalogSize(3L, "M", BigDecimal.ZERO)));
+        when(products.findCatalogColours(List.of(3L)))
+                .thenReturn(List.of(new ProductCatalogColour(3L, "Blue")));
         when(products.findById(3L)).thenReturn(Optional.of(product));
 
         assertThat(service.findAll(false)).hasSize(1);
+        assertThat(service.findAll(false).get(0).imageUrl()).isEqualTo("/api/products/3/image?v=version");
         assertThat(service.findById(3L, false).styleNumber()).isEqualTo("PS-101");
     }
 
     @Test
     void searchesProductsByNameCategoryAndAvailability() {
-        Product product = new Product(request("PS-101"));
-        when(products.search("polo", "TOPS", true)).thenReturn(List.of(product));
+        when(products.searchCatalog("polo", "TOPS", true)).thenReturn(List.of(catalogProduct(true)));
 
         assertThat(service.search(" polo ", "TOPS", true))
                 .extracting(ProductResponse::styleNumber)
                 .containsExactly("PS-101");
-        verify(products).search("polo", "TOPS", true);
+        verify(products).searchCatalog("polo", "TOPS", true);
     }
 
     @Test
     void escapesLikeWildcardsInSearchNames() {
-        when(products.search("polo\\%\\_\\\\", "", null)).thenReturn(List.of());
+        when(products.searchCatalog("polo\\%\\_\\\\", "", null)).thenReturn(List.of());
 
         assertThat(service.search("polo%_\\", "", null)).isEmpty();
 
-        verify(products).search("polo\\%\\_\\\\", "", null);
+        verify(products).searchCatalog("polo\\%\\_\\\\", "", null);
     }
 
     @Test
     void treatsBlankSearchFieldsAsUnfiltered() {
-        when(products.search("", "", null)).thenReturn(List.of());
+        when(products.searchCatalog("", "", null)).thenReturn(List.of());
 
         assertThat(service.search("  ", "", null)).isEmpty();
-        verify(products).search("", "", null);
+        verify(products).searchCatalog("", "", null);
     }
 
     @Test
@@ -153,7 +170,7 @@ class ProductServiceTests {
         Product product = new Product(request("PS-101"));
         product.setActive(false);
         when(products.findById(3L)).thenReturn(Optional.of(product));
-        when(products.findAllByOrderByNameAsc()).thenReturn(List.of(product));
+        when(products.findCatalogByOrderByNameAsc()).thenReturn(List.of(catalogProduct(false)));
 
         assertThatThrownBy(() -> service.findById(3L, false))
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
@@ -180,14 +197,11 @@ class ProductServiceTests {
 
     @Test
     void listsOnlyActiveProductsForClientQueries() {
-        Product active = new Product(new ProductRequest(
-                "Polo shirt", "PS-101", "TOPS", new BigDecimal("24.00"),
-                "data:image/png;base64,abc", "FRONT_TOP_LEFT",
-                List.of(
-                        new ProductRequest.SizeVariantRequest("M", BigDecimal.ZERO),
-                        new ProductRequest.SizeVariantRequest("XL", new BigDecimal("4.00"))),
-                List.of("Blue"), new BigDecimal("10.00")));
-        when(products.findAllByActiveTrueOrderByNameAsc()).thenReturn(List.of(active));
+        when(products.findActiveCatalogByOrderByNameAsc()).thenReturn(List.of(catalogProduct(true)));
+        when(products.findCatalogSizes(List.of(3L))).thenReturn(List.of(
+                new ProductCatalogSize(3L, "M", BigDecimal.ZERO),
+                new ProductCatalogSize(3L, "XL", new BigDecimal("4.00"))));
+        when(products.findCatalogColours(List.of(3L))).thenReturn(List.of(new ProductCatalogColour(3L, "Blue")));
 
         assertThat(service.findAllActive()).hasSize(1);
         assertThat(service.findAllActive().get(0).active()).isTrue();
@@ -195,7 +209,13 @@ class ProductServiceTests {
                 .containsExactly(
                         new ProductSizeResponse("M", BigDecimal.ZERO, new BigDecimal("21.60")),
                         new ProductSizeResponse("XL", new BigDecimal("4.00"), new BigDecimal("25.20")));
-        verify(products, org.mockito.Mockito.times(3)).findAllByActiveTrueOrderByNameAsc();
+        verify(products, org.mockito.Mockito.times(3)).findActiveCatalogByOrderByNameAsc();
+    }
+
+    private ProductCatalogItem catalogProduct(boolean active) {
+        return new ProductCatalogItem(
+                3L, "Polo shirt", "PS-101", "TOPS", new BigDecimal("24.00"), "version",
+                "FRONT_TOP_LEFT", new BigDecimal("10.00"), active);
     }
 
     private ProductRequest request(String styleNumber) {
