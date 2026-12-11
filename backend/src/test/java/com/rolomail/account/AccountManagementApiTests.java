@@ -1,6 +1,8 @@
 package com.rolomail.account;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -93,7 +95,7 @@ class AccountManagementApiTests {
                 .andExpect(jsonPath("$.code").value("ACCOUNT_DEACTIVATED"));
         mvc.perform(asAdmin(get("/api/accounts")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.email == '%s')].active".formatted(SALES_EMAIL)).value(false));
+                .andExpect(jsonPath("$.items[?(@.email == '%s')].active".formatted(SALES_EMAIL)).value(false));
         mvc.perform(asAdmin(get("/api/accounts/{id}", sales.getId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value(SALES_EMAIL))
@@ -191,16 +193,96 @@ class AccountManagementApiTests {
     }
 
     @Test
-    void listsEveryAccountByName() throws Exception {
+    void listsEveryAccountByNameOnePageAtATime() throws Exception {
         users.save(new AppUser("Alex Gagnon", "embroidery@rolomail.test", Role.EMBROIDERY_EMPLOYEE, false));
 
         mvc.perform(asAdmin(get("/api/accounts")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(3))
-                .andExpect(jsonPath("$[0].name").value("Alex Gagnon"))
-                .andExpect(jsonPath("$[0].active").value(false))
-                .andExpect(jsonPath("$[1].name").value("Marc Tremblay"))
-                .andExpect(jsonPath("$[2].name").value("Sophie Martin"));
+                .andExpect(jsonPath("$.items.length()").value(3))
+                .andExpect(jsonPath("$.items[0].name").value("Alex Gagnon"))
+                .andExpect(jsonPath("$.items[0].active").value(false))
+                .andExpect(jsonPath("$.items[1].name").value("Marc Tremblay"))
+                .andExpect(jsonPath("$.items[2].name").value("Sophie Martin"))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalItems").value(3))
+                .andExpect(jsonPath("$.totalPages").value(1));
+        mvc.perform(asAdmin(get("/api/accounts").param("page", "1").param("size", "2")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].name").value("Sophie Martin"))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.totalItems").value(3))
+                .andExpect(jsonPath("$.totalPages").value(2));
+        mvc.perform(asAdmin(get("/api/accounts").param("page", "-1").param("size", "500")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(AccountService.MAX_PAGE_SIZE));
+    }
+
+    // ROL-49, criterion 1: search by name or email and filter by role and by status.
+    @Test
+    void searchesByNameOrEmailAndFiltersByRoleAndStatus() throws Exception {
+        users.save(new AppUser("Julie Tremblay", "julie@acme.test", Role.BUSINESS_CLIENT, true));
+        users.save(new AppUser("Paul Bouchard", "paul.tremblay@acme.test", Role.BUSINESS_CLIENT, false));
+        users.save(new AppUser("Alex Gagnon", "alex_g@rolomail.test", Role.EMBROIDERY_EMPLOYEE, true));
+
+        expectNames(get("/api/accounts").param("search", " TREMBLAY "),
+                "Julie Tremblay", "Marc Tremblay", "Paul Bouchard");
+        expectNames(get("/api/accounts").param("search", "acme"), "Julie Tremblay", "Paul Bouchard");
+        expectNames(get("/api/accounts").param("role", "BUSINESS_CLIENT"), "Julie Tremblay", "Paul Bouchard");
+        expectNames(get("/api/accounts").param("active", "false"), "Paul Bouchard");
+        expectNames(get("/api/accounts").param("search", "tremblay").param("role", "BUSINESS_CLIENT")
+                .param("active", "true"), "Julie Tremblay");
+        // A typed _ or % is a letter to find, not a wildcard.
+        expectNames(get("/api/accounts").param("search", "a_e"));
+        expectNames(get("/api/accounts").param("search", "alex_g"), "Alex Gagnon");
+        expectNames(get("/api/accounts").param("search", "%"));
+    }
+
+    // ROL-49, criterion 2: a search that matches nothing gives an empty page the screen explains.
+    @Test
+    void aSearchThatMatchesNothingGivesAnEmptyPage() throws Exception {
+        mvc.perform(asAdmin(get("/api/accounts").param("search", "nobody")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(0))
+                .andExpect(jsonPath("$.totalItems").value(0))
+                .andExpect(jsonPath("$.totalPages").value(0));
+    }
+
+    @Test
+    void refusesAFilterValueItDoesNotKnow() throws Exception {
+        mvc.perform(asAdmin(get("/api/accounts").param("role", "OWNER")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid_request"))
+                .andExpect(jsonPath("$.fieldErrors.role").value("Invalid value."));
+    }
+
+    // ROL-49, criteria 3 and 4: the history gives the old and new role codes and the company names.
+    @Test
+    void historyGivesEachChangeWithRoleCodesAndCompanyNames() throws Exception {
+        var acme = company("Acme Construction", "info@acme.test");
+        var zeta = company("Zeta Plumbing", "info@zeta.test");
+
+        update(sales.getId(), clientAccount("Marc Tremblay", acme.getId())).andExpect(status().isOk());
+        update(sales.getId(), clientAccount("Marc Tremblay-Roy", zeta.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.history[0].changes.length()").value(2))
+                .andExpect(jsonPath("$.history[0].changes[0].field").value("role"))
+                .andExpect(jsonPath("$.history[0].changes[0].from").value("SALES_REPRESENTATIVE"))
+                .andExpect(jsonPath("$.history[0].changes[0].to").value("BUSINESS_CLIENT"))
+                .andExpect(jsonPath("$.history[0].changes[1].field").value("company"))
+                .andExpect(jsonPath("$.history[0].changes[1].from").value(nullValue()))
+                .andExpect(jsonPath("$.history[0].changes[1].to").value("Acme Construction"))
+                .andExpect(jsonPath("$.history[1].changes[0].field").value("name"))
+                .andExpect(jsonPath("$.history[1].changes[0].from").value("Marc Tremblay"))
+                .andExpect(jsonPath("$.history[1].changes[0].to").value("Marc Tremblay-Roy"))
+                .andExpect(jsonPath("$.history[1].changes[1].field").value("company"))
+                .andExpect(jsonPath("$.history[1].changes[1].from").value("Acme Construction"))
+                .andExpect(jsonPath("$.history[1].changes[1].to").value("Zeta Plumbing"))
+                .andExpect(jsonPath("$.history[1].details").value(
+                        "name: Marc Tremblay -> Marc Tremblay-Roy, clientId: %d -> %d"
+                                .formatted(acme.getId(), zeta.getId())));
     }
 
     @Test
@@ -236,6 +318,15 @@ class AccountManagementApiTests {
             assertThat(user.isActive()).isTrue();
             assertThat(user.getRole()).isEqualTo(Role.SALES_REPRESENTATIVE);
         });
+    }
+
+    private void expectNames(MockHttpServletRequestBuilder request, String... names) throws Exception {
+        var result = mvc.perform(asAdmin(request)).andExpect(status().isOk());
+        if (names.length == 0) {
+            result.andExpect(jsonPath("$.items").isEmpty());
+        } else {
+            result.andExpect(jsonPath("$.items[*].name").value(contains(names)));
+        }
     }
 
     private ResultActions update(Long id, String body) throws Exception {
