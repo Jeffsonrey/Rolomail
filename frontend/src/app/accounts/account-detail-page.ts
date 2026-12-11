@@ -2,15 +2,21 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Role, roleLabel } from '../auth/account';
+import { ALL_ROLES, Role, roleLabel } from '../auth/account';
 import { AccountService } from '../auth/account.service';
 import { LanguageService } from '../i18n/language.service';
-import { AccountDetails, AccountManagementService, CompanyOption, HistoryLine } from './account-management.service';
+import {
+  AccountDetails,
+  AccountManagementService,
+  CompanyOption,
+  HistoryChange,
+  HistoryLine,
+} from './account-management.service';
 
 type Notice = 'saved' | 'deactivated' | 'reactivated' | null;
 type ServerError = 'ownAccount' | 'notFound' | 'loadFailed' | 'saveFailed' | null;
 
-/** One account: change its name or role, deactivate or reactivate it, and read its history (ROL-16). */
+/** One account: change its name or role, deactivate or reactivate it, and read its history (ROL-16, ROL-49). */
 @Component({
   selector: 'app-account-detail-page',
   imports: [ReactiveFormsModule, RouterLink],
@@ -152,6 +158,33 @@ export class AccountDetailPage implements OnInit {
       default:
         return action;
     }
+  }
+
+  /** The changed field, in the reader's language (ROL-49). */
+  protected fieldLabel(field: string): string {
+    switch (field) {
+      case 'name':
+        return $localize`:@@accounts.historyName:Name:`;
+      case 'role':
+        return $localize`:@@accounts.historyRole:Role:`;
+      case 'company':
+        return $localize`:@@accounts.historyCompany:Company:`;
+      default:
+        return `${field}:`;
+    }
+  }
+
+  /** "Old → New", or only the new value for a new account. Roles get their names in the reader's language. */
+  protected changeText(line: HistoryLine, change: HistoryChange): string {
+    const to = this.valueLabel(change, change.to);
+    return line.action === 'ACCOUNT_CREATED' ? to : `${this.valueLabel(change, change.from)} → ${to}`;
+  }
+
+  private valueLabel(change: HistoryChange, value: string | null): string {
+    if (value === null) {
+      return $localize`:@@accounts.historyNone:none`;
+    }
+    return change.field === 'role' && ALL_ROLES.includes(value as Role) ? roleLabel(value as Role) : value;
   }
 
   private show(account: AccountDetails): void {
