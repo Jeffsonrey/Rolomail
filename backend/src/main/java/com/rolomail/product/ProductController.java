@@ -1,9 +1,14 @@
 package com.rolomail.product;
 
 import jakarta.validation.Valid;
+import java.time.Duration;
 import java.util.List;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,8 +34,8 @@ class ProductController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('BUSINESS_CLIENT', 'SALES_REPRESENTATIVE')")
-    List<ProductResponse> findAll() {
-        return products.findAll();
+    List<ProductResponse> findAll(Authentication authentication) {
+        return products.findAll(isSalesRepresentative(authentication));
     }
 
     @GetMapping("/active")
@@ -50,14 +55,24 @@ class ProductController {
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('BUSINESS_CLIENT', 'SALES_REPRESENTATIVE')")
-    ProductResponse findById(@PathVariable Long id) {
-        return products.findById(id);
+    ProductResponse findById(@PathVariable Long id, Authentication authentication) {
+        return products.findById(id, isSalesRepresentative(authentication));
+    }
+
+    @GetMapping("/{id}/image")
+    @PreAuthorize("hasAnyRole('BUSINESS_CLIENT', 'SALES_REPRESENTATIVE')")
+    ResponseEntity<byte[]> findImage(@PathVariable Long id, Authentication authentication) {
+        ProductImage image = products.findImage(id, isSalesRepresentative(authentication));
+        return ResponseEntity.ok()
+                .contentType(image.contentType())
+                .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate())
+                .body(image.content());
     }
 
     @PostMapping
     @PreAuthorize("hasRole('SALES_REPRESENTATIVE')")
     @ResponseStatus(HttpStatus.CREATED)
-    ProductResponse create(@Valid @RequestBody ProductRequest request) {
+    ProductResponse create(@Validated(ProductRequest.OnCreate.class) @RequestBody ProductRequest request) {
         return products.create(request);
     }
 
@@ -73,4 +88,8 @@ class ProductController {
         return products.setActive(id, request.active());
     }
 
+    private boolean isSalesRepresentative(Authentication authentication) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_SALES_REPRESENTATIVE"));
+    }
 }

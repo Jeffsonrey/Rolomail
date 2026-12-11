@@ -8,7 +8,7 @@ export interface Product {
   styleNumber: string;
   category: string;
   basePrice: number;
-  imageDataUrl: string;
+  imageUrl: string;
   embroideryPlace: string;
   sizes: { name: string; extraPrice: number; standardClientPrice: number }[];
   colours: string[];
@@ -16,7 +16,8 @@ export interface Product {
   active: boolean;
 }
 
-export type ProductInput = Omit<Product, 'id' | 'active' | 'sizes'> & {
+export type ProductInput = Omit<Product, 'id' | 'active' | 'sizes' | 'imageUrl'> & {
+  imageDataUrl?: string;
   sizes: { name: string; extraPrice: number }[];
 };
 
@@ -43,6 +44,10 @@ export class ProductService {
 
   get(id: number): Observable<Product> {
     return this.http.get<Product>(`${this.url}/${id}`);
+  }
+
+  getImage(imageUrl: string): Observable<Blob> {
+    return this.http.get(imageUrl, { responseType: 'blob' });
   }
 
   create(product: ProductInput): Observable<Product> {

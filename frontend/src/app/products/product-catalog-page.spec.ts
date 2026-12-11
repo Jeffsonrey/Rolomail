@@ -11,7 +11,7 @@ const product: Product = {
   styleNumber: 'PS-101',
   category: 'TOPS',
   basePrice: 24,
-  imageDataUrl: 'data:image/png;base64,abc',
+  imageUrl: '/api/products/1/image',
   embroideryPlace: 'FRONT_TOP_LEFT',
   sizes: [{ name: 'M', extraPrice: 0, standardClientPrice: 21.6 }],
   colours: ['Blue'],
@@ -24,7 +24,10 @@ describe('ProductCatalogPage', () => {
   let listActive: ReturnType<typeof vi.fn>;
   let search: ReturnType<typeof vi.fn>;
   let setActive: ReturnType<typeof vi.fn>;
+  let getImage: ReturnType<typeof vi.fn>;
   let role: 'BUSINESS_CLIENT' | 'SALES_REPRESENTATIVE';
+  let originalCreateObjectURL: PropertyDescriptor | undefined;
+  let originalRevokeObjectURL: PropertyDescriptor | undefined;
 
   function render(): HTMLElement {
     const fixture = TestBed.createComponent(ProductCatalogPage);
@@ -37,6 +40,14 @@ describe('ProductCatalogPage', () => {
     list = vi.fn().mockReturnValue(of([]));
     listActive = vi.fn().mockReturnValue(of([]));
     search = vi.fn().mockReturnValue(of([]));
+    getImage = vi.fn().mockReturnValue(of(new Blob(['image'])));
+    originalCreateObjectURL = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+    originalRevokeObjectURL = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: vi.fn().mockReturnValue('blob:product-image'),
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() });
     setActive = vi.fn().mockImplementation((_id: number, active: boolean) =>
       of({ ...product, active }),
     );
@@ -44,10 +55,23 @@ describe('ProductCatalogPage', () => {
       imports: [ProductCatalogPage],
       providers: [
         provideRouter([]),
-        { provide: ProductService, useValue: { list, listActive, search, setActive } },
+        { provide: ProductService, useValue: { list, listActive, search, setActive, getImage } },
         { provide: AccountService, useValue: { account: () => ({ role }) } },
       ],
     });
+  });
+
+  afterEach(() => {
+    if (originalCreateObjectURL) {
+      Object.defineProperty(URL, 'createObjectURL', originalCreateObjectURL);
+    } else {
+      Reflect.deleteProperty(URL, 'createObjectURL');
+    }
+    if (originalRevokeObjectURL) {
+      Object.defineProperty(URL, 'revokeObjectURL', originalRevokeObjectURL);
+    } else {
+      Reflect.deleteProperty(URL, 'revokeObjectURL');
+    }
   });
 
   it('shows an empty state when the catalog has no products', () => {
@@ -67,7 +91,8 @@ describe('ProductCatalogPage', () => {
     expect(page.textContent).toContain('PS-101');
     expect(page.textContent).toContain('$24.00');
     expect(page.textContent).not.toContain('$21.60');
-    expect(page.querySelector('img')?.getAttribute('src')).toBe(product.imageDataUrl);
+    expect(page.querySelector('img')?.getAttribute('src')).toBe('blob:product-image');
+    expect(getImage).toHaveBeenCalledWith(product.imageUrl);
   });
 
   it('shows discounted per-size prices and only active products to business clients', () => {
@@ -145,6 +170,20 @@ describe('ProductCatalogPage', () => {
 
     pendingResults.next([]);
     await vi.waitFor(() => expect(page.textContent).toContain('No product found'));
+  });
+
+  it('reuses loaded image URLs when search results contain unchanged products', async () => {
+    search.mockReturnValue(of([product]));
+    const page = render();
+    const imageSource = page.querySelector('img')?.getAttribute('src');
+    const searchInput = page.querySelector<HTMLInputElement>('input[type="search"]')!;
+
+    searchInput.value = 'Polo';
+    searchInput.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(search).toHaveBeenCalledTimes(2));
+
+    expect(getImage).toHaveBeenCalledOnce();
+    expect(page.querySelector('img')?.getAttribute('src')).toBe(imageSource);
   });
 
   it('offers retry when products cannot be loaded', () => {
