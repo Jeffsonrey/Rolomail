@@ -20,6 +20,8 @@ export class ProductCatalogPage implements OnInit {
   private readonly searches = new Subject<void>();
   protected readonly isBusinessClient = this.accounts.account()?.role === 'BUSINESS_CLIENT';
   protected readonly isSalesRepresentative = this.accounts.account()?.role === 'SALES_REPRESENTATIVE';
+  /** A Business Client no administrator has linked to a company cannot order yet (ROL-26). */
+  protected readonly hasNoCompany = this.isBusinessClient && !this.accounts.account()?.companyId;
   protected products: Product[] = [];
   protected searchName = '';
   protected searchCategory = '';
@@ -30,6 +32,10 @@ export class ProductCatalogPage implements OnInit {
   protected changingStatusId: number | null = null;
 
   ngOnInit(): void {
+    if (this.hasNoCompany) {
+      this.loading = false;
+      return;
+    }
     if (this.isSalesRepresentative) {
       this.searches.pipe(
         startWith(undefined),

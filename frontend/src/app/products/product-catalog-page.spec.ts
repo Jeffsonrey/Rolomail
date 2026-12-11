@@ -25,6 +25,7 @@ describe('ProductCatalogPage', () => {
   let search: ReturnType<typeof vi.fn>;
   let setActive: ReturnType<typeof vi.fn>;
   let role: 'BUSINESS_CLIENT' | 'SALES_REPRESENTATIVE';
+  let companyId: number | null;
 
   function render(): HTMLElement {
     const fixture = TestBed.createComponent(ProductCatalogPage);
@@ -34,6 +35,7 @@ describe('ProductCatalogPage', () => {
 
   beforeEach(() => {
     role = 'SALES_REPRESENTATIVE';
+    companyId = 7;
     list = vi.fn().mockReturnValue(of([]));
     listActive = vi.fn().mockReturnValue(of([]));
     search = vi.fn().mockReturnValue(of([]));
@@ -45,9 +47,39 @@ describe('ProductCatalogPage', () => {
       providers: [
         provideRouter([]),
         { provide: ProductService, useValue: { list, listActive, search, setActive } },
-        { provide: AccountService, useValue: { account: () => ({ role }) } },
+        { provide: AccountService, useValue: { account: () => ({ role, companyId }) } },
       ],
     });
+  });
+
+  it('tells a business client without a company to contact an administrator', () => {
+    role = 'BUSINESS_CLIENT';
+    companyId = null;
+    const page = render();
+
+    const banner = page.querySelector('[data-testid="no-company"]');
+    expect(banner?.getAttribute('role')).toBe('alert');
+    expect(banner?.textContent).toContain('No company linked to your account');
+    expect(banner?.textContent).toContain('Contact an administrator');
+    expect(page.querySelector('.catalog-card')).toBeNull();
+    expect(listActive).not.toHaveBeenCalled();
+  });
+
+  it('shows the catalog to a business client linked to a company', () => {
+    role = 'BUSINESS_CLIENT';
+    listActive.mockReturnValue(of([product]));
+    const page = render();
+
+    expect(page.querySelector('[data-testid="no-company"]')).toBeNull();
+    expect(page.textContent).toContain('Polo shirt');
+  });
+
+  it('never shows the company message to a sales representative', () => {
+    companyId = null;
+    const page = render();
+
+    expect(page.querySelector('[data-testid="no-company"]')).toBeNull();
+    expect(search).toHaveBeenCalled();
   });
 
   it('shows an empty state when the catalog has no products', () => {

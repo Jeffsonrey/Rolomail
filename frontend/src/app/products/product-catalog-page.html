@@ -11,6 +11,18 @@
   }
 </section>
 
+@if (hasNoCompany) {
+  <div class="banner" role="alert" data-testid="no-company">
+    <svg class="banner-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 3 2 20h20L12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+      <path d="M12 10v4.5M12 17.2v.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+    </svg>
+    <div>
+      <p class="banner-title" i18n="@@products.noCompanyTitle">No company linked to your account</p>
+      <p i18n="@@products.noCompanyText">Contact an administrator to link your account to a company before you order.</p>
+    </div>
+  </div>
+} @else {
 <section class="catalog-card" aria-label="Product catalog" i18n-aria-label="@@products.catalog">
   @if (isSalesRepresentative) {
     <div class="catalog-filters">
@@ -164,3 +176,4 @@
     <p class="status-message error-message" role="alert" i18n="@@products.statusChangeError">Could not change the product status. Please try again.</p>
   }
 </section>
+}
