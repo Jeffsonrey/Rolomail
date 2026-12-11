@@ -138,8 +138,9 @@ class AccountManagementApiTests {
         assertThat(historyOf(sales)).singleElement().satisfies(entry -> {
             assertThat(entry.getActorId()).isEqualTo(admin.getId());
             assertThat(entry.getActorEmail()).isEqualTo(ADMIN_EMAIL);
-            assertThat(entry.getDetails()).isEqualTo(
-                    "name: Marc Tremblay -> Marc Tremblay-Roy, role: SALES_REPRESENTATIVE -> EMBROIDERY_EMPLOYEE");
+            assertThat(entry.getDetails()).isEqualTo("""
+                    [{"field":"name","from":"Marc Tremblay","to":"Marc Tremblay-Roy"},\
+                    {"field":"role","from":"SALES_REPRESENTATIVE","to":"EMBROIDERY_EMPLOYEE"}]""");
         });
     }
 
@@ -170,8 +171,12 @@ class AccountManagementApiTests {
                 .andExpect(jsonPath("$.companyName").doesNotExist());
         assertThat(users.findById(sales.getId())).get().extracting(AppUser::getClientId).isNull();
         assertThat(historyOf(sales)).extracting(AuditEntry::getDetails).containsExactly(
-                "role: SALES_REPRESENTATIVE -> BUSINESS_CLIENT, clientId: null -> " + company.getId(),
-                "role: BUSINESS_CLIENT -> SALES_REPRESENTATIVE, clientId: " + company.getId() + " -> null");
+                """
+                [{"field":"role","from":"SALES_REPRESENTATIVE","to":"BUSINESS_CLIENT"},\
+                {"field":"clientId","from":null,"to":"%d"}]""".formatted(company.getId()),
+                """
+                [{"field":"role","from":"BUSINESS_CLIENT","to":"SALES_REPRESENTATIVE"},\
+                {"field":"clientId","from":"%d","to":null}]""".formatted(company.getId()));
     }
 
     @Test
@@ -280,9 +285,24 @@ class AccountManagementApiTests {
                 .andExpect(jsonPath("$.history[1].changes[1].field").value("company"))
                 .andExpect(jsonPath("$.history[1].changes[1].from").value("Acme Construction"))
                 .andExpect(jsonPath("$.history[1].changes[1].to").value("Zeta Plumbing"))
-                .andExpect(jsonPath("$.history[1].details").value(
-                        "name: Marc Tremblay -> Marc Tremblay-Roy, clientId: %d -> %d"
-                                .formatted(acme.getId(), zeta.getId())));
+                .andExpect(jsonPath("$.history[1].details").value("""
+                        [{"field":"name","from":"Marc Tremblay","to":"Marc Tremblay-Roy"},\
+                        {"field":"clientId","from":"%d","to":"%d"}]""".formatted(acme.getId(), zeta.getId())));
+    }
+
+    // Review of #15: a name that looks like another change stays one name change.
+    @Test
+    void aNameThatLooksLikeARoleChangeStaysANameChange() throws Exception {
+        var trickyName = "Marc, role: ADMINISTRATOR -> BUSINESS_CLIENT";
+
+        update(sales.getId(), account(trickyName, "SALES_REPRESENTATIVE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("SALES_REPRESENTATIVE"))
+                .andExpect(jsonPath("$.history.length()").value(1))
+                .andExpect(jsonPath("$.history[0].changes.length()").value(1))
+                .andExpect(jsonPath("$.history[0].changes[0].field").value("name"))
+                .andExpect(jsonPath("$.history[0].changes[0].from").value("Marc Tremblay"))
+                .andExpect(jsonPath("$.history[0].changes[0].to").value(trickyName));
     }
 
     @Test

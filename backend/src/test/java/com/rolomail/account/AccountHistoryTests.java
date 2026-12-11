@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-/** ROL-49: the audit text of an account becomes changes the screen can translate. */
+/** ROL-49: the audit details of an account become changes the screen can translate, new (JSON) and old (text). */
 class AccountHistoryTests {
 
     @Test
@@ -43,12 +43,46 @@ class AccountHistoryTests {
     }
 
     @Test
+    void writesNewLinesAsJsonAndReadsThemBack() {
+        var changes = List.of(
+                new Change("name", "Marc", "Marc, role: ADMINISTRATOR -> BUSINESS_CLIENT"),
+                new Change("clientId", null, "4"));
+
+        var details = AccountHistory.write(changes);
+
+        assertThat(details).isEqualTo("""
+                [{"field":"name","from":"Marc","to":"Marc, role: ADMINISTRATOR -> BUSINESS_CLIENT"},\
+                {"field":"clientId","from":null,"to":"4"}]""");
+        assertThat(AccountHistory.parse("ACCOUNT_UPDATED", details)).isEqualTo(changes);
+        assertThat(AccountHistory.parse("ACCOUNT_CREATED", details)).isEqualTo(changes);
+    }
+
+    // Review of #15: a name holding ", role: X -> Y" must never show a role change.
+    @Test
+    void aNameThatLooksLikeAnotherChangeIsOnlyANameChange() {
+        var details = AccountHistory.write(List.of(new Change("name", "Marc", "Marc, role: ADMINISTRATOR -> BUSINESS_CLIENT")));
+
+        assertThat(AccountHistory.parse("ACCOUNT_UPDATED", details)).singleElement()
+                .extracting(Change::field).isEqualTo("name");
+    }
+
+    @Test
+    void givesNoChangesForJsonItCannotTrust() {
+        assertThat(AccountHistory.parse("ACCOUNT_UPDATED", "[not json")).isEmpty();
+        assertThat(AccountHistory.parse("ACCOUNT_UPDATED", "[{\"field\":\"colour\",\"from\":\"red\",\"to\":\"blue\"}]")).isEmpty();
+        assertThat(AccountHistory.parse("ACCOUNT_UPDATED", "[{\"field\":\"role\",\"from\":null,\"to\":\"OWNER\"}]")).isEmpty();
+        assertThat(AccountHistory.parse("ACCOUNT_UPDATED", "[{\"field\":\"clientId\",\"from\":null,\"to\":\"abc\"}]")).isEmpty();
+        assertThat(AccountHistory.parse("ACCOUNT_UPDATED", "[null]")).isEmpty();
+    }
+
+    @Test
     void givesNoChangesForStatusLinesAndUnknownShapes() {
         assertThat(AccountHistory.parse("ACCOUNT_DEACTIVATED", null)).isEmpty();
         assertThat(AccountHistory.parse("ACCOUNT_UPDATED", "something else")).isEmpty();
         assertThat(AccountHistory.parse("ACCOUNT_UPDATED", "colour: red -> blue")).isEmpty();
         assertThat(AccountHistory.parse("ACCOUNT_CREATED", "role=SALES_REPRESENTATIVE, clientId=abc")).isEmpty();
         assertThat(AccountHistory.parse("ACCOUNT_REACTIVATED", "role=ADMINISTRATOR")).isEmpty();
+        assertThat(AccountHistory.parse("ACCOUNT_UPDATED", "role: ADMINISTRATOR -> OWNER")).isEmpty();
     }
 
     @Test

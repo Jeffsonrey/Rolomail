@@ -13,12 +13,16 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Turns the audit lines of an account into changes the screen can translate (ROL-49): the field, the old value and
  * the new value, with company names instead of their numbers.
  *
- * <p>The audit log keeps the text {@link AccountService} wrote, so older lines read the same way:
+ * <p>New lines are written by {@link #write} as a JSON list, for example
+ * {@code [{"field":"name","from":"Old","to":"New"},{"field":"clientId","from":null,"to":"4"}]}, so a name can hold any
+ * text without being mistaken for another change. Lines written before ROL-49 are plain text and still read:
  * <ul>
  *   <li>created: {@code role=BUSINESS_CLIENT, clientId=3}</li>
  *   <li>updated: {@code name: Old -> New, role: OLD -> NEW, clientId: 3 -> 4} (only the parts that changed)</li>
@@ -31,10 +35,14 @@ final class AccountHistory {
     static final String ROLE = "role";
     static final String COMPANY = "company";
 
-    private static final String CLIENT_ID = "clientId";
+    /** The field as written in the audit log: the company id, shown as the company name. */
+    static final String CLIENT_ID = "clientId";
     private static final String ARROW = " -> ";
     private static final Pattern UPDATED_PARTS = Pattern.compile(", (?=(?:name|role|clientId): )");
     private static final Pattern CREATED_PARTS = Pattern.compile(", (?=clientId=)");
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final TypeReference<List<Change>> CHANGES = new TypeReference<>() {
+    };
 
     private AccountHistory() {
     }
@@ -62,10 +70,18 @@ final class AccountHistory {
         return lines;
     }
 
+    /** The details of a new audit line: the changes as JSON, company ids as text. */
+    static String write(List<Change> changes) {
+        return JSON.writeValueAsString(changes);
+    }
+
     /** The changes written in one audit line, with company ids still as text. Empty when the shape is unknown. */
     static List<Change> parse(String action, String details) {
         if (details == null || details.isBlank()) {
             return List.of();
+        }
+        if (details.startsWith("[")) {
+            return json(details);
         }
         try {
             return switch (action) {
@@ -74,6 +90,17 @@ final class AccountHistory {
                 default -> List.of();
             };
         } catch (IllegalArgumentException unknownShape) {
+            return List.of();
+        }
+    }
+
+    private static List<Change> json(String details) {
+        try {
+            return JSON.readValue(details, CHANGES).stream()
+                    .map(change -> new Change(field(change.field(), NAME, ROLE, CLIENT_ID),
+                            value(change.field(), change.from()), value(change.field(), change.to())))
+                    .toList();
+        } catch (RuntimeException unknownShape) {
             return List.of();
         }
     }
@@ -116,13 +143,19 @@ final class AccountHistory {
         throw new IllegalArgumentException(key);
     }
 
-    /** "null" is how a missing company was written; a company id must be a number. */
+    /** "null" is how the old text wrote a missing company; a company id must be a number and a role must exist. */
     private static String value(String key, String value) {
+        if (value == null) {
+            return null;
+        }
         if (CLIENT_ID.equals(key)) {
             if ("null".equals(value)) {
                 return null;
             }
             Long.parseLong(value);
+        }
+        if (ROLE.equals(key)) {
+            Role.valueOf(value);
         }
         return value;
     }

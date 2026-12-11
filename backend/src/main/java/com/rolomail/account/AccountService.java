@@ -1,5 +1,6 @@
 package com.rolomail.account;
 
+import com.rolomail.account.AccountDetails.Change;
 import com.rolomail.audit.AuditLog;
 import com.rolomail.client.Client;
 import com.rolomail.client.ClientRepository;
@@ -47,8 +48,13 @@ class AccountService {
         }
         var user = users.save(new AppUser(request.name().trim(), email, request.role(), true, clientId));
         auth0.create(user.getName(), email).ifPresent(user::linkAuth0Id);
-        var details = "role=" + request.role() + (clientId == null ? "" : ", clientId=" + clientId);
-        audit.record(administrator.id(), administrator.email(), ACCOUNT_CREATED, ACCOUNT, user.getId(), details);
+        var changes = new ArrayList<Change>();
+        changes.add(new Change(AccountHistory.ROLE, null, request.role().name()));
+        if (clientId != null) {
+            changes.add(new Change(AccountHistory.CLIENT_ID, null, clientId.toString()));
+        }
+        audit.record(administrator.id(), administrator.email(), ACCOUNT_CREATED, ACCOUNT, user.getId(),
+                AccountHistory.write(changes));
         return AccountResponse.of(user);
     }
 
@@ -80,20 +86,20 @@ class AccountService {
         if (user.getId().equals(administrator.id()) && request.role() != user.getRole()) {
             throw new OwnAccountException();
         }
-        var changes = new ArrayList<String>();
+        var changes = new ArrayList<Change>();
         if (!name.equals(user.getName())) {
-            changes.add("name: " + user.getName() + " -> " + name);
+            changes.add(new Change(AccountHistory.NAME, user.getName(), name));
         }
         if (request.role() != user.getRole()) {
-            changes.add("role: " + user.getRole() + " -> " + request.role());
+            changes.add(new Change(AccountHistory.ROLE, user.getRole().name(), request.role().name()));
         }
         if (!Objects.equals(clientId, user.getClientId())) {
-            changes.add("clientId: " + user.getClientId() + " -> " + clientId);
+            changes.add(new Change(AccountHistory.CLIENT_ID, idText(user.getClientId()), idText(clientId)));
         }
         if (!changes.isEmpty()) {
             user.update(name, request.role(), clientId);
             audit.record(administrator.id(), administrator.email(), ACCOUNT_UPDATED, ACCOUNT, user.getId(),
-                    String.join(", ", changes));
+                    AccountHistory.write(changes));
         }
         return details(user);
     }
@@ -133,6 +139,10 @@ class AccountService {
             throw new CompanyRequiredException();
         }
         return clientId;
+    }
+
+    private static String idText(Long id) {
+        return id == null ? null : id.toString();
     }
 
     private AppUser find(Long id) {
