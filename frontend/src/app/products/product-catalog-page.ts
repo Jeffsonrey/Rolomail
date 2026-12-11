@@ -21,6 +21,8 @@ export class ProductCatalogPage implements OnInit {
   protected readonly isBusinessClient = this.accounts.account()?.role === 'BUSINESS_CLIENT';
   protected readonly isSalesRepresentative = this.accounts.account()?.role === 'SALES_REPRESENTATIVE';
   protected products: Product[] = [];
+  protected imageSources: Record<number, string> = {};
+  protected imageLoadErrors: Record<number, boolean> = {};
   protected searchName = '';
   protected searchCategory = '';
   protected searchAvailability = 'ALL';
@@ -28,8 +30,10 @@ export class ProductCatalogPage implements OnInit {
   protected loadError = false;
   protected statusChangeError = false;
   protected changingStatusId: number | null = null;
+  private imageLoadGeneration = 0;
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => this.clearProductImages());
     if (this.isSalesRepresentative) {
       this.searches.pipe(
         startWith(undefined),
@@ -53,7 +57,7 @@ export class ProductCatalogPage implements OnInit {
         }),
         takeUntilDestroyed(this.destroyRef),
       ).subscribe(({ products, failed }) => {
-        this.products = products;
+        this.setProducts(products);
         this.loading = false;
         this.loadError = failed;
         this.changeDetector.markForCheck();
@@ -105,7 +109,7 @@ export class ProductCatalogPage implements OnInit {
     const request = this.isBusinessClient ? this.productsApi.listActive() : this.productsApi.list();
     request.subscribe({
       next: (products) => {
-        this.products = products;
+        this.setProducts(products);
         this.loading = false;
         this.changeDetector.markForCheck();
       },
@@ -115,6 +119,41 @@ export class ProductCatalogPage implements OnInit {
         this.changeDetector.markForCheck();
       },
     });
+  }
+
+  private setProducts(products: Product[]): void {
+    const generation = ++this.imageLoadGeneration;
+    this.clearProductImages();
+    this.products = products;
+    for (const product of products) {
+      this.productsApi.getImage(product.imageUrl).pipe(
+        takeUntilDestroyed(this.destroyRef),
+      ).subscribe({
+        next: (image) => {
+          const imageSource = URL.createObjectURL(image);
+          if (generation !== this.imageLoadGeneration) {
+            URL.revokeObjectURL(imageSource);
+            return;
+          }
+          this.imageSources = { ...this.imageSources, [product.id]: imageSource };
+          this.changeDetector.markForCheck();
+        },
+        error: () => {
+          if (generation === this.imageLoadGeneration) {
+            this.imageLoadErrors = { ...this.imageLoadErrors, [product.id]: true };
+            this.changeDetector.markForCheck();
+          }
+        },
+      });
+    }
+  }
+
+  private clearProductImages(): void {
+    for (const imageSource of Object.values(this.imageSources)) {
+      URL.revokeObjectURL(imageSource);
+    }
+    this.imageSources = {};
+    this.imageLoadErrors = {};
   }
 
   protected setActive(product: Product, input: HTMLInputElement): void {

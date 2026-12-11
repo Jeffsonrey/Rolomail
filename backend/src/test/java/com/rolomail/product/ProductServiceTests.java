@@ -74,13 +74,41 @@ class ProductServiceTests {
     }
 
     @Test
+    void preservesAnExistingImageWhenAnUpdateDoesNotIncludeOne() {
+        Product product = new Product(request("PS-101"));
+        when(products.findById(3L)).thenReturn(Optional.of(product));
+        when(products.existsByStyleNumberIgnoreCaseAndIdNot("PS-101", 3L)).thenReturn(false);
+        when(products.save(product)).thenReturn(product);
+        ProductRequest withoutImage = new ProductRequest(
+                "Updated polo", "PS-101", "TOPS", new BigDecimal("24.00"),
+                null, "FRONT_TOP_LEFT",
+                List.of(new ProductRequest.SizeVariantRequest("M", BigDecimal.ZERO)),
+                List.of("Blue"), BigDecimal.ZERO);
+
+        service.update(3L, withoutImage);
+
+        assertThat(product.getImageDataUrl()).isEqualTo("data:image/png;base64,abc");
+    }
+
+    @Test
+    void changesTheImageUrlWhenAnImageIsReplaced() {
+        Product product = new Product(request("PS-101"));
+        String oldImageUrl = ProductResponse.from(product).imageUrl();
+        product.updateFrom(new ProductRequest(
+                "Polo shirt", "PS-101", "TOPS", new BigDecimal("24.00"),
+                "data:image/png;base64,def", "FRONT_TOP_LEFT"));
+
+        assertThat(ProductResponse.from(product).imageUrl()).isNotEqualTo(oldImageUrl);
+    }
+
+    @Test
     void listsProductsByNameAndFindsAProductById() {
         Product product = new Product(request("PS-101"));
-        when(products.findAllByOrderByNameAsc()).thenReturn(List.of(product));
+        when(products.findAllByActiveTrueOrderByNameAsc()).thenReturn(List.of(product));
         when(products.findById(3L)).thenReturn(Optional.of(product));
 
-        assertThat(service.findAll()).hasSize(1);
-        assertThat(service.findById(3L).styleNumber()).isEqualTo("PS-101");
+        assertThat(service.findAll(false)).hasSize(1);
+        assertThat(service.findById(3L, false).styleNumber()).isEqualTo("PS-101");
     }
 
     @Test
@@ -115,9 +143,27 @@ class ProductServiceTests {
     void returnsNotFoundForAnUnknownProduct() {
         when(products.findById(404L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.findById(404L))
+        assertThatThrownBy(() -> service.findById(404L, false))
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
                 .hasMessageContaining("404 NOT_FOUND");
+    }
+
+    @Test
+    void hidesInactiveProductsFromClientsButAllowsSalesRepresentativesAndLoadsImages() {
+        Product product = new Product(request("PS-101"));
+        product.setActive(false);
+        when(products.findById(3L)).thenReturn(Optional.of(product));
+        when(products.findAllByOrderByNameAsc()).thenReturn(List.of(product));
+
+        assertThatThrownBy(() -> service.findById(3L, false))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .hasMessageContaining("404 NOT_FOUND");
+        assertThatThrownBy(() -> service.findImage(3L, false))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .hasMessageContaining("404 NOT_FOUND");
+        assertThat(service.findAll(true)).hasSize(1);
+        assertThat(service.findById(3L, true).active()).isFalse();
+        assertThat(service.findImage(3L, true).content()).containsExactly((byte) 105, (byte) 183);
     }
 
     @Test
@@ -149,8 +195,7 @@ class ProductServiceTests {
                 .containsExactly(
                         new ProductSizeResponse("M", BigDecimal.ZERO, new BigDecimal("21.60")),
                         new ProductSizeResponse("XL", new BigDecimal("4.00"), new BigDecimal("25.20")));
-        verify(products, org.mockito.Mockito.times(3))
-                .findAllByActiveTrueOrderByNameAsc();
+        verify(products, org.mockito.Mockito.times(3)).findAllByActiveTrueOrderByNameAsc();
     }
 
     private ProductRequest request(String styleNumber) {

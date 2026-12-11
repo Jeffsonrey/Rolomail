@@ -10,6 +10,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -39,23 +41,41 @@ class ProductControllerTests {
     @Test
     void returnsProductsInTheCatalogAndLoadsOneById() throws Exception {
         ProductResponse product = response();
-        when(service.findAll()).thenReturn(List.of(product));
-        when(service.findById(1L)).thenReturn(product);
+        when(service.findAll(false)).thenReturn(List.of(product));
+        when(service.findById(1L, false)).thenReturn(product);
         when(service.search("Polo", "TOPS", true)).thenReturn(List.of(product));
 
         mvc.perform(get("/api/products"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].styleNumber").value("PS-101"));
+                .andExpect(jsonPath("$[0].styleNumber").value("PS-101"))
+                .andExpect(jsonPath("$[0].imageUrl").value("/api/products/1/image"))
+                .andExpect(jsonPath("$[0].imageDataUrl").doesNotExist());
         mvc.perform(get("/api/products/search")
                         .queryParam("name", "Polo")
                         .queryParam("category", "TOPS")
                         .queryParam("active", "true"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].basePrice").value(24.0))
-                .andExpect(jsonPath("$[0].active").value(true));
+                .andExpect(jsonPath("$[0].active").value(true))
+                .andExpect(jsonPath("$[0].imageUrl").value("/api/products/1/image"))
+                .andExpect(jsonPath("$[0].imageDataUrl").doesNotExist());
         mvc.perform(get("/api/products/1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("Polo shirt"));
+                .andExpect(jsonPath("$.name").value("Polo shirt"))
+                .andExpect(jsonPath("$.imageUrl").value("/api/products/1/image"))
+                .andExpect(jsonPath("$.imageDataUrl").doesNotExist());
+    }
+
+    @Test
+    void servesTheImageAsCacheableBinaryContent() throws Exception {
+        when(service.findImage(1L, false)).thenReturn(
+                new ProductImage(new byte[] {1, 2, 3}, MediaType.IMAGE_PNG));
+
+        mvc.perform(get("/api/products/1/image"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_PNG))
+                .andExpect(content().bytes(new byte[] {1, 2, 3}))
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("private")));
     }
 
     @Test
@@ -67,7 +87,8 @@ class ProductControllerTests {
                 .andExpect(jsonPath("$.fieldErrors.name").value("Name is required."))
                 .andExpect(jsonPath("$.fieldErrors.styleNumber").value("Style number is required."))
                 .andExpect(jsonPath("$.fieldErrors.category").value("Choose a category."))
-                .andExpect(jsonPath("$.fieldErrors.basePrice").value("Enter a valid price."));
+                .andExpect(jsonPath("$.fieldErrors.basePrice").value("Enter a valid price."))
+                .andExpect(jsonPath("$.fieldErrors.imageDataUrl").value("Choose an image."));
     }
 
     @Test
@@ -104,11 +125,13 @@ class ProductControllerTests {
         when(service.findAllActive()).thenReturn(List.of(active));
         when(service.setActive(1L, false)).thenReturn(new ProductResponse(
                 1L, "Polo shirt", "PS-101", "TOPS", new BigDecimal("24.00"),
-                "data:image/png;base64,abc", "FRONT_TOP_LEFT", false));
+                "/api/products/1/image", "FRONT_TOP_LEFT", false));
 
         mvc.perform(get("/api/products/active"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].active").value(true))
+                .andExpect(jsonPath("$[0].imageUrl").value("/api/products/1/image"))
+                .andExpect(jsonPath("$[0].imageDataUrl").doesNotExist())
                 .andExpect(jsonPath("$[0].sizes[0].standardClientPrice").value(21.6));
         mvc.perform(patch("/api/products/1/status")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -187,7 +210,7 @@ class ProductControllerTests {
     private ProductResponse response() {
         return new ProductResponse(
                 1L, "Polo shirt", "PS-101", "TOPS", new BigDecimal("24.00"),
-                "data:image/png;base64,abc", "FRONT_TOP_LEFT",
+                "/api/products/1/image", "FRONT_TOP_LEFT",
                 List.of(new ProductSizeResponse("M", BigDecimal.ZERO, new BigDecimal("21.60"))),
                 List.of("Blue"), new BigDecimal("10.00"), true);
     }

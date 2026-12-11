@@ -72,7 +72,9 @@ public class Product {
         styleNumber = request.styleNumber().trim();
         category = request.category();
         basePrice = request.basePrice();
-        imageDataUrl = request.imageDataUrl();
+        if (request.imageDataUrl() != null) {
+            imageDataUrl = request.imageDataUrl();
+        }
         embroideryPlace = request.embroideryPlace();
         standardDiscount = request.standardDiscount() == null ? BigDecimal.ZERO : request.standardDiscount();
         sizePrices.clear();

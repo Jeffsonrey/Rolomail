@@ -1,7 +1,11 @@
 package com.rolomail.product;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 
@@ -11,7 +15,7 @@ public record ProductResponse(
         String styleNumber,
         String category,
         BigDecimal basePrice,
-        String imageDataUrl,
+        String imageUrl,
         String embroideryPlace,
         List<ProductSizeResponse> sizes,
         List<String> colours,
@@ -21,9 +25,9 @@ public record ProductResponse(
     private static final List<String> STANDARD_SIZE_ORDER = List.of("XS", "S", "M", "L", "XL", "2XL", "3XL");
 
     public ProductResponse(Long id, String name, String styleNumber, String category,
-                           BigDecimal basePrice, String imageDataUrl, String embroideryPlace,
+                           BigDecimal basePrice, String imageUrl, String embroideryPlace,
                            boolean active) {
-        this(id, name, styleNumber, category, basePrice, imageDataUrl, embroideryPlace,
+        this(id, name, styleNumber, category, basePrice, imageUrl, embroideryPlace,
                 List.of(), List.of(), BigDecimal.ZERO, active);
     }
 
@@ -34,7 +38,7 @@ public record ProductResponse(
                 product.getStyleNumber(),
                 product.getCategory(),
                 product.getBasePrice(),
-                product.getImageDataUrl(),
+                imageUrl(product),
                 product.getEmbroideryPlace(),
                 product.getSizePrices().entrySet().stream()
                         .sorted(Comparator
@@ -55,6 +59,16 @@ public record ProductResponse(
     private static int sizeOrder(String size) {
         int index = STANDARD_SIZE_ORDER.indexOf(size);
         return index < 0 ? STANDARD_SIZE_ORDER.size() : index;
+    }
+
+    private static String imageUrl(Product product) {
+        try {
+            byte[] fingerprint = MessageDigest.getInstance("SHA-256")
+                    .digest(product.getImageDataUrl().getBytes(StandardCharsets.UTF_8));
+            return "/api/products/" + product.getId() + "/image?v=" + HexFormat.of().formatHex(fingerprint);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is not available.", exception);
+        }
     }
 }
 

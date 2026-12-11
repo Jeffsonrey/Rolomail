@@ -13,7 +13,7 @@ const savedProduct: Product = {
   styleNumber: 'PS-101',
   category: 'TOPS',
   basePrice: 24,
-  imageDataUrl: 'data:image/png;base64,abc',
+  imageUrl: '/api/products/3/image',
   embroideryPlace: 'FRONT_TOP_LEFT',
   sizes: [{ name: 'M', extraPrice: 0, standardClientPrice: 21.6 }],
   colours: ['Blue'],
@@ -24,11 +24,14 @@ const savedProduct: Product = {
 describe('ProductForm', () => {
   let api: {
     get: ReturnType<typeof vi.fn>;
+    getImage: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
     setActive: ReturnType<typeof vi.fn>;
   };
   let routeId: string | null;
+  let originalCreateObjectURL: PropertyDescriptor | undefined;
+  let originalRevokeObjectURL: PropertyDescriptor | undefined;
 
   function createForm() {
     const fixture = TestBed.createComponent(ProductForm);
@@ -83,12 +86,20 @@ describe('ProductForm', () => {
     routeId = null;
     api = {
       get: vi.fn().mockReturnValue(of(savedProduct)),
+      getImage: vi.fn().mockReturnValue(of(new Blob(['image']))),
       create: vi.fn().mockReturnValue(of(savedProduct)),
       update: vi.fn().mockReturnValue(of(savedProduct)),
       setActive: vi.fn().mockImplementation((_id: number, active: boolean) =>
         of({ ...savedProduct, active }),
       ),
     };
+    originalCreateObjectURL = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+    originalRevokeObjectURL = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: vi.fn().mockReturnValue('blob:product-image'),
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() });
     TestBed.configureTestingModule({
       imports: [ProductForm],
       providers: [
@@ -97,6 +108,19 @@ describe('ProductForm', () => {
         { provide: ProductService, useValue: api },
       ],
     });
+  });
+
+  afterEach(() => {
+    if (originalCreateObjectURL) {
+      Object.defineProperty(URL, 'createObjectURL', originalCreateObjectURL);
+    } else {
+      Reflect.deleteProperty(URL, 'createObjectURL');
+    }
+    if (originalRevokeObjectURL) {
+      Object.defineProperty(URL, 'revokeObjectURL', originalRevokeObjectURL);
+    } else {
+      Reflect.deleteProperty(URL, 'revokeObjectURL');
+    }
   });
 
   it('shows required messages when an empty product is submitted', () => {
@@ -187,12 +211,14 @@ describe('ProductForm', () => {
     submit(fixture);
 
     expect(api.get).toHaveBeenCalledWith(3);
+    expect(fixture.nativeElement.querySelector('.image-preview img')?.getAttribute('src'))
+      .toBe('blob:product-image');
+    expect(api.getImage).toHaveBeenCalledWith(savedProduct.imageUrl);
     expect(api.update).toHaveBeenCalledWith(3, {
       name: 'Updated polo shirt',
       styleNumber: 'PS-101',
       category: 'TOPS',
       basePrice: 24,
-      imageDataUrl: 'data:image/png;base64,abc',
       embroideryPlace: 'FRONT_TOP_LEFT',
       sizes: [
         { name: 'M', extraPrice: 0 },

@@ -1,6 +1,7 @@
 import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Product, ProductInput, ProductService } from './product.service';
@@ -21,6 +22,7 @@ export class ProductForm implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly sizeOptions = [...STANDARD_SIZES];
   protected selectedSizes: string[] = [];
   protected sizePrices: Record<string, string> = {};
@@ -44,6 +46,8 @@ export class ProductForm implements OnInit {
   protected imageError: 'invalid' | 'tooLarge' | null = null;
   protected requestError = false;
   protected active = true;
+  protected imagePreviewUrl = '';
+  protected imageLoadError = false;
   protected changingStatus = false;
   protected statusChangeError = false;
 
@@ -54,6 +58,9 @@ export class ProductForm implements OnInit {
     }
 
     this.productId = Number(id);
+    this.productForm.controls.imageDataUrl.clearValidators();
+    this.productForm.controls.imageDataUrl.updateValueAndValidity();
+    this.destroyRef.onDestroy(() => this.releaseImagePreview());
     this.loading = true;
     this.productsApi.get(this.productId).subscribe({
       next: (product) => {
@@ -63,9 +70,20 @@ export class ProductForm implements OnInit {
           styleNumber: product.styleNumber,
           category: product.category,
           basePrice: String(product.basePrice),
-          imageDataUrl: product.imageDataUrl,
           embroideryPlace: product.embroideryPlace,
           standardDiscount: String(product.standardDiscount),
+        });
+        this.productsApi.getImage(product.imageUrl).pipe(
+          takeUntilDestroyed(this.destroyRef),
+        ).subscribe({
+          next: (image) => {
+            this.setImagePreview(URL.createObjectURL(image));
+            this.changeDetector.markForCheck();
+          },
+          error: () => {
+            this.imageLoadError = true;
+            this.changeDetector.markForCheck();
+          },
         });
         this.setSelectedSizes(product.sizes);
         this.productForm.controls.coloursText.setValue(product.colours.join(', '));
@@ -105,12 +123,14 @@ export class ProductForm implements OnInit {
     }
     if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
       this.imageError = 'invalid';
+      this.setImagePreview('');
       this.productForm.controls.imageDataUrl.setValue('');
       input.value = '';
       return;
     }
     if (file.size > MAX_IMAGE_SIZE) {
       this.imageError = 'tooLarge';
+      this.setImagePreview('');
       this.productForm.controls.imageDataUrl.setValue('');
       input.value = '';
       return;
@@ -122,6 +142,7 @@ export class ProductForm implements OnInit {
     reader.addEventListener('load', () => {
       if (typeof reader.result === 'string') {
         this.productForm.controls.imageDataUrl.setValue(reader.result);
+        this.setImagePreview(reader.result);
         this.productForm.controls.imageDataUrl.markAsTouched();
         this.changeDetector.markForCheck();
       }
@@ -131,6 +152,18 @@ export class ProductForm implements OnInit {
       this.changeDetector.markForCheck();
     });
     reader.readAsDataURL(file);
+  }
+
+  private setImagePreview(imageSource: string): void {
+    this.releaseImagePreview();
+    this.imagePreviewUrl = imageSource;
+    this.imageLoadError = false;
+  }
+
+  private releaseImagePreview(): void {
+    if (this.imagePreviewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(this.imagePreviewUrl);
+    }
   }
 
   protected setActive(input: HTMLInputElement): void {
@@ -219,7 +252,7 @@ export class ProductForm implements OnInit {
       styleNumber: values.styleNumber,
       category: values.category,
       basePrice: Number(values.basePrice),
-      imageDataUrl: values.imageDataUrl,
+      ...(values.imageDataUrl ? { imageDataUrl: values.imageDataUrl } : {}),
       embroideryPlace: values.embroideryPlace,
       standardDiscount: Number(values.standardDiscount),
       sizes: this.selectedSizes.map((name) => ({

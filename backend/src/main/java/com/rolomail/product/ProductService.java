@@ -1,7 +1,9 @@
 package com.rolomail.product;
 
+import java.util.Base64;
 import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -16,8 +18,11 @@ class ProductService {
     }
 
     @Transactional(readOnly = true)
-    List<ProductResponse> findAll() {
-        return products.findAllByOrderByNameAsc().stream().map(ProductResponse::from).toList();
+    List<ProductResponse> findAll(boolean includeInactive) {
+        List<Product> catalog = includeInactive
+                ? products.findAllByOrderByNameAsc()
+                : products.findAllByActiveTrueOrderByNameAsc();
+        return catalog.stream().map(ProductResponse::from).toList();
     }
 
     @Transactional(readOnly = true)
@@ -41,8 +46,17 @@ class ProductService {
     }
 
     @Transactional(readOnly = true)
-    ProductResponse findById(Long id) {
-        return ProductResponse.from(findProduct(id));
+    ProductResponse findById(Long id, boolean includeInactive) {
+        return ProductResponse.from(findVisibleProduct(id, includeInactive));
+    }
+
+    @Transactional(readOnly = true)
+    ProductImage findImage(Long id, boolean includeInactive) {
+        String imageDataUrl = findVisibleProduct(id, includeInactive).getImageDataUrl();
+        int separator = imageDataUrl.indexOf(',');
+        String contentType = imageDataUrl.substring("data:".length(), imageDataUrl.indexOf(';'));
+        byte[] content = Base64.getDecoder().decode(imageDataUrl.substring(separator + 1));
+        return new ProductImage(content, MediaType.parseMediaType(contentType));
     }
 
     @Transactional
@@ -72,6 +86,14 @@ class ProductService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found."));
     }
 
+    private Product findVisibleProduct(Long id, boolean includeInactive) {
+        Product product = findProduct(id);
+        if (!includeInactive && !product.isActive()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found.");
+        }
+        return product;
+    }
+
     private void ensureStyleNumberIsUnique(String styleNumber, Long id) {
         // Ignore case for user-facing duplicates; the database index also protects against concurrent requests.
         boolean exists = id == null
@@ -82,3 +104,5 @@ class ProductService {
         }
     }
 }
+
+record ProductImage(byte[] content, MediaType contentType) {}
