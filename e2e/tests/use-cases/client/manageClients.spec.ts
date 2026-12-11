@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { accounts } from '../../fixtures/accounts';
 import { test, expect } from '../../fixtures/pages';
 
@@ -19,7 +20,7 @@ type TestClient = Record<string, unknown> & {
   geocodingWarning: boolean;
 };
 
-test('Sales Representative adds, searches, updates, and validates a client', async ({ page, loginPage }) => {
+async function mockClientApi(page: Page): Promise<void> {
   const clients: TestClient[] = [];
   let nextId = 1;
   await page.route(/\/api\/clients(?:[/?]|$)/, async (route) => {
@@ -42,6 +43,18 @@ test('Sales Representative adds, searches, updates, and validates a client', asy
       const id = Number(url.pathname.split('/').at(-1));
       const client = clients.find((item) => item.id === id);
       await route.fulfill({ status: client ? 200 : 404, contentType: 'application/json', body: JSON.stringify(client ?? {}) });
+      return;
+    }
+
+    if (request.method() === 'PUT' && url.pathname.endsWith('/price-level')) {
+      const id = Number(url.pathname.split('/').at(-2));
+      const client = clients.find((item) => item.id === id);
+      if (!client) {
+        await route.fulfill({ status: 404, json: { code: 'clientNotFound' } });
+        return;
+      }
+      client.priceLevel = request.postDataJSON().priceLevel;
+      await route.fulfill({ json: client });
       return;
     }
 
@@ -76,7 +89,10 @@ test('Sales Representative adds, searches, updates, and validates a client', asy
     clients[index] = { ...clients[index], ...body } as TestClient;
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(clients[index]) });
   });
+}
 
+test('Sales Representative adds, searches, updates, and validates a client', async ({ page, loginPage }) => {
+  await mockClientApi(page);
   await loginPage.signInAs(accounts.sales);
   await loginPage.assertSignedInAs(accounts.sales);
   await page.goto('/clients/new');
@@ -117,6 +133,53 @@ test('Sales Representative adds, searches, updates, and validates a client', asy
   await page.getByLabel('Approved credit (CAD, optional)').fill('0');
   await page.getByRole('button', { name: 'Save client' }).click();
   await expect(page.getByText('This email is already used by another client.')).toBeVisible();
+});
+
+test('Sales Representative changes the default province and saves a client price level', async ({ page, loginPage }) => {
+  await mockClientApi(page);
+  await loginPage.signInAs(accounts.sales);
+  await loginPage.assertSignedInAs(accounts.sales);
+  await page.goto('/clients/new');
+
+  const province = page.getByLabel('Province or territory');
+  await expect(province).toHaveValue('QC');
+  await province.selectOption('ON');
+  await page.getByLabel('Company name').fill('Ontario Workwear');
+  await page.getByLabel('Contact name').fill('Jordan Lee');
+  await page.getByLabel('Email').fill('jordan@ontarioworkwear.ca');
+  await page.getByLabel('Phone').fill('613-555-0123');
+  await page.getByLabel('Street').fill('100 Main Street');
+  await page.getByLabel('City').fill('Ottawa');
+  await page.getByLabel('Postal code').fill('K1A 0B1');
+  await page.getByLabel('Approved credit (CAD, optional)').fill('1234.50');
+  await page.getByRole('button', { name: 'Save client' }).click();
+  await expect(page).toHaveURL(/\/clients\/\d+\?saved=1$/);
+
+  const priceLevel = page.getByRole('region', { name: 'Price level' });
+  await expect(priceLevel).toContainText('Standard');
+  await priceLevel.getByRole('button', { name: 'Change price level' }).click();
+  const picker = page.getByRole('dialog', { name: 'Price level for Ontario Workwear' });
+  await expect(picker.getByRole('radio', { name: 'Standard' })).toBeChecked();
+  await picker.getByRole('radio', { name: 'Negotiated' }).check();
+  await picker.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(picker).toBeHidden();
+  await expect(priceLevel).toContainText('Negotiated');
+
+  await page.reload();
+  await expect(province).toHaveValue('ON');
+  await expect(priceLevel).toContainText('Negotiated');
+  await page.locator('.back-link').click();
+  const row = page.getByRole('row').filter({ hasText: 'Ontario Workwear' });
+  await expect(row.getByRole('cell', { name: 'Negotiated' })).toBeVisible();
+  await expect(row.getByRole('cell', { name: '$1,234.50' })).toBeVisible();
+
+  await page.getByTestId('language-switch').locator('button[lang="fr"]').click();
+  await expect(page.getByRole('columnheader', { name: 'Crédit approuvé (CAD)' })).toBeVisible();
+  await expect(row.getByRole('cell', { name: 'Négocié' })).toBeVisible();
+  await expect(row.locator('.credit-amount')).toHaveText('1\u00a0234,50\u00a0$');
+  await row.getByRole('link', { name: 'Ouvrir' }).click();
+  await page.getByRole('button', { name: 'Modifier le niveau de prix' }).click();
+  await expect(page.getByRole('dialog', { name: 'Niveau de prix pour Ontario Workwear' })).toBeVisible();
 });
 
 test('Sales Representative sees linked people and the empty state on client pages', async ({ page, loginPage }) => {

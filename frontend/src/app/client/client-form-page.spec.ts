@@ -24,6 +24,18 @@ describe('ClientFormPage', () => {
 
   afterEach(() => http.verify());
 
+  it('selects QC for a new client and loads the saved province for an existing client', async () => {
+    const harness = await RouterTestingHarness.create('/clients/new');
+    const province = () => harness.routeNativeElement!.querySelector<HTMLSelectElement>('#province')!;
+    expect(province().value).toBe('QC');
+
+    await harness.navigateByUrl('/clients/8');
+    http.expectOne('/api/clients/8').flush({ ...client(8), province: 'ON' });
+    http.expectOne('/api/clients/8/users').flush([]);
+    harness.fixture.detectChanges();
+    expect(province().value).toBe('ON');
+  });
+
   it('requires company name and rejects negative approved credit before submitting', async () => {
     const harness = await RouterTestingHarness.create('/clients/new');
     setFields(harness, { companyName: '', approvedCredit: '-1' });

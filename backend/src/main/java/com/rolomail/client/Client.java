@@ -64,6 +64,13 @@ public class Client {
         contactInformation.setClient(this);
     }
 
+    void updatePricing(PriceLevel priceLevel, BigDecimal approvedCredit) {
+        this.priceLevel = priceLevel;
+        if (approvedCredit != null) {
+            this.approvedCredit = approvedCredit;
+        }
+    }
+
     public Long getId() { return id; }
     public String getCompanyName() { return companyName; }
     public String getContactName() { return contactName; }
