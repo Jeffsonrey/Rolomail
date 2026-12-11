@@ -13,7 +13,11 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.MapKeyColumn;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +44,9 @@ public class Product {
 
     @Column(name = "image_data_url", nullable = false, columnDefinition = "text")
     private String imageDataUrl;
+
+    @Column(name = "image_version", nullable = false, length = 64)
+    private String imageVersion;
 
     @Column(name = "embroidery_place", nullable = false, length = 30)
     private String embroideryPlace;
@@ -72,7 +79,10 @@ public class Product {
         styleNumber = request.styleNumber().trim();
         category = request.category();
         basePrice = request.basePrice();
-        imageDataUrl = request.imageDataUrl();
+        if (request.imageDataUrl() != null) {
+            imageDataUrl = request.imageDataUrl();
+            imageVersion = imageVersion(imageDataUrl);
+        }
         embroideryPlace = request.embroideryPlace();
         standardDiscount = request.standardDiscount() == null ? BigDecimal.ZERO : request.standardDiscount();
         sizePrices.clear();
@@ -109,6 +119,10 @@ public class Product {
         return imageDataUrl;
     }
 
+    public String getImageVersion() {
+        return imageVersion;
+    }
+
     public String getEmbroideryPlace() {
         return embroideryPlace;
     }
@@ -134,9 +148,23 @@ public class Product {
         if (extraPrice == null) {
             throw new IllegalArgumentException("The selected size is not available for this product.");
         }
+        return standardClientPrice(basePrice, extraPrice, standardDiscount);
+    }
+
+    static BigDecimal standardClientPrice(BigDecimal basePrice, BigDecimal extraPrice, BigDecimal discount) {
         BigDecimal undiscountedPrice = basePrice.add(extraPrice);
         BigDecimal discountMultiplier = BigDecimal.ONE.subtract(
-                standardDiscount.movePointLeft(2));
+                discount.movePointLeft(2));
         return undiscountedPrice.multiply(discountMultiplier).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private static String imageVersion(String imageDataUrl) {
+        try {
+            byte[] fingerprint = MessageDigest.getInstance("SHA-256")
+                    .digest(imageDataUrl.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(fingerprint);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is not available.", exception);
+        }
     }
 }

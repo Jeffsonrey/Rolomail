@@ -10,7 +10,7 @@ test('creates a product with an image and then updates it', async ({ page, login
     styleNumber: string;
     category: string;
     basePrice: number;
-    imageDataUrl: string;
+    imageUrl: string;
     embroideryPlace: string;
     sizes: { name: string; extraPrice: number }[];
     colours: string[];
@@ -24,11 +24,25 @@ test('creates a product with an image and then updates it', async ({ page, login
       await route.continue();
       return;
     }
-    if (request.method() === 'POST') {
-      product = { id: 1, active: true, ...request.postDataJSON() };
+    if (request.url().includes('/image')) {
+      await route.fulfill({
+        contentType: 'image/png',
+        body: Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jC1sAAAAASUVORK5CYII=',
+          'base64',
+        ),
+      });
+    } else if (request.method() === 'POST') {
+      const { imageDataUrl: _imageDataUrl, ...input } = request.postDataJSON();
+      product = { id: 1, active: true, ...input, imageUrl: '/api/products/1/image?v=1' };
       await route.fulfill({ status: 201, json: product });
     } else if (request.method() === 'PUT') {
-      product = { ...product!, ...request.postDataJSON() };
+      const { imageDataUrl, ...changes } = request.postDataJSON();
+      product = {
+        ...product!,
+        ...changes,
+        ...(imageDataUrl ? { imageUrl: '/api/products/1/image?v=2' } : {}),
+      };
       await route.fulfill({ json: product });
     } else if (request.url().endsWith('/api/products/1')) {
       await route.fulfill({ json: product });
@@ -61,7 +75,11 @@ test('creates a product with an image and then updates it', async ({ page, login
 
   await expect(page.getByRole('heading', { name: 'Catalog' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Polo shirt/ })).toBeVisible();
+  await expect(page.locator('.product-thumbnail')).toBeVisible();
+  await expect(page.locator('.product-thumbnail')).toHaveAttribute('src', /^blob:/);
   await page.getByRole('link', { name: 'Edit', exact: true }).click();
+  await expect(page.locator('.image-preview img')).toBeVisible();
+  await expect(page.locator('.image-preview img')).toHaveAttribute('src', /^blob:/);
   await page.locator('#name').fill('Updated polo shirt');
   await page.locator('[data-size="XL"]').click();
   await page.getByLabel(/Extra price for XL/).fill('4.00');
@@ -117,7 +135,7 @@ test('deactivates and reactivates a product', async ({ page, loginPage }) => {
     styleNumber: 'PS-101',
     category: 'TOPS',
     basePrice: 24,
-    imageDataUrl: 'data:image/png;base64,abc',
+    imageUrl: '/api/products/1/image?v=1',
     embroideryPlace: 'FRONT_TOP_LEFT',
     sizes: [{ name: 'M', extraPrice: 0 }],
     colours: ['Blue'],
@@ -126,6 +144,16 @@ test('deactivates and reactivates a product', async ({ page, loginPage }) => {
   };
 
   await page.route('**/api/products**', async (route) => {
+    if (route.request().url().includes('/image')) {
+      await route.fulfill({
+        contentType: 'image/png',
+        body: Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jC1sAAAAASUVORK5CYII=',
+          'base64',
+        ),
+      });
+      return;
+    }
     if (route.request().method() === 'PATCH') {
       product = { ...product, ...route.request().postDataJSON() };
       await route.fulfill({ json: product });
@@ -147,6 +175,15 @@ test('deactivates and reactivates a product', async ({ page, loginPage }) => {
 });
 
 test('searches and filters products and shows an empty search result', async ({ page, loginPage }) => {
+  await page.route('**/api/products/*/image**', async (route) => {
+    await route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jC1sAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    });
+  });
   await page.route('**/api/products/search**', async (route) => {
     const params = new URL(route.request().url()).searchParams;
     const matches = params.get('name')?.toLowerCase().includes('hood')
@@ -159,7 +196,7 @@ test('searches and filters products and shows an empty search result', async ({ 
         styleNumber: 'HJ-202',
         category: 'OUTERWEAR',
         basePrice: 79,
-        imageDataUrl: 'data:image/png;base64,abc',
+        imageUrl: '/api/products/2/image?v=1',
         embroideryPlace: 'NONE',
         sizes: [],
         colours: [],

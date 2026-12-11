@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { FormGroupDirective, NgControl } from '@angular/forms';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { ProductForm } from './product-form';
 import { Product, ProductService } from './product.service';
 
@@ -13,7 +13,7 @@ const savedProduct: Product = {
   styleNumber: 'PS-101',
   category: 'TOPS',
   basePrice: 24,
-  imageDataUrl: 'data:image/png;base64,abc',
+  imageUrl: '/api/products/3/image',
   embroideryPlace: 'FRONT_TOP_LEFT',
   sizes: [{ name: 'M', extraPrice: 0, standardClientPrice: 21.6 }],
   colours: ['Blue'],
@@ -24,11 +24,14 @@ const savedProduct: Product = {
 describe('ProductForm', () => {
   let api: {
     get: ReturnType<typeof vi.fn>;
+    getImage: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
     setActive: ReturnType<typeof vi.fn>;
   };
   let routeId: string | null;
+  let originalCreateObjectURL: PropertyDescriptor | undefined;
+  let originalRevokeObjectURL: PropertyDescriptor | undefined;
 
   function createForm() {
     const fixture = TestBed.createComponent(ProductForm);
@@ -83,12 +86,20 @@ describe('ProductForm', () => {
     routeId = null;
     api = {
       get: vi.fn().mockReturnValue(of(savedProduct)),
+      getImage: vi.fn().mockReturnValue(of(new Blob(['image']))),
       create: vi.fn().mockReturnValue(of(savedProduct)),
       update: vi.fn().mockReturnValue(of(savedProduct)),
       setActive: vi.fn().mockImplementation((_id: number, active: boolean) =>
         of({ ...savedProduct, active }),
       ),
     };
+    originalCreateObjectURL = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+    originalRevokeObjectURL = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: vi.fn().mockReturnValue('blob:product-image'),
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() });
     TestBed.configureTestingModule({
       imports: [ProductForm],
       providers: [
@@ -97,6 +108,20 @@ describe('ProductForm', () => {
         { provide: ProductService, useValue: api },
       ],
     });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    if (originalCreateObjectURL) {
+      Object.defineProperty(URL, 'createObjectURL', originalCreateObjectURL);
+    } else {
+      Reflect.deleteProperty(URL, 'createObjectURL');
+    }
+    if (originalRevokeObjectURL) {
+      Object.defineProperty(URL, 'revokeObjectURL', originalRevokeObjectURL);
+    } else {
+      Reflect.deleteProperty(URL, 'revokeObjectURL');
+    }
   });
 
   it('shows required messages when an empty product is submitted', () => {
@@ -187,12 +212,14 @@ describe('ProductForm', () => {
     submit(fixture);
 
     expect(api.get).toHaveBeenCalledWith(3);
+    expect(fixture.nativeElement.querySelector('.image-preview img')?.getAttribute('src'))
+      .toBe('blob:product-image');
+    expect(api.getImage).toHaveBeenCalledWith(savedProduct.imageUrl);
     expect(api.update).toHaveBeenCalledWith(3, {
       name: 'Updated polo shirt',
       styleNumber: 'PS-101',
       category: 'TOPS',
       basePrice: 24,
-      imageDataUrl: 'data:image/png;base64,abc',
       embroideryPlace: 'FRONT_TOP_LEFT',
       sizes: [
         { name: 'M', extraPrice: 0 },
@@ -201,6 +228,57 @@ describe('ProductForm', () => {
       colours: ['Blue', 'Red'],
       standardDiscount: 15,
     });
+  });
+
+  it('does not let a late saved-image response replace the newly selected preview', () => {
+    routeId = '3';
+    const savedImageRequest = new Subject<Blob>();
+    api.getImage.mockReturnValue(savedImageRequest);
+    let finishFileRead: (() => void) | undefined;
+    class PendingFileReader {
+      result = 'data:image/png;base64,newimage';
+
+      addEventListener(type: string, listener: EventListenerOrEventListenerObject): void {
+        if (type === 'load' && typeof listener === 'function') {
+          finishFileRead = () => listener(new Event('load'));
+        }
+      }
+
+      readAsDataURL(): void {}
+    }
+    vi.stubGlobal('FileReader', PendingFileReader);
+    const fixture = createForm();
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('#image');
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [new File(['new image'], 'new.png', { type: 'image/png' })],
+    });
+    input.dispatchEvent(new Event('change'));
+
+    savedImageRequest.next(new Blob(['saved image']));
+    finishFileRead!();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.image-preview img')?.getAttribute('src'))
+      .toBe('data:image/png;base64,newimage');
+    vi.unstubAllGlobals();
+  });
+
+  it('restores the saved preview after rejecting an image while editing', () => {
+    routeId = '3';
+    const fixture = createForm();
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('#image');
+
+    for (const file of [
+      new File(['text'], 'shirt.txt', { type: 'text/plain' }),
+      new File([new Uint8Array(1024 * 1024 + 1)], 'large.png', { type: 'image/png' }),
+    ]) {
+      Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+      input.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.image-preview img')?.getAttribute('src'))
+        .toBe('blob:product-image');
+    }
   });
 
   it('shows a localized category and currency for an existing product', () => {

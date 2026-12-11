@@ -11,7 +11,7 @@ public record ProductResponse(
         String styleNumber,
         String category,
         BigDecimal basePrice,
-        String imageDataUrl,
+        String imageUrl,
         String embroideryPlace,
         List<ProductSizeResponse> sizes,
         List<String> colours,
@@ -21,9 +21,9 @@ public record ProductResponse(
     private static final List<String> STANDARD_SIZE_ORDER = List.of("XS", "S", "M", "L", "XL", "2XL", "3XL");
 
     public ProductResponse(Long id, String name, String styleNumber, String category,
-                           BigDecimal basePrice, String imageDataUrl, String embroideryPlace,
+                           BigDecimal basePrice, String imageUrl, String embroideryPlace,
                            boolean active) {
-        this(id, name, styleNumber, category, basePrice, imageDataUrl, embroideryPlace,
+        this(id, name, styleNumber, category, basePrice, imageUrl, embroideryPlace,
                 List.of(), List.of(), BigDecimal.ZERO, active);
     }
 
@@ -34,7 +34,7 @@ public record ProductResponse(
                 product.getStyleNumber(),
                 product.getCategory(),
                 product.getBasePrice(),
-                product.getImageDataUrl(),
+                imageUrl(product.getId(), product.getImageVersion()),
                 product.getEmbroideryPlace(),
                 product.getSizePrices().entrySet().stream()
                         .sorted(Comparator
@@ -56,6 +56,48 @@ public record ProductResponse(
         int index = STANDARD_SIZE_ORDER.indexOf(size);
         return index < 0 ? STANDARD_SIZE_ORDER.size() : index;
     }
+
+    static ProductResponse from(ProductCatalogItem product, List<ProductCatalogSize> sizes, List<String> colours) {
+        List<ProductSizeResponse> sizeResponses = sizes.stream()
+                .sorted(Comparator
+                        .comparingInt((ProductCatalogSize size) -> sizeOrder(size.name()))
+                        .thenComparing(ProductCatalogSize::name))
+                .map(size -> new ProductSizeResponse(
+                        size.name(),
+                        size.extraPrice(),
+                        Product.standardClientPrice(product.basePrice(), size.extraPrice(), product.standardDiscount())))
+                .toList();
+        return new ProductResponse(
+                product.id(),
+                product.name(),
+                product.styleNumber(),
+                product.category(),
+                product.basePrice(),
+                imageUrl(product.id(), product.imageVersion()),
+                product.embroideryPlace(),
+                sizeResponses,
+                colours.stream()
+                        .sorted(String.CASE_INSENSITIVE_ORDER.thenComparing(Comparator.naturalOrder()))
+                        .toList(),
+                product.standardDiscount(),
+                product.active());
+    }
+
+    private static String imageUrl(Long id, String version) {
+        return "/api/products/" + id + "/image?v=" + version;
+    }
 }
 
 record ProductSizeResponse(String name, BigDecimal extraPrice, BigDecimal standardClientPrice) {}
+record ProductCatalogItem(
+        Long id,
+        String name,
+        String styleNumber,
+        String category,
+        BigDecimal basePrice,
+        String imageVersion,
+        String embroideryPlace,
+        BigDecimal standardDiscount,
+        boolean active) {}
+record ProductCatalogSize(Long productId, String name, BigDecimal extraPrice) {}
+record ProductCatalogColour(Long productId, String name) {}
