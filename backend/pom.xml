@@ -164,6 +164,38 @@
                     </execution>
                 </executions>
             </plugin>
+
+            <!-- Mutation testing (ROL-95), not part of "verify": "./mvnw test-compile pitest:mutationCoverage".
+                 Report in target/pit-reports/index.html. Report only: no minimum score yet. -->
+            <plugin>
+                <groupId>org.pitest</groupId>
+                <artifactId>pitest-maven</artifactId>
+                <version>1.30.2</version>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.pitest</groupId>
+                        <artifactId>pitest-junit5-plugin</artifactId>
+                        <version>1.2.3</version>
+                    </dependency>
+                </dependencies>
+                <configuration>
+                    <targetClasses>
+                        <param>com.rolomail.*</param>
+                    </targetClasses>
+                    <targetTests>
+                        <param>com.rolomail.*</param>
+                    </targetTests>
+                    <excludedClasses>
+                        <param>com.rolomail.RoloMailApplication</param>
+                    </excludedClasses>
+                    <outputFormats>
+                        <param>HTML</param>
+                        <param>XML</param>
+                    </outputFormats>
+                    <timestampedReports>false</timestampedReports>
+                    <threads>4</threads>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 </project>
