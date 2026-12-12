@@ -136,6 +136,8 @@
     "products.productAvailability": "Product availability",
     "products.edit": "Edit",
     "products.statusChangeError": "Could not change the product status. Please try again.",
+    "products.noCompanyTitle": "No company linked to your account",
+    "products.noCompanyText": "Contact an administrator to link your account to a company before you order.",
     "products.categoryTops": "Tops",
     "products.categoryBottoms": "Bottoms",
     "products.categoryOuterwear": "Outerwear",
