@@ -34,7 +34,7 @@ public record ProductRequest(
                 message = "Choose a supported image file.")
         String imageDataUrl,
         @NotBlank(message = "Choose an embroidery place.")
-        @Pattern(regexp = "NONE|FRONT_TOP_LEFT|FRONT_TOP_RIGHT|LEFT_SLEEVE|RIGHT_SLEEVE|BACK",
+        @Pattern(regexp = "NONE|FRONT_TOP_LEFT|FRONT_TOP_RIGHT|LEFT_SLEEVE|RIGHT_SLEEVE|BACK|BIG_FRONT|BIG_BACK",
                 message = "Choose an embroidery place.")
         String embroideryPlace,
         @NotEmpty(message = "Add at least one size.")

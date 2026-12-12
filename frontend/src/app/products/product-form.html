@@ -110,6 +110,26 @@
         @if (sizesRequired && submitted) {
           <span class="field-error" role="alert" i18n="@@products.sizesRequired">Add at least one size.</span>
         }
+        <div class="custom-size-row">
+          <input
+            id="custom-size"
+            type="text"
+            maxlength="40"
+            [value]="customSize"
+            i18n-placeholder="@@products.customSizePlaceholder"
+            placeholder="Example: 10 or One size"
+            (input)="updateCustomSize($event)"
+          />
+          <button
+            class="custom-size-button"
+            type="button"
+            i18n="@@products.addCustomSize"
+            (click)="addCustomSize()"
+          >Add size</button>
+        </div>
+        @if (customSizeError) {
+          <span class="field-error" role="alert" i18n="@@products.customSizeInvalid">Enter a size of 40 characters or fewer.</span>
+        }
       </div>
 
       <div class="field">
@@ -152,6 +172,8 @@
           <option value="LEFT_SLEEVE" i18n="@@products.embroideryLeftSleeve">Left sleeve</option>
           <option value="RIGHT_SLEEVE" i18n="@@products.embroideryRightSleeve">Right sleeve</option>
           <option value="BACK" i18n="@@products.embroideryBack">Back</option>
+          <option value="BIG_FRONT" i18n="@@products.embroideryBigFront">Big front</option>
+          <option value="BIG_BACK" i18n="@@products.embroideryBigBack">Big back</option>
         </select>
       </div>
       @for (size of selectedSizes; track size) {

@@ -8,7 +8,7 @@ import { Product, ProductInput, ProductService } from './product.service';
 
 const MAX_IMAGE_SIZE = 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
-const STANDARD_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
+const STANDARD_SIZES = ['One size', 'XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
 
 @Component({
   selector: 'app-product-form',
@@ -27,6 +27,8 @@ export class ProductForm implements OnInit {
   protected readonly sizeOptions = [...STANDARD_SIZES];
   protected selectedSizes: string[] = [];
   protected sizePrices: Record<string, string> = {};
+  protected customSize = '';
+  protected customSizeError = false;
 
   protected readonly productForm = this.formBuilder.nonNullable.group({
     name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(120)]],
@@ -224,6 +226,30 @@ export class ProductForm implements OnInit {
       this.selectedSizes = [...this.selectedSizes, size];
       this.sizePrices = { ...this.sizePrices, [size]: '0' };
     }
+    this.sizesRequired = false;
+  }
+
+  protected updateCustomSize(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.customSize = input.value;
+    this.customSizeError = false;
+  }
+
+  protected addCustomSize(): void {
+    const size = this.customSize.trim();
+    if (!size || size.length > 40) {
+      this.customSizeError = true;
+      return;
+    }
+    if (!this.sizeOptions.includes(size)) {
+      this.sizeOptions.push(size);
+    }
+    if (!this.isSizeSelected(size)) {
+      this.selectedSizes = [...this.selectedSizes, size];
+      this.sizePrices = { ...this.sizePrices, [size]: '0' };
+    }
+    this.customSize = '';
+    this.customSizeError = false;
     this.sizesRequired = false;
   }
 

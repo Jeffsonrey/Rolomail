@@ -170,6 +170,71 @@ describe('ProductForm', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Could not save the product.');
   });
 
+  it('offers and saves Big front for a cap with a one-size custom size', () => {
+    const fixture = createForm();
+    setValue(fixture, '#name', 'Baseball cap');
+    setValue(fixture, '#style-number', 'CAP-101');
+    setValue(fixture, '#category', 'ACCESSORIES');
+    setValue(fixture, '#base-price', '24.00');
+    const capCustomSize: HTMLInputElement = fixture.nativeElement.querySelector('#custom-size');
+    capCustomSize.value = 'One size';
+    capCustomSize.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('.custom-size-button').click();
+    fixture.detectChanges();
+    const capPrice: HTMLInputElement = fixture.nativeElement.querySelector('[data-size-price="One size"]');
+    capPrice.value = '0';
+    capPrice.dispatchEvent(new Event('input', { bubbles: true }));
+    setValue(fixture, '#embroidery-place', 'BIG_FRONT');
+    setValue(fixture, '#colours', 'Black');
+    setValue(fixture, '#standard-discount', '10');
+    setValue(fixture, '#image', 'data:image/png;base64,abc');
+
+    submit(fixture);
+
+    expect(api.create).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Baseball cap',
+      category: 'ACCESSORIES',
+      embroideryPlace: 'BIG_FRONT',
+      sizes: [{ name: 'One size', extraPrice: 0 }],
+    }));
+  });
+
+  it('adds boot size 10 and offers Big back embroidery', () => {
+    const fixture = createForm();
+    const placeOptions: string[] = Array.from(
+      fixture.nativeElement.querySelectorAll('#embroidery-place option'),
+      (option: HTMLOptionElement) => option.textContent?.trim() ?? '',
+    );
+    expect(placeOptions).toContain('Big front');
+    expect(placeOptions).toContain('Big back');
+
+    setValue(fixture, '#name', 'Work boot');
+    setValue(fixture, '#style-number', 'BOOT-101');
+    setValue(fixture, '#category', 'FOOTWEAR');
+    setValue(fixture, '#base-price', '120.00');
+    const bootCustomSize: HTMLInputElement = fixture.nativeElement.querySelector('#custom-size');
+    bootCustomSize.value = '10';
+    bootCustomSize.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('.custom-size-button').click();
+    fixture.detectChanges();
+    const bootPrice: HTMLInputElement = fixture.nativeElement.querySelector('[data-size-price="10"]');
+    bootPrice.value = '0';
+    bootPrice.dispatchEvent(new Event('input', { bubbles: true }));
+    setValue(fixture, '#embroidery-place', 'BIG_BACK');
+    setValue(fixture, '#image', 'data:image/png;base64,abc');
+
+    submit(fixture);
+
+    expect(api.create).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Work boot',
+      category: 'FOOTWEAR',
+      embroideryPlace: 'BIG_BACK',
+      sizes: [{ name: '10', extraPrice: 0 }],
+    }));
+  });
+
   it('saves with the default zero extra price without extra interaction', () => {
     const fixture = createForm();
     setValue(fixture, '#name', 'Polo shirt');
