@@ -13,9 +13,9 @@ async function fakeAccountsApi(page: Page) {
   await page.route('**/api/accounts/companies', (route) =>
     route.fulfill({ json: [{ id: 4, name: 'Acme Construction' }, { id: 7, name: 'Zeta Plumbing' }] }),
   );
-  await page.route('**/api/accounts', async (route) => {
+  await page.route(/\/api\/accounts(\?.*)?$/, async (route) => {
     if (route.request().method() === 'GET') {
-      await route.fulfill({ json: [] });
+      await route.fulfill({ json: { items: [], page: 0, size: 20, totalItems: 0, totalPages: 0 } });
       return;
     }
     const body = route.request().postDataJSON();

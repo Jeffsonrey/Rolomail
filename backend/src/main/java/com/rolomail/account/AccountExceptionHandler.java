@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /** Error codes the Angular form turns into messages, same shape as the product API. */
 @RestControllerAdvice(assignableTypes = AccountController.class)
@@ -55,6 +56,13 @@ class AccountExceptionHandler {
         exception.getBindingResult().getFieldErrors().forEach(error ->
                 fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage()));
         return ResponseEntity.badRequest().body(new ApiError("invalid_request", fieldErrors));
+    }
+
+    /** A filter of the account list with a value it does not know, for example role=OWNER. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ResponseEntity<ApiError> invalidParameter(MethodArgumentTypeMismatchException exception) {
+        return ResponseEntity.badRequest()
+                .body(new ApiError("invalid_request", Map.of(exception.getName(), "Invalid value.")));
     }
 
     record ApiError(String code, Map<String, String> fieldErrors) {}

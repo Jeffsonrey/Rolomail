@@ -129,7 +129,9 @@ class AccountApiTests {
             assertThat(entry.getAction()).isEqualTo("ACCOUNT_CREATED");
             assertThat(entry.getActorId()).isEqualTo(admin.getId());
             assertThat(entry.getActorEmail()).isEqualTo(ADMIN_EMAIL);
-            assertThat(entry.getDetails()).isEqualTo("role=BUSINESS_CLIENT, clientId=" + company.getId());
+            assertThat(entry.getDetails()).isEqualTo("""
+                    [{"field":"role","from":null,"to":"BUSINESS_CLIENT"},{"field":"clientId","from":null,"to":"%d"}]"""
+                    .formatted(company.getId()));
             assertThat(entry.getOccurredAt()).isNotNull();
         });
     }

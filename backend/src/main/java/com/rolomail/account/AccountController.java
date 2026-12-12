@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -41,10 +42,15 @@ class AccountController {
         return accounts.create(request, administrator);
     }
 
+    /** The account list (ROL-49): search by name or email, filter by role and status, one page at a time. */
     @GetMapping
     @PreAuthorize("hasRole('ADMINISTRATOR')")
-    List<AccountResponse> findAll() {
-        return accounts.findAll();
+    AccountPage search(@RequestParam(required = false) String search,
+            @RequestParam(required = false) Role role,
+            @RequestParam(required = false) Boolean active,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return accounts.search(new AccountSearch(search, role, active), page, size);
     }
 
     @GetMapping("/{id}")

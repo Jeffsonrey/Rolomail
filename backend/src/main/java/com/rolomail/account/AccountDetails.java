@@ -1,6 +1,5 @@
 package com.rolomail.account;
 
-import com.rolomail.audit.AuditEntry;
 import java.time.Instant;
 import java.util.List;
 
@@ -8,16 +7,23 @@ import java.util.List;
 public record AccountDetails(Long id, String name, String email, Role role, boolean active, Long clientId,
         String companyName, List<HistoryLine> history) {
 
-    static AccountDetails of(AppUser user, String companyName, List<AuditEntry> entries) {
+    static AccountDetails of(AppUser user, String companyName, List<HistoryLine> history) {
         return new AccountDetails(user.getId(), user.getName(), user.getEmail(), user.getRole(), user.isActive(),
-                user.getClientId(), companyName, entries.stream().map(HistoryLine::of).toList());
+                user.getClientId(), companyName, history);
     }
 
-    /** Who did what and when. The details are kept as written in the audit log. */
-    public record HistoryLine(Instant occurredAt, String actorEmail, String action, String details) {
+    /**
+     * Who did what and when. {@code details} is the text kept in the audit log; {@code changes} is the same thing
+     * split up so the screen can show it in the reader's language (ROL-49). See {@link AccountHistory}.
+     */
+    public record HistoryLine(Instant occurredAt, String actorEmail, String action, String details,
+            List<Change> changes) {
+    }
 
-        static HistoryLine of(AuditEntry entry) {
-            return new HistoryLine(entry.getOccurredAt(), entry.getActorEmail(), entry.getAction(), entry.getDetails());
-        }
+    /**
+     * One changed field: {@code name}, {@code role} (the role code, for example SALES_REPRESENTATIVE) or
+     * {@code company} (the company name). {@code from} is null for a new account or when there was no company.
+     */
+    public record Change(String field, String from, String to) {
     }
 }
