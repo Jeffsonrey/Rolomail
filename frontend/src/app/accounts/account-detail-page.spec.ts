@@ -9,7 +9,10 @@ import { AccountDetailPage } from './account-detail-page';
 const marc: AccountDetails = {
   id: 2, name: 'Marc Tremblay', email: 'marc@rolomail.test', role: 'SALES_REPRESENTATIVE', active: true,
   clientId: null, companyName: null,
-  history: [{ occurredAt: '2026-12-01T15:00:00Z', actorEmail: 'admin@rolomail.test', action: 'ACCOUNT_CREATED', details: 'role=SALES_REPRESENTATIVE' }],
+  history: [{
+    occurredAt: '2026-12-01T15:00:00Z', actorEmail: 'admin@rolomail.test', action: 'ACCOUNT_CREATED',
+    details: 'role=SALES_REPRESENTATIVE', changes: [{ field: 'role', from: null, to: 'SALES_REPRESENTATIVE' }],
+  }],
 };
 
 describe('AccountDetailPage', () => {
@@ -71,10 +74,41 @@ describe('AccountDetailPage', () => {
     expect((fixture.nativeElement.querySelector('#name') as HTMLInputElement).value).toBe('Marc Tremblay');
   });
 
+  it('shows each change in plain words, with role and company names', () => {
+    api.get.mockReturnValue(of({
+      ...marc,
+      history: [
+        ...marc.history,
+        {
+          occurredAt: '2026-12-02T15:00:00Z', actorEmail: 'admin@rolomail.test', action: 'ACCOUNT_UPDATED',
+          details: 'role: SALES_REPRESENTATIVE -> BUSINESS_CLIENT, clientId: null -> 3',
+          changes: [
+            { field: 'role', from: 'SALES_REPRESENTATIVE', to: 'BUSINESS_CLIENT' },
+            { field: 'company', from: null, to: 'Acme Construction' },
+          ],
+        },
+        { occurredAt: '2026-12-03T15:00:00Z', actorEmail: 'admin@rolomail.test', action: 'ACCOUNT_UPDATED', details: 'odd text', changes: [] },
+      ],
+    }));
+    const fixture = render();
+    const lines = Array.from(fixture.nativeElement.querySelectorAll('.history > li') as NodeListOf<HTMLElement>)
+      .map((line) => line.textContent!.replace(/\s+/g, ' '));
+
+    expect(lines[0]).toContain('Role: Sales Representative');
+    expect(lines[0]).not.toContain('→');
+    expect(lines[1]).toContain('Role: Sales Representative → Business Client');
+    expect(lines[1]).toContain('Company: none → Acme Construction');
+    expect(lines[1]).not.toContain('clientId');
+    expect(lines[2]).toContain('odd text');
+  });
+
   it('saves a new name and role and shows the change at once', () => {
     api.update.mockReturnValue(of({
       ...marc, name: 'Marc Tremblay-Roy', role: 'EMBROIDERY_EMPLOYEE',
-      history: [...marc.history, { occurredAt: '2026-12-02T15:00:00Z', actorEmail: 'admin@rolomail.test', action: 'ACCOUNT_UPDATED', details: 'name: Marc Tremblay -> Marc Tremblay-Roy' }],
+      history: [...marc.history, {
+        occurredAt: '2026-12-02T15:00:00Z', actorEmail: 'admin@rolomail.test', action: 'ACCOUNT_UPDATED',
+        details: 'name: Marc Tremblay -> Marc Tremblay-Roy', changes: [{ field: 'name', from: 'Marc Tremblay', to: 'Marc Tremblay-Roy' }],
+      }],
     }));
     const fixture = render();
     fill(fixture, { name: ' Marc Tremblay-Roy ', role: 'EMBROIDERY_EMPLOYEE' });

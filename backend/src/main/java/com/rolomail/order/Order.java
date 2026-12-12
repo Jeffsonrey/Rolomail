@@ -1,0 +1,109 @@
+package com.rolomail.order;
+
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Order aggregate (System Document, UC-17 Place Order with UC-04 Set Needs). It starts as a DRAFT, the needs
+ * sheet of one company, and only the people of that company may see it.
+ */
+@Entity
+@Table(name = "customer_order")
+public class Order {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    /** The company (client of UC-01) the order belongs to. */
+    @Column(name = "client_id", nullable = false)
+    private Long clientId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private OrderStatus status;
+
+    /** The store where the order is picked up; chosen when the order is placed (later ticket). */
+    @Column(name = "pick_up_store_id")
+    private Long pickUpStoreId;
+
+    @Column(name = "created_by", nullable = false)
+    private Long createdBy;
+
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<OrderItem> items = new ArrayList<>();
+
+    protected Order() {
+        // for JPA
+    }
+
+    private Order(Long clientId, Long createdBy) {
+        this.clientId = clientId;
+        this.createdBy = createdBy;
+        this.status = OrderStatus.DRAFT;
+        this.createdAt = Instant.now();
+        this.updatedAt = this.createdAt;
+    }
+
+    /** A new, empty draft of a company, started by one of its Business Client accounts. */
+    static Order draftFor(Long clientId, Long createdBy) {
+        if (clientId == null) {
+            throw new NoCompanyException();
+        }
+        return new Order(clientId, createdBy);
+    }
+
+    /** Only the people of the company see its orders (ROL-26, fourth criterion). */
+    boolean belongsTo(Long companyId) {
+        return clientId.equals(companyId);
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Long getClientId() {
+        return clientId;
+    }
+
+    public OrderStatus getStatus() {
+        return status;
+    }
+
+    public Long getPickUpStoreId() {
+        return pickUpStoreId;
+    }
+
+    public Long getCreatedBy() {
+        return createdBy;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public List<OrderItem> getItems() {
+        return List.copyOf(items);
+    }
+}
