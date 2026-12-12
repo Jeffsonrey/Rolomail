@@ -121,7 +121,13 @@
           <li>
             <strong>{{ actionLabel(line.action) }}</strong>
             <span class="muted">{{ when(line) }} · {{ line.actorEmail }}</span>
-            @if (line.details) {
+            @if (line.changes.length) {
+              <ul class="changes">
+                @for (change of line.changes; track $index) {
+                  <li><span class="change-field">{{ fieldLabel(change.field) }}</span> {{ changeText(line, change) }}</li>
+                }
+              </ul>
+            } @else if (line.details) {
               <code>{{ line.details }}</code>
             }
           </li>

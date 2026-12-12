@@ -27,7 +27,10 @@ describe('App shell', () => {
         { provide: RELOAD_PAGE, useValue: () => {} },
         { provide: AccountService, useValue: accounts },
         { provide: ProductService, useValue: { list: () => of([]), listActive: () => of([]) } },
-        { provide: AccountManagementService, useValue: { companies: () => of([]), list: () => of([]) } },
+        {
+          provide: AccountManagementService,
+          useValue: { companies: () => of([]), list: () => of({ items: [], page: 0, size: 20, totalItems: 0, totalPages: 0 }) },
+        },
       ],
     });
   }

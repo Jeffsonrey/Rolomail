@@ -1,10 +1,15 @@
 package com.rolomail.account;
 
+import com.rolomail.account.AccountDetails.Change;
 import com.rolomail.audit.AuditLog;
+import com.rolomail.client.Client;
 import com.rolomail.client.ClientRepository;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,6 +21,7 @@ class AccountService {
     static final String ACCOUNT_DEACTIVATED = "ACCOUNT_DEACTIVATED";
     static final String ACCOUNT_REACTIVATED = "ACCOUNT_REACTIVATED";
     static final String ACCOUNT = "ACCOUNT";
+    static final int MAX_PAGE_SIZE = 100;
 
     private final AppUserRepository users;
     private final ClientRepository clients;
@@ -42,15 +48,25 @@ class AccountService {
         }
         var user = users.save(new AppUser(request.name().trim(), email, request.role(), true, clientId));
         auth0.create(user.getName(), email).ifPresent(user::linkAuth0Id);
-        var details = "role=" + request.role() + (clientId == null ? "" : ", clientId=" + clientId);
-        audit.record(administrator.id(), administrator.email(), ACCOUNT_CREATED, ACCOUNT, user.getId(), details);
+        var changes = new ArrayList<Change>();
+        changes.add(new Change(AccountHistory.ROLE, null, request.role().name()));
+        if (clientId != null) {
+            changes.add(new Change(AccountHistory.CLIENT_ID, null, clientId.toString()));
+        }
+        audit.record(administrator.id(), administrator.email(), ACCOUNT_CREATED, ACCOUNT, user.getId(),
+                AccountHistory.write(changes));
         return AccountResponse.of(user);
     }
 
-    /** Every account, active or not, by name: deactivated people stay listed so their history can be read. */
+    /**
+     * One page of the accounts that match the filters, by name (ROL-49). Deactivated people stay listed unless the
+     * status filter leaves them out, so their history can still be read. {@code page} starts at 0; {@code size} is
+     * kept between 1 and {@value #MAX_PAGE_SIZE}.
+     */
     @Transactional(readOnly = true)
-    List<AccountResponse> findAll() {
-        return users.findAllByOrderByNameAscIdAsc().stream().map(AccountResponse::of).toList();
+    AccountPage search(AccountSearch filters, int page, int size) {
+        var request = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE), Sort.by("name", "id"));
+        return AccountPage.of(users.findAll(filters.toSpecification(), request));
     }
 
     @Transactional(readOnly = true)
@@ -70,20 +86,20 @@ class AccountService {
         if (user.getId().equals(administrator.id()) && request.role() != user.getRole()) {
             throw new OwnAccountException();
         }
-        var changes = new ArrayList<String>();
+        var changes = new ArrayList<Change>();
         if (!name.equals(user.getName())) {
-            changes.add("name: " + user.getName() + " -> " + name);
+            changes.add(new Change(AccountHistory.NAME, user.getName(), name));
         }
         if (request.role() != user.getRole()) {
-            changes.add("role: " + user.getRole() + " -> " + request.role());
+            changes.add(new Change(AccountHistory.ROLE, user.getRole().name(), request.role().name()));
         }
         if (!Objects.equals(clientId, user.getClientId())) {
-            changes.add("clientId: " + user.getClientId() + " -> " + clientId);
+            changes.add(new Change(AccountHistory.CLIENT_ID, idText(user.getClientId()), idText(clientId)));
         }
         if (!changes.isEmpty()) {
             user.update(name, request.role(), clientId);
             audit.record(administrator.id(), administrator.email(), ACCOUNT_UPDATED, ACCOUNT, user.getId(),
-                    String.join(", ", changes));
+                    AccountHistory.write(changes));
         }
         return details(user);
     }
@@ -125,6 +141,10 @@ class AccountService {
         return clientId;
     }
 
+    private static String idText(Long id) {
+        return id == null ? null : id.toString();
+    }
+
     private AppUser find(Long id) {
         return users.findById(id).orElseThrow(AccountNotFoundException::new);
     }
@@ -132,6 +152,8 @@ class AccountService {
     private AccountDetails details(AppUser user) {
         var companyName = user.getClientId() == null ? null
                 : clients.findById(user.getClientId()).map(client -> client.getCompanyName()).orElse(null);
-        return AccountDetails.of(user, companyName, audit.historyOf(ACCOUNT, user.getId()));
+        var history = AccountHistory.lines(audit.historyOf(ACCOUNT, user.getId()), ids -> clients.findAllById(ids)
+                .stream().collect(Collectors.toMap(Client::getId, Client::getCompanyName)));
+        return AccountDetails.of(user, companyName, history);
     }
 }

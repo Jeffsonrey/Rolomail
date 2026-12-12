@@ -7,12 +7,16 @@ export type TestAccount = {
   home: string;
   firstName: string;
   active: boolean;
+  /** The company of a Business Client (ROL-26), as GET /api/me returns it. */
+  companyId?: number | null;
+  companyName?: string | null;
 };
 
 export const accounts = {
   client: {
     name: 'Julie Tremblay', firstName: 'Julie', email: 'client@rolomail.test',
     role: 'BUSINESS_CLIENT', roleLabel: 'Business Client', home: '/business-client', active: true,
+    companyId: 1, companyName: 'ABC Construction',
   },
   sales: {
     name: 'Marc Tremblay', firstName: 'Marc', email: 'sales@rolomail.test',

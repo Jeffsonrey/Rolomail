@@ -8,7 +8,11 @@ import AccountPage from '../../page-objects/account.page';
 
 type FakeAccount = {
   id: number; name: string; email: string; role: string; active: boolean; clientId: number | null;
-  companyName: string | null; history: Array<{ occurredAt: string; actorEmail: string; action: string; details: string | null }>;
+  companyName: string | null;
+  history: Array<{
+    occurredAt: string; actorEmail: string; action: string; details: string | null;
+    changes: Array<{ field: string; from: string | null; to: string | null }>;
+  }>;
 };
 
 /** A small fake of /api/accounts that keeps one account and its history. */
@@ -16,17 +20,24 @@ async function fakeAccountsApi(page: Page) {
   const marc: FakeAccount = {
     id: 2, name: accounts.sales.name, email: accounts.sales.email, role: accounts.sales.role, active: true,
     clientId: null, companyName: null,
-    history: [{ occurredAt: '2026-12-01T15:00:00Z', actorEmail: accounts.admin.email, action: 'ACCOUNT_CREATED', details: 'role=SALES_REPRESENTATIVE' }],
+    history: [{
+      occurredAt: '2026-12-01T15:00:00Z', actorEmail: accounts.admin.email, action: 'ACCOUNT_CREATED',
+      details: 'role=SALES_REPRESENTATIVE', changes: [{ field: 'role', from: null, to: 'SALES_REPRESENTATIVE' }],
+    }],
   };
-  const record = (action: string, details: string | null) =>
-    marc.history.push({ occurredAt: new Date().toISOString(), actorEmail: accounts.admin.email, action, details });
+  const record = (action: string, details: string | null, changes: FakeAccount['history'][number]['changes'] = []) =>
+    marc.history.push({ occurredAt: new Date().toISOString(), actorEmail: accounts.admin.email, action, details, changes });
 
   await page.route('**/api/accounts/companies', (route) => route.fulfill({ json: [] }));
-  await page.route('**/api/accounts', (route) => route.fulfill({ json: [marc] }));
+  await page.route(/\/api\/accounts(\?.*)?$/, (route) =>
+    route.fulfill({ json: { items: [marc], page: 0, size: 20, totalItems: 1, totalPages: 1 } }));
   await page.route('**/api/accounts/2', async (route) => {
     if (route.request().method() === 'PUT') {
       const body = route.request().postDataJSON();
-      record('ACCOUNT_UPDATED', `name: ${marc.name} -> ${body.name}, role: ${marc.role} -> ${body.role}`);
+      record('ACCOUNT_UPDATED', `name: ${marc.name} -> ${body.name}, role: ${marc.role} -> ${body.role}`, [
+        { field: 'name', from: marc.name, to: body.name },
+        { field: 'role', from: marc.role, to: body.role },
+      ]);
       Object.assign(marc, { name: body.name, role: body.role });
     }
     await route.fulfill({ json: marc });
