@@ -188,7 +188,7 @@ jobs:
           cache: maven
       # All tests, the Testcontainers ones included. Report only: no minimum score yet.
       - if: steps.changes.outputs.backend == 'true'
-        run: ./mvnw -B test-compile pitest:mutationCoverage -Dpit.threads=2
+        run: ./mvnw -B test-compile pitest:mutationCoverage
       - name: Mutation summary
         id: summary
         if: always() && steps.changes.outputs.backend == 'true'

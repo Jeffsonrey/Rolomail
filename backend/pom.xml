@@ -195,7 +195,7 @@
                         <param>XML</param>
                     </outputFormats>
                     <timestampedReports>false</timestampedReports>
-                    <!-- The CI runner has 2 CPUs: the CI passes -Dpit.threads=2. -->
+                    <!-- 4 threads, also on the 2-CPU CI runner: the tests often wait on the database, and 2 threads were slower. -->
                     <threads>${pit.threads}</threads>
                 </configuration>
             </plugin>
