@@ -135,6 +135,17 @@ cd e2e && npm install && npx playwright install && npx playwright test
 
 Backend and frontend builds fail under 80% line coverage. The backend tests need Docker running (Testcontainers starts a PostgreSQL).
 
+### Quality reports
+
+Every CI run (pull request and push to `main`) puts the numbers in its **Summary** tab, gathered in the "Quality numbers" table, and the full reports in its **Artifacts**. They report only: a low score does not fail the run.
+
+| Report | In the CI | Run it locally |
+| --- | --- | --- |
+| Code quality (quality gate) | SonarQube Cloud dashboard, linked from the summary and shown on the pull request | - |
+| Accessibility | axe table in the e2e job (all pages in `e2e/tests/accessibility/audited-pages.ts`), artifact `accessibility-axe`; Lighthouse for the public pages, artifact `accessibility-lighthouse` | `cd e2e && npx playwright test tests/accessibility --project="Desktop Chrome" && node scripts/a11y-summary.mjs` |
+| Backend mutation score (PIT) | artifact `backend-mutation` | `cd backend && ./mvnw test-compile pitest:mutationCoverage`, then `target/pit-reports/index.html` |
+| Frontend mutation score (Stryker) | artifact `frontend-mutation` | `cd frontend && npm run test:mutation`, then `reports/mutation/mutation.html` |
+
 ### Translations
 
 Add `i18n="@@area.key"` to any text, run `npm run extract-i18n` in `frontend/` to update `src/locale/messages.json`, then add the French text with the same key to `public/i18n/fr.json`. A unit test fails if a French key is missing.
