@@ -1,8 +1,9 @@
 package com.rolomail.client;
 
-import com.rolomail.product.ProductRepository;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -12,12 +13,10 @@ import org.springframework.transaction.annotation.Transactional;
 class ClientPricingService {
 
     private final ClientRepository clients;
-    private final ProductRepository products;
     private final JdbcTemplate jdbc;
 
-    ClientPricingService(ClientRepository clients, ProductRepository products, JdbcTemplate jdbc) {
+    ClientPricingService(ClientRepository clients, JdbcTemplate jdbc) {
         this.clients = clients;
-        this.products = products;
         this.jdbc = jdbc;
     }
 
@@ -35,11 +34,11 @@ class ClientPricingService {
             throw new PricingException(HttpStatus.CONFLICT, "negotiatedPriceLevelRequired", Map.of());
         }
 
-        List<Long> productIds = prices.stream().map(NegotiatedPricesRequest.Price::productId).distinct().toList();
+        Set<Long> productIds = prices.stream().map(NegotiatedPricesRequest.Price::productId).collect(Collectors.toSet());
         if (productIds.size() != prices.size()) {
             throw new PricingException(HttpStatus.BAD_REQUEST, "validationFailed", Map.of("prices", "duplicateProduct"));
         }
-        if (!productIds.isEmpty() && products.countByIdIn(productIds) != productIds.size()) {
+        if (!productIds.isEmpty() && clients.countExistingPricingProducts(productIds) != productIds.size()) {
             throw new PricingException(HttpStatus.NOT_FOUND, "productNotFound", Map.of());
         }
 

@@ -2,11 +2,13 @@ package com.rolomail.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.rolomail.product.ProductRepository;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
@@ -19,9 +21,8 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 class ClientPricingServiceTests {
 
     private final ClientRepository clients = mock(ClientRepository.class);
-    private final ProductRepository products = mock(ProductRepository.class);
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
-    private final ClientPricingService pricing = new ClientPricingService(clients, products, jdbc);
+    private final ClientPricingService pricing = new ClientPricingService(clients, jdbc);
 
     @Test
     void pricingSelectionDefaultsToStandardAndPreservesExistingCreditWhenOmitted() {
@@ -43,7 +44,8 @@ class ClientPricingServiceTests {
 
         assertThatThrownBy(() -> pricing.replaceNegotiatedPrices(3L, prices))
                 .isInstanceOf(PricingException.class).hasMessage("negotiatedPriceLevelRequired");
-        verifyNoInteractions(products, jdbc);
+        verify(clients, never()).countExistingPricingProducts(anySet());
+        verifyNoInteractions(jdbc);
     }
 
     @Test
