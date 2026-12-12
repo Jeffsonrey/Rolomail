@@ -21,6 +21,8 @@
         <java.version>21</java.version>
         <!-- Build fails if line coverage drops under this ratio (rubric: 80% = 3 points, 90% = 5 points). -->
         <jacoco.line.minimum>0.80</jacoco.line.minimum>
+        <!-- PIT mutation testing (ROL-95): parallel test runs -->
+        <pit.threads>4</pit.threads>
     </properties>
 
     <dependencies>
@@ -193,7 +195,8 @@
                         <param>XML</param>
                     </outputFormats>
                     <timestampedReports>false</timestampedReports>
-                    <threads>4</threads>
+                    <!-- The CI runner has 2 CPUs: the CI passes -Dpit.threads=2. -->
+                    <threads>${pit.threads}</threads>
                 </configuration>
             </plugin>
         </plugins>

@@ -161,22 +161,37 @@ jobs:
     name: Mutation testing, backend (PIT)
     runs-on: ubuntu-latest
     outputs:
-      score: ${{ steps.summary.outputs.score }}
+      score: ${{ steps.summary.outputs.score || steps.changes.outputs.score }}
     defaults:
       run:
         working-directory: backend
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # the pull request's merge commit and main, to see what the pull request changes
+      # PIT takes about 13 minutes on the 2-CPU runner and has no free incremental mode, so a pull request
+      # runs it only when it changes backend/. A push to main always runs it.
+      - name: Check for backend changes
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" != pull_request ] || ! git diff --quiet HEAD^1 HEAD -- .; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "### Backend mutation score (PIT): skipped, this pull request changes nothing in backend/" >> "$GITHUB_STEP_SUMMARY"
+            echo "score=skipped (no backend change)" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-java@v6
+        if: steps.changes.outputs.backend == 'true'
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
       # All tests, the Testcontainers ones included. Report only: no minimum score yet.
-      - run: ./mvnw -B test-compile pitest:mutationCoverage
+      - if: steps.changes.outputs.backend == 'true'
+        run: ./mvnw -B test-compile pitest:mutationCoverage -Dpit.threads=2
       - name: Mutation summary
         id: summary
-        if: always()
+        if: always() && steps.changes.outputs.backend == 'true'
         run: |
           f=target/pit-reports/mutations.xml
           if [ -f "$f" ]; then
@@ -187,7 +202,7 @@ jobs:
             echo "score=${score}%" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && steps.changes.outputs.backend == 'true'
         with:
           name: backend-mutation
           path: backend/target/pit-reports/
