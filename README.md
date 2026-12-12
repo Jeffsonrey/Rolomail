@@ -138,6 +138,7 @@ Backend and frontend builds fail under 80% line coverage. The backend tests need
 ### Quality reports
 
 Every CI run (pull request and push to `main`) puts the numbers in its **Summary** tab, gathered in the "Quality numbers" table, and the full reports in its **Artifacts**. They report only: a low score does not fail the run.
+On a pull request the mutation tests only cover what changed; the full mutation scores come from the run on `main`, or from **Actions → CI → Run workflow** for a full run at any time.
 
 | Report | In the CI | Run it locally |
 | --- | --- | --- |

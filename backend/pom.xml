@@ -21,8 +21,6 @@
         <java.version>21</java.version>
         <!-- Build fails if line coverage drops under this ratio (rubric: 80% = 3 points, 90% = 5 points). -->
         <jacoco.line.minimum>0.80</jacoco.line.minimum>
-        <!-- PIT mutation testing (ROL-95): parallel test runs -->
-        <pit.threads>4</pit.threads>
     </properties>
 
     <dependencies>
@@ -180,13 +178,9 @@
                         <version>1.2.3</version>
                     </dependency>
                 </dependencies>
+                <!-- Mutates every class of com.rolomail by default (PIT uses the groupId). The CI narrows it on pull
+                     requests to the changed classes with -DtargetClasses=..., so it is not set here. -->
                 <configuration>
-                    <targetClasses>
-                        <param>com.rolomail.*</param>
-                    </targetClasses>
-                    <targetTests>
-                        <param>com.rolomail.*</param>
-                    </targetTests>
                     <excludedClasses>
                         <param>com.rolomail.RoloMailApplication</param>
                     </excludedClasses>
@@ -195,8 +189,7 @@
                         <param>XML</param>
                     </outputFormats>
                     <timestampedReports>false</timestampedReports>
-                    <!-- 4 threads, also on the 2-CPU CI runner: the tests often wait on the database, and 2 threads were slower. -->
-                    <threads>${pit.threads}</threads>
+                    <threads>4</threads>
                 </configuration>
             </plugin>
         </plugins>
