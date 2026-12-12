@@ -279,6 +279,18 @@
     "accounts.historyCreated": "Account created",
     "accounts.historyUpdated": "Account updated",
     "accounts.historyDeactivated": "Account deactivated",
-    "accounts.historyReactivated": "Account reactivated"
+    "accounts.historyReactivated": "Account reactivated",
+    "clients.pricesLoading": "Loading negotiated prices…",
+    "clients.pricesLoadError": "Negotiated prices could not be loaded.",
+    "clients.pricesRetry": "Try again",
+    "clients.pricesSaved": "Negotiated prices saved.",
+    "clients.noNegotiatedPrices": "No negotiated prices. Products use the normal price.",
+    "clients.editNegotiatedPrices": "Edit negotiated prices",
+    "clients.negotiatedPricesHelp": "Set the price this client pays for each product. Leave a price blank to use the normal price.",
+    "clients.pricesSaveError": "Negotiated prices could not be saved. Your changes are still here. Please try again.",
+    "clients.normalPrice": "normal {$INTERPOLATION}",
+    "clients.negotiatedPricesTitle": "Negotiated prices for {$companyName}",
+    "clients.priceNonNegative": "Price cannot be below 0.",
+    "clients.invalidNegotiatedPrice": "Enter a price up to 99,999,999.99 with up to two decimal places."
   }
 }

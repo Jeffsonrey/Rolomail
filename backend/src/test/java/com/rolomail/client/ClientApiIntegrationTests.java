@@ -253,6 +253,11 @@ class ClientApiIntegrationTests {
         performAsSales(pricingRequest(id, "price-level", "{\"priceLevel\":\"NEGOTIATED\"}"))
                 .andExpect(status().isOk());
         performAsSales(pricingRequest(id, "negotiated-prices", initial)).andExpect(status().isNoContent());
+        performAsSales(get("/api/clients/{id}/negotiated-prices", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].productId").value(first))
+                .andExpect(jsonPath("$[0].amount").value(25.50))
+                .andExpect(jsonPath("$[1].productId").value(second));
 
         String negative = "{\"prices\":[{\"productId\":%d,\"amount\":0},{\"productId\":%d,\"amount\":-0.001}]}"
                 .formatted(first, second);
@@ -277,6 +282,18 @@ class ClientApiIntegrationTests {
         performAsSales(pricingRequest(id, "negotiated-prices", replacement)).andExpect(status().isNoContent());
         performAsSales(pricingRequest(id, "negotiated-prices", replacement)).andExpect(status().isNoContent());
         assertThat(storedPrices(id)).containsExactly(new BigDecimal("0.00"));
+        performAsSales(get("/api/clients/{id}/negotiated-prices", id))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].amount").value(0));
+        performAsSales(get("/api/clients/{id}/negotiated-prices", Long.MAX_VALUE))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/clients/{id}/negotiated-prices", id))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/clients/{id}/negotiated-prices", id).with(user("client").roles("BUSINESS_CLIENT")))
+                .andExpect(status().isForbidden());
+        performAsSales(pricingRequest(id, "negotiated-prices", "{\"prices\":[]}"))
+                .andExpect(status().isNoContent());
+        performAsSales(get("/api/clients/{id}/negotiated-prices", id))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         performAsSales(pricingRequest(Long.MAX_VALUE, "negotiated-prices", replacement))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("clientNotFound"));

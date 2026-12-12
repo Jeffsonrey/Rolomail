@@ -119,6 +119,9 @@
         </div>
       </dialog>
     }
+    @if (priceLevel === 'NEGOTIATED' && clientId !== null) {
+      <app-negotiated-price-editor [clientId]="clientId" [companyName]="savedCompanyName" />
+    }
   </section>
   @if (!isNew) {
     <section class="panel company-people" aria-labelledby="company-people-heading">
