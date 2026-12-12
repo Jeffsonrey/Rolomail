@@ -1,0 +1,22 @@
+{
+  "ci": {
+    "collect": {
+      "staticDistDir": "./dist/frontend/browser",
+      "isSinglePageApplication": true,
+      "url": [
+        "http://localhost/login",
+        "http://localhost/request-account",
+        "http://localhost/forgot-password"
+      ],
+      "numberOfRuns": 1,
+      "settings": {
+        "onlyCategories": ["accessibility"],
+        "chromeFlags": "--headless=new --no-sandbox"
+      }
+    },
+    "upload": {
+      "target": "filesystem",
+      "outputDir": "./reports/lighthouse"
+    }
+  }
+}
