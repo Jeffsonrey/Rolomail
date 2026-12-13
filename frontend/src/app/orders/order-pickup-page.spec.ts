@@ -93,7 +93,7 @@ describe('OrderPickupPage', () => {
     expect(choosePickUpStore).toHaveBeenCalledWith(12, 4);
     const saved = element.querySelector('[data-testid="store-saved"]');
     expect(saved?.textContent).toContain('Pick-up store saved: L’Équipeur Brossard.');
-    expect(saved?.textContent).toContain('Your order is not placed yet.');
+    expect(saved?.textContent).toContain('Brossard. Your order is not placed yet.');
     expect(element.querySelector('[data-testid="order-error"]')).toBeNull();
   });
 
