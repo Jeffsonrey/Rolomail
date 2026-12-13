@@ -133,6 +133,38 @@ class ClientApiIntegrationTests {
     }
 
     @Test
+    void savesCoordinatesOnRetryWithoutChangingTheUnitAddress() throws Exception {
+        when(geocodingClient.findCoordinates(any())).thenAnswer(invocation -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            return Optional.empty();
+        });
+        String street = "825 rue Saint-Laurent Ouest, local 71";
+        String body = request("Retry Company", "retry@example.ca", null, street);
+        String response = performAsSales(post("/api/clients").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.street").value(street))
+                .andExpect(jsonPath("$.geocodingWarning").value(true))
+                .andReturn().getResponse().getContentAsString();
+        long id = objectMapper.readTree(response).get("id").asLong();
+        when(geocodingClient.findCoordinates(any())).thenAnswer(invocation -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            return Optional.of(new Coordinates(new BigDecimal("45.5"), new BigDecimal("-73.5")));
+        });
+
+        performAsSales(put("/api/clients/{id}", id).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.street").value(street))
+                .andExpect(jsonPath("$.latitude").value(45.5))
+                .andExpect(jsonPath("$.longitude").value(-73.5))
+                .andExpect(jsonPath("$.geocodingWarning").value(false));
+        performAsSales(get("/api/clients/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.street").value(street))
+                .andExpect(jsonPath("$.latitude").value(45.5))
+                .andExpect(jsonPath("$.longitude").value(-73.5));
+    }
+
+    @Test
     void geocodesChangedAddressesAgainAndWarnsIfTheNewAddressCannotBeFound() throws Exception {
         when(geocodingClient.findCoordinates(any())).thenAnswer(invocation -> {
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();

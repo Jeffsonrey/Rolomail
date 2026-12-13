@@ -66,7 +66,7 @@ public class ClientService {
         ContactInformation previous = findClient(id).getContactInformation();
         ContactInformation requested = contactInformation(request);
         ensureEmailIsUnique(requested.getEmail(), id);
-        if (sameAddress(previous, requested)) {
+        if (sameAddress(previous, requested) && hasCoordinates(previous)) {
             setAddress(requested, requested, previous.getLatitude(), previous.getLongitude());
         } else {
             geocode(requested);
@@ -75,7 +75,7 @@ public class ClientService {
         return transaction.execute(status -> {
             Client client = findClient(id);
             ContactInformation current = client.getContactInformation();
-            if (!sameAddress(current, requested) || current.getLatitude() == null) {
+            if (!sameAddress(current, requested) || !hasCoordinates(current)) {
                 setAddress(current, requested, requested.getLatitude(), requested.getLongitude());
             }
             current.updateEmailAndPhone(requested.getEmail(), requested.getPhoneNumber());
@@ -115,6 +115,10 @@ public class ClientService {
                 && Objects.equals(current.getCity(), requested.getCity())
                 && Objects.equals(current.getProvince(), requested.getProvince())
                 && Objects.equals(current.getPostalCode(), requested.getPostalCode());
+    }
+
+    private boolean hasCoordinates(ContactInformation contact) {
+        return contact.getLatitude() != null && contact.getLongitude() != null;
     }
 
     private void geocode(ContactInformation contact) {

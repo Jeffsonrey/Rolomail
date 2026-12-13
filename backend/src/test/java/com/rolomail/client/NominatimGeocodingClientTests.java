@@ -10,8 +10,12 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import java.net.SocketTimeoutException;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -19,6 +23,55 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 class NominatimGeocodingClientTests {
+
+    @ParameterizedTest
+    @ValueSource(strings = {", local 71", ", suite 71", ", bureau 71", ", app. 71", " local 71",
+            ", LOCAL 71", ", suite #71", ",app.71", ", app 71B", ", bureau B-71", ", suite B"})
+    void omitsUnitFromLookupAndCacheKeyWithoutChangingTheAddress(String unit) {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        String street = "825 rue Saint-Laurent Ouest";
+        server.expect(request -> assertThat(URLDecoder.decode(request.getURI().getRawQuery(), StandardCharsets.UTF_8))
+                        .isEqualTo("q=" + street + ", Longueuil, QC, J4K 2V1, Canada&format=jsonv2&limit=1"))
+                .andRespond(withSuccess("[{\"lat\":\"45.5\",\"lon\":\"-73.5\"}]", MediaType.APPLICATION_JSON));
+        var client = geocoder(builder);
+        var contact = address(street + unit);
+
+        assertThat(client.findCoordinates(contact)).isPresent();
+        assertThat(contact.getStreet()).isEqualTo(street + unit);
+        assertThat(client.findCoordinates(address(street))).isPresent();
+        server.verify();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"100 Main Street", "100 rue du Bureau", "100 Bureau Road", "100 Suite Avenue"})
+    void preservesStreetsWithoutATrailingUnit(String street) {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(request -> assertThat(URLDecoder.decode(request.getURI().getRawQuery(), StandardCharsets.UTF_8))
+                        .startsWith("q=" + street + ", Longueuil"))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+
+        geocoder(builder).findCoordinates(address(street));
+
+        server.verify();
+    }
+
+    @Test
+    void retriesAnUnmatchedAddressInsteadOfCachingTheMiss() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo(containsString("/search?")))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(containsString("/search?")))
+                .andRespond(withSuccess("[{\"lat\":\"45.5\",\"lon\":\"-73.5\"}]", MediaType.APPLICATION_JSON));
+        var client = geocoder(builder);
+        var contact = address("825 rue Saint-Laurent Ouest, local 71");
+
+        assertThat(client.findCoordinates(contact)).isEmpty();
+        assertThat(client.findCoordinates(contact)).isPresent();
+        server.verify();
+    }
 
     @Test
     void looksUpAddressAndCachesSuccessfulCoordinates() {

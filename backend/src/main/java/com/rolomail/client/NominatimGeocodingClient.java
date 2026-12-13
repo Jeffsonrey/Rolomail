@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +22,11 @@ import org.springframework.web.client.RestClientException;
 public class NominatimGeocodingClient implements GeocodingClient {
 
     private static final Logger log = LoggerFactory.getLogger(NominatimGeocodingClient.class);
+    // Strip a trailing unit only from the lookup; keep the client's original street intact.
+    private static final Pattern UNIT_SUFFIX = Pattern.compile(
+            "[\\s,]+(?:local|suite|bureau|app\\.?)\\s*#?\\s*"
+                    + "(?:[\\p{L}\\p{N}-]*\\p{N}[\\p{L}\\p{N}-]*|\\p{L})\\s*$",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private final RestClient restClient;
     private final long minimumIntervalMillis;
     private final ConcurrentHashMap<String, Optional<Coordinates>> cache = new ConcurrentHashMap<>();
@@ -50,7 +56,8 @@ public class NominatimGeocodingClient implements GeocodingClient {
 
     @Override
     public Optional<Coordinates> findCoordinates(ContactInformation contactInformation) {
-        String query = String.join(", ", contactInformation.getStreet(), contactInformation.getCity(),
+        String street = UNIT_SUFFIX.matcher(contactInformation.getStreet()).replaceFirst("").trim();
+        String query = String.join(", ", street, contactInformation.getCity(),
                 contactInformation.getProvince(), contactInformation.getPostalCode(), "Canada");
         String cacheKey = query.toLowerCase(Locale.ROOT);
         Optional<Coordinates> cached = cache.get(cacheKey);
