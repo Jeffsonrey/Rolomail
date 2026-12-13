@@ -21,10 +21,11 @@ describe('ProductService', () => {
     const product = {
       id: 1,
       name: 'Polo shirt',
+      description: null,
       styleNumber: 'PS-101',
       category: 'TOPS',
       basePrice: 24,
-      imageDataUrl: 'data:image/png;base64,abc',
+      imageUrl: '/api/products/1/image',
       embroideryPlace: 'FRONT_TOP_LEFT',
       sizes: [{ name: 'M', extraPrice: 0 }],
       colours: ['Blue'],
@@ -44,9 +45,17 @@ describe('ProductService', () => {
     service.get(1).subscribe((result) => expect(result).toEqual(product));
     http.expectOne({ method: 'GET', url: '/api/products/1' }).flush(product);
 
-    const { id: _id, ...responseInput } = product;
+    service.getImage('/api/products/1/image').subscribe((image) => {
+      expect(image).toBeInstanceOf(Blob);
+      expect(image.size).toBe(5);
+    });
+    http.expectOne({ method: 'GET', url: '/api/products/1/image' })
+      .flush(new Blob(['image'], { type: 'image/png' }));
+
+    const { id: _id, imageUrl: _imageUrl, ...responseInput } = product;
     const input = {
       ...responseInput,
+      imageDataUrl: 'data:image/png;base64,abc',
       sizes: responseInput.sizes.map(({ name, extraPrice }) => ({ name, extraPrice })),
     };
     service.create(input).subscribe((result) => expect(result).toEqual(product));

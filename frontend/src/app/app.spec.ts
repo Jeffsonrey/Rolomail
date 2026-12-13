@@ -27,7 +27,10 @@ describe('App shell', () => {
         { provide: RELOAD_PAGE, useValue: () => {} },
         { provide: AccountService, useValue: accounts },
         { provide: ProductService, useValue: { list: () => of([]), listActive: () => of([]) } },
-        { provide: AccountManagementService, useValue: { companies: () => of([]), list: () => of([]) } },
+        {
+          provide: AccountManagementService,
+          useValue: { companies: () => of([]), list: () => of({ items: [], page: 0, size: 20, totalItems: 0, totalPages: 0 }) },
+        },
       ],
     });
   }
@@ -292,7 +295,15 @@ describe('App shell', () => {
     });
 
     it('opens the catalog for a business client', async () => {
-      expect((await open('/products', CLIENT)).heading).toBe('Catalog');
+      const { heading } = await open('/products', CLIENT);
+      expect(heading).toBe('Catalog');
+      expect(document.title).toBe('Catalog');
+    });
+
+    it('sets a localized title on every routed page', () => {
+      for (const route of routes.filter((candidate) => candidate.loadComponent)) {
+        expect(route.title).toBeTruthy();
+      }
     });
 
     it('lets only the administrator create accounts', async () => {

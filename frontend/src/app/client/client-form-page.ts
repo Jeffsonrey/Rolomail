@@ -3,8 +3,9 @@ import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject, signal } from
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ClientApiError, ClientRequest, CompanyPerson } from './client.model';
+import { ClientApiError, ClientRequest, CompanyPerson, PriceLevel } from './client.model';
 import { ClientService } from './client.service';
+import { NegotiatedPriceEditor } from './negotiated-price-editor';
 
 type ClientForm = {
   companyName: FormControl<string>;
@@ -21,7 +22,7 @@ type ClientForm = {
 
 @Component({
   selector: 'app-client-form-page',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, NegotiatedPriceEditor],
   templateUrl: './client-form-page.html',
   styleUrls: ['./client-page.css', './client-form-page.css'],
 })
@@ -42,7 +43,7 @@ export class ClientFormPage implements OnInit {
     phoneNumber: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(20)] }),
     street: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(150)] }),
     city: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(100)] }),
-    province: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    province: new FormControl('QC', { nonNullable: true, validators: [Validators.required] }),
     postalCode: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.pattern(/^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/)] }),
     description: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(2000)] }),
     approvedCredit: new FormControl('', { nonNullable: true, validators: [Validators.min(0), Validators.pattern(/^\d+([.,]\d{1,2})?$/)] }),
@@ -54,7 +55,12 @@ export class ClientFormPage implements OnInit {
   protected saved = false;
   protected geocodingWarning = false;
   protected formError = '';
-  private clientId: number | null = null;
+  protected priceLevel: PriceLevel = 'STANDARD';
+  protected readonly draftPriceLevel = new FormControl<PriceLevel>('STANDARD', { nonNullable: true });
+  protected pricingError = false;
+  protected savingPriceLevel = false;
+  protected savedCompanyName = '';
+  protected clientId: number | null = null;
   private serverErrors: Partial<Record<keyof ClientForm, string>> = {};
 
   constructor() {
@@ -72,6 +78,8 @@ export class ClientFormPage implements OnInit {
     this.loading = true;
     this.clientService.get(this.clientId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (client) => {
+        this.savedCompanyName = client.companyName;
+        this.priceLevel = client.priceLevel;
         const province = client.province.toUpperCase();
         this.form.patchValue({
           companyName: client.companyName,
@@ -107,6 +115,45 @@ export class ClientFormPage implements OnInit {
     });
   }
 
+  protected get pricingTitle(): string {
+    return $localize`:@@clients.pricingTitle:Price level for ${this.savedCompanyName}:companyName:`;
+  }
+
+  protected openPriceLevel(dialog: HTMLDialogElement): void {
+    this.draftPriceLevel.setValue(this.priceLevel);
+    this.pricingError = false;
+    dialog.showModal();
+  }
+
+  protected cancelPriceLevel(event: Event): void {
+    if (this.savingPriceLevel) event.preventDefault();
+  }
+
+  protected savePriceLevel(dialog: HTMLDialogElement): void {
+    if (this.clientId === null || this.savingPriceLevel) return;
+    this.savingPriceLevel = true;
+    this.pricingError = false;
+    this.saved = false;
+    this.clientService.updatePriceLevel(this.clientId, this.draftPriceLevel.value)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (client) => {
+          this.priceLevel = client.priceLevel;
+          if (!this.form.controls.approvedCredit.dirty) {
+            this.form.controls.approvedCredit.setValue(client.approvedCredit?.toFixed(2) ?? '');
+          }
+          this.savingPriceLevel = false;
+          this.saved = true;
+          dialog.close();
+          this.changeDetector.markForCheck();
+        },
+        error: () => {
+          this.savingPriceLevel = false;
+          this.pricingError = true;
+          this.changeDetector.markForCheck();
+        },
+      });
+  }
+
   protected fieldMessage(field: keyof ClientForm): string {
     const control = this.form.controls[field];
     const serverCode = this.serverErrors[field];
@@ -136,6 +183,7 @@ export class ClientFormPage implements OnInit {
       postalCode: values.postalCode.trim().toUpperCase(),
       description: values.description.trim() || null,
       approvedCredit: credit === '' ? null : Number(credit.replace(',', '.')),
+      ...(this.isNew ? { priceLevel: this.draftPriceLevel.value } : {}),
     };
     const operation = this.clientId === null
       ? this.clientService.create(request)
@@ -143,6 +191,10 @@ export class ClientFormPage implements OnInit {
     operation.subscribe({
       next: (client) => {
         this.clientId = client.id;
+        this.savedCompanyName = client.companyName;
+        this.priceLevel = client.priceLevel;
+        this.form.controls.approvedCredit.setValue(client.approvedCredit?.toFixed(2) ?? '');
+        this.form.controls.approvedCredit.markAsPristine();
         this.isNew = false;
         this.saved = true;
         this.geocodingWarning = client.geocodingWarning;

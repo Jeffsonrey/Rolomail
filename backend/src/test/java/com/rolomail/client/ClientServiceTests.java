@@ -29,6 +29,30 @@ class ClientServiceTests {
             mock(PlatformTransactionManager.class));
 
     @Test
+    void createsNegotiatedClientsWithTheSelectedLevelAndDefaultCredit() {
+        when(geocodingClient.findCoordinates(any())).thenReturn(Optional.empty());
+        when(repository.saveAndFlush(any(Client.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var request = new ClientRequest("Example Company", "Jordan Lee", "contact@example.ca", "450-555-0100",
+                "100 Main Street", "Longueuil", "QC", "J4K 2V1", null, null, PriceLevel.NEGOTIATED);
+        var response = service.create(request);
+
+        assertThat(response.priceLevel()).isEqualTo(PriceLevel.NEGOTIATED);
+        assertThat(response.approvedCredit()).isZero();
+    }
+
+    @Test
+    void keepsStandardAsTheDefaultWhenCreatingAClientWithoutAPriceLevel() {
+        when(geocodingClient.findCoordinates(any())).thenReturn(Optional.empty());
+        when(repository.saveAndFlush(any(Client.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service.create(request());
+
+        assertThat(response.priceLevel()).isEqualTo(PriceLevel.STANDARD);
+        assertThat(response.approvedCredit()).isNull();
+    }
+
+    @Test
     void listsPeopleLinkedToTheClient() {
         var person = new CompanyPerson("Jordan Lee", "jordan@example.ca");
         when(repository.existsById(7L)).thenReturn(true);
@@ -154,6 +178,7 @@ class ClientServiceTests {
                 "Longueuil", "QC", "J4K 2V1", latitude, longitude);
         var client = new Client("Example Company", "Jordan Lee", null, null, contact);
         when(repository.findById(7L)).thenReturn(Optional.of(client));
+        when(repository.findForUpdate(7L)).thenReturn(Optional.of(client));
         when(repository.saveAndFlush(any(Client.class))).thenAnswer(invocation -> invocation.getArgument(0));
         return client;
     }
@@ -168,6 +193,6 @@ class ClientServiceTests {
 
     private ClientRequest request(String street) {
         return new ClientRequest("Example Company", "Jordan Lee", "contact@example.ca", "450-555-0100",
-                street, "Longueuil", "QC", "J4K 2V1", null, null);
+                street, "Longueuil", "QC", "J4K 2V1", null, null, null);
     }
 }

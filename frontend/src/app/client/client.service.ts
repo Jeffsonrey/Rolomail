@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { Client, ClientRequest, CompanyPerson } from './client.model';
+import { Client, ClientRequest, CompanyPerson, NegotiatedPrice, PriceLevel } from './client.model';
 
 @Injectable({ providedIn: 'root' })
 export class ClientService {
@@ -27,5 +27,17 @@ export class ClientService {
 
   update(id: number, request: ClientRequest): Observable<Client> {
     return this.http.put<Client>(`${this.baseUrl}/${id}`, request);
+  }
+
+  updatePriceLevel(id: number, priceLevel: PriceLevel): Observable<Client> {
+    return this.http.put<Client>(`${this.baseUrl}/${id}/price-level`, { priceLevel });
+  }
+
+  getNegotiatedPrices(id: number): Observable<NegotiatedPrice[]> {
+    return this.http.get<NegotiatedPrice[]>(`${this.baseUrl}/${id}/negotiated-prices`);
+  }
+
+  updateNegotiatedPrices(id: number, prices: NegotiatedPrice[]): Observable<void> {
+    return this.http.put<void>(`${this.baseUrl}/${id}/negotiated-prices`, { prices });
   }
 }

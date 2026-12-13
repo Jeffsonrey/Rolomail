@@ -1,0 +1,19 @@
+:host { display: block; width: auto; margin: var(--space-md) 0 0; }
+.price-summary { list-style: none; padding: 0; display: grid; gap: var(--space-sm); }
+.price-summary li { display: flex; justify-content: space-between; gap: var(--space-xl); }
+.price-summary span { overflow-wrap: anywhere; }
+.price-summary strong { white-space: nowrap; }
+.price-editor { width: min(520px, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; color: var(--text-primary); border-radius: 28px; }
+.price-editor::backdrop { background: rgb(28 20 20 / 50%); }
+h2 { margin: 0; font-size: 1.125rem; }
+#negotiated-prices-help { color: var(--text-secondary); line-height: 1.45; }
+fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: var(--space-xl); }
+.field { display: grid; gap: var(--space-sm); }
+label { font-size: .8125rem; font-weight: 600; }
+.field-error { color: var(--text-danger); }
+input[aria-invalid=true] { border-color: var(--text-danger); }
+.picker-actions { display: flex; justify-content: flex-end; gap: var(--space-sm); margin-top: var(--space-xl); }
+.button { border-radius: 999px; }
+.button.primary { color: var(--text-on-accent); background: var(--bg-inverse); }
+.button.secondary { border: 1px solid var(--border-default); background: var(--bg-surface); color: var(--text-primary); }
+.button:disabled { opacity: .65; cursor: wait; }

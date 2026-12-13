@@ -59,6 +59,7 @@ public class ClientService {
         geocode(contact);
         Client client = new Client(clean(request.companyName()), clean(request.contactName()),
                 cleanOptional(request.description()), request.approvedCredit(), contact);
+        client.updatePricing(request.priceLevel() == null ? PriceLevel.STANDARD : request.priceLevel(), null);
         return save(client);
     }
 
@@ -73,7 +74,7 @@ public class ClientService {
         }
 
         return transaction.execute(status -> {
-            Client client = findClient(id);
+            Client client = repository.findForUpdate(id).orElseThrow(() -> new ClientNotFoundException(id));
             ContactInformation current = client.getContactInformation();
             if (!sameAddress(current, requested) || !hasCoordinates(current)) {
                 setAddress(current, requested, requested.getLatitude(), requested.getLongitude());
@@ -81,6 +82,9 @@ public class ClientService {
             current.updateEmailAndPhone(requested.getEmail(), requested.getPhoneNumber());
             client.update(clean(request.companyName()), clean(request.contactName()),
                     cleanOptional(request.description()), request.approvedCredit(), current);
+            if (request.priceLevel() != null) {
+                client.updatePricing(request.priceLevel(), null);
+            }
             return save(client);
         });
     }

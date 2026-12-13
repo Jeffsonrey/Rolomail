@@ -8,10 +8,11 @@ import { Product, ProductService } from './product.service';
 const product: Product = {
   id: 1,
   name: 'Polo shirt',
+  description: 'Soft cotton blend',
   styleNumber: 'PS-101',
   category: 'TOPS',
   basePrice: 24,
-  imageDataUrl: 'data:image/png;base64,abc',
+  imageUrl: '/api/products/1/image',
   embroideryPlace: 'FRONT_TOP_LEFT',
   sizes: [{ name: 'M', extraPrice: 0, standardClientPrice: 21.6 }],
   colours: ['Blue'],
@@ -24,7 +25,11 @@ describe('ProductCatalogPage', () => {
   let listActive: ReturnType<typeof vi.fn>;
   let search: ReturnType<typeof vi.fn>;
   let setActive: ReturnType<typeof vi.fn>;
+  let getImage: ReturnType<typeof vi.fn>;
   let role: 'BUSINESS_CLIENT' | 'SALES_REPRESENTATIVE';
+  let companyId: number | null;
+  let originalCreateObjectURL: PropertyDescriptor | undefined;
+  let originalRevokeObjectURL: PropertyDescriptor | undefined;
 
   function render(): HTMLElement {
     const fixture = TestBed.createComponent(ProductCatalogPage);
@@ -34,9 +39,18 @@ describe('ProductCatalogPage', () => {
 
   beforeEach(() => {
     role = 'SALES_REPRESENTATIVE';
+    companyId = 7;
     list = vi.fn().mockReturnValue(of([]));
     listActive = vi.fn().mockReturnValue(of([]));
     search = vi.fn().mockReturnValue(of([]));
+    getImage = vi.fn().mockReturnValue(of(new Blob(['image'])));
+    originalCreateObjectURL = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+    originalRevokeObjectURL = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: vi.fn().mockReturnValue('blob:product-image'),
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() });
     setActive = vi.fn().mockImplementation((_id: number, active: boolean) =>
       of({ ...product, active }),
     );
@@ -44,10 +58,53 @@ describe('ProductCatalogPage', () => {
       imports: [ProductCatalogPage],
       providers: [
         provideRouter([]),
-        { provide: ProductService, useValue: { list, listActive, search, setActive } },
-        { provide: AccountService, useValue: { account: () => ({ role }) } },
+        { provide: ProductService, useValue: { list, listActive, search, setActive, getImage } },
+        { provide: AccountService, useValue: { account: () => ({ role, companyId }) } },
       ],
     });
+  });
+
+  afterEach(() => {
+    if (originalCreateObjectURL) {
+      Object.defineProperty(URL, 'createObjectURL', originalCreateObjectURL);
+    } else {
+      Reflect.deleteProperty(URL, 'createObjectURL');
+    }
+    if (originalRevokeObjectURL) {
+      Object.defineProperty(URL, 'revokeObjectURL', originalRevokeObjectURL);
+    } else {
+      Reflect.deleteProperty(URL, 'revokeObjectURL');
+    }
+  });
+
+  it('tells a business client without a company to contact an administrator', () => {
+    role = 'BUSINESS_CLIENT';
+    companyId = null;
+    const page = render();
+
+    const banner = page.querySelector('[data-testid="no-company"]');
+    expect(banner?.getAttribute('role')).toBe('alert');
+    expect(banner?.textContent).toContain('No company linked to your account');
+    expect(banner?.textContent).toContain('Contact an administrator');
+    expect(page.querySelector('.catalog-card')).toBeNull();
+    expect(listActive).not.toHaveBeenCalled();
+  });
+
+  it('shows the catalog to a business client linked to a company', () => {
+    role = 'BUSINESS_CLIENT';
+    listActive.mockReturnValue(of([product]));
+    const page = render();
+
+    expect(page.querySelector('[data-testid="no-company"]')).toBeNull();
+    expect(page.textContent).toContain('Polo shirt');
+  });
+
+  it('never shows the company message to a sales representative', () => {
+    companyId = null;
+    const page = render();
+
+    expect(page.querySelector('[data-testid="no-company"]')).toBeNull();
+    expect(search).toHaveBeenCalled();
   });
 
   it('shows an empty state when the catalog has no products', () => {
@@ -55,6 +112,14 @@ describe('ProductCatalogPage', () => {
 
     expect(page.textContent).toContain('Your catalog is empty');
     expect(page.querySelector('a[href="/products/new"]')).not.toBeNull();
+  });
+
+  it('shows a client empty state without the add-product action', () => {
+    role = 'BUSINESS_CLIENT';
+    const page = render();
+
+    expect(page.textContent).toContain('No products available yet');
+    expect(page.querySelector('a[href="/products/new"]')).toBeNull();
   });
 
   it('shows product details and a localized category label', () => {
@@ -65,9 +130,13 @@ describe('ProductCatalogPage', () => {
     expect(page.textContent).toContain('Tops');
     expect(page.textContent).toContain('Search, filter by category or switch availability.');
     expect(page.textContent).toContain('PS-101');
+    expect(page.textContent).toContain('Soft cotton blend');
+    expect(page.querySelector('.product-link')?.textContent).not.toContain('Soft cotton blend');
+    expect(page.querySelector('.product-description')?.textContent).toContain('Soft cotton blend');
     expect(page.textContent).toContain('$24.00');
     expect(page.textContent).not.toContain('$21.60');
-    expect(page.querySelector('img')?.getAttribute('src')).toBe(product.imageDataUrl);
+    expect(page.querySelector('img')?.getAttribute('src')).toBe('blob:product-image');
+    expect(getImage).toHaveBeenCalledWith(product.imageUrl);
   });
 
   it('shows discounted per-size prices and only active products to business clients', () => {
@@ -78,7 +147,7 @@ describe('ProductCatalogPage', () => {
     expect(listActive).toHaveBeenCalledOnce();
     expect(list).not.toHaveBeenCalled();
     expect(page.textContent).toContain('Standard client price by size (CAD)');
-    expect(page.textContent).toContain('M: CA$21.60');
+    expect(page.textContent).toContain('M: $21.60');
     expect(page.textContent).toContain('Products that clients can order.');
     expect(page.textContent).not.toContain('Search, filter by category or switch availability.');
     expect(page.querySelector('a[href="/products/new"]')).toBeNull();
@@ -147,6 +216,20 @@ describe('ProductCatalogPage', () => {
     await vi.waitFor(() => expect(page.textContent).toContain('No product found'));
   });
 
+  it('reuses loaded image URLs when search results contain unchanged products', async () => {
+    search.mockReturnValue(of([product]));
+    const page = render();
+    const imageSource = page.querySelector('img')?.getAttribute('src');
+    const searchInput = page.querySelector<HTMLInputElement>('input[type="search"]')!;
+
+    searchInput.value = 'Polo';
+    searchInput.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(search).toHaveBeenCalledTimes(2));
+
+    expect(getImage).toHaveBeenCalledOnce();
+    expect(page.querySelector('img')?.getAttribute('src')).toBe(imageSource);
+  });
+
   it('offers retry when products cannot be loaded', () => {
     search.mockReturnValue(throwError(() => new Error('offline')));
     const page = render();
@@ -162,6 +245,7 @@ describe('ProductCatalogPage', () => {
 
     const switchInput = page.querySelector<HTMLInputElement>('input[role="switch"]');
     expect(switchInput?.checked).toBe(true);
+    expect(switchInput?.getAttribute('aria-label')).toBe('Availability for Polo shirt');
     switchInput!.checked = false;
     switchInput!.dispatchEvent(new Event('change'));
     expect(setActive).toHaveBeenCalledWith(1, false);

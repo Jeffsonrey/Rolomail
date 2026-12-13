@@ -11,7 +11,7 @@
     @if (productId === null) {
       <p i18n="@@products.formDescription">Enter the product details for your catalog.</p>
     } @else {
-      <p>{{ categoryName(productForm.controls.category.value) }} · {{ productForm.controls.basePrice.value | currency: 'CAD' }}</p>
+      <p>{{ categoryName(productForm.controls.category.value) }} · {{ productForm.controls.basePrice.value | cadCurrency }}</p>
     }
   </div>
   <div class="form-actions">
@@ -40,10 +40,20 @@
           <span class="field-error" role="alert">
             @if (productForm.controls.name.hasError('required') || productForm.controls.name.hasError('pattern')) {
               <span i18n="@@products.nameRequired">Name is required.</span>
+            } @else if (productForm.controls.name.hasError('invalidCharacters')) {
+              <span i18n="@@products.nameInvalidCharacters">Name contains an invalid character.</span>
             } @else {
               <span i18n="@@products.nameTooLong">Name must be 120 characters or fewer.</span>
             }
           </span>
+        }
+      </div>
+
+      <div class="field field-wide">
+        <label for="description" i18n="@@products.description">Description</label>
+        <textarea id="description" rows="4" formControlName="description"></textarea>
+        @if (fieldInvalid('description')) {
+          <span class="field-error" role="alert" i18n="@@products.descriptionTooLong">Maximum 1000 characters.</span>
         }
       </div>
 
@@ -110,11 +120,43 @@
         @if (sizesRequired && submitted) {
           <span class="field-error" role="alert" i18n="@@products.sizesRequired">Add at least one size.</span>
         }
+        <div class="custom-size-row">
+          <input
+            id="custom-size"
+            type="text"
+            maxlength="40"
+            i18n-aria-label="@@products.customSizeLabel"
+            aria-label="Custom size"
+            [value]="customSize"
+            i18n-placeholder="@@products.customSizePlaceholder"
+            placeholder="Example: 10 or One size"
+            (input)="updateCustomSize($event)"
+            (keydown.enter)="$event.preventDefault(); addCustomSize()"
+          />
+          <button
+            class="custom-size-button"
+            type="button"
+            i18n="@@products.addCustomSize"
+            (click)="addCustomSize()"
+          >Add size</button>
+        </div>
+        @if (customSizeError) {
+          <span class="field-error" role="alert" i18n="@@products.customSizeInvalid">Enter a size (40 characters or fewer).</span>
+        }
       </div>
 
       <div class="field">
         <label for="colours" i18n="@@products.coloursTitle">Colours</label>
         <input id="colours" type="text" formControlName="coloursText" i18n-placeholder="@@products.colourPlaceholder" placeholder="Navy, Black, White, Grey, Red" />
+        @if (fieldInvalid('coloursText')) {
+          <span class="field-error" role="alert">
+            @if (productForm.controls.coloursText.hasError('maxlength')) {
+              <span i18n="@@products.coloursTooLong">Maximum 200 characters.</span>
+            } @else if (productForm.controls.coloursText.hasError('colourTooLong')) {
+              <span i18n="@@products.colourTooLong">Each colour must be 40 characters or fewer.</span>
+            }
+          </span>
+        }
       </div>
 
       <div class="field field-wide">
@@ -133,10 +175,14 @@
 
     <aside class="form-card image-card">
       <div class="image-preview">
-        @if (productForm.controls.imageDataUrl.value) {
-          <img [src]="productForm.controls.imageDataUrl.value" alt="" />
+        @if (imagePreviewUrl) {
+          <img [src]="imagePreviewUrl" alt="" />
         } @else {
-          <span i18n="@@products.imagePreview">Product image preview</span>
+          @if (imageLoadError) {
+            <span i18n="@@products.imageLoadError">Could not load the product image.</span>
+          } @else {
+            <span i18n="@@products.imagePreview">Product image preview</span>
+          }
         }
       </div>
       <div class="field">
@@ -148,14 +194,16 @@
           <option value="LEFT_SLEEVE" i18n="@@products.embroideryLeftSleeve">Left sleeve</option>
           <option value="RIGHT_SLEEVE" i18n="@@products.embroideryRightSleeve">Right sleeve</option>
           <option value="BACK" i18n="@@products.embroideryBack">Back</option>
+          <option value="BIG_FRONT" i18n="@@products.embroideryBigFront">Big front</option>
+          <option value="BIG_BACK" i18n="@@products.embroideryBigBack">Big back</option>
         </select>
       </div>
-      @for (size of selectedSizes; track size) {
+      @for (size of selectedSizes; track size; let sizeIndex = $index) {
         <div class="field">
-          <label [for]="'size-price-' + size">
+          <label [for]="'size-price-' + sizeIndex">
             <ng-container i18n="@@products.extraPriceForSize">Extra price for {{ size }} (CAD)</ng-container>
           </label>
-          <input [id]="'size-price-' + size" [attr.data-size-price]="size" type="number" min="0" step="0.01"
+          <input [id]="'size-price-' + sizeIndex" [attr.data-size-price]="size" type="number" min="0" step="0.01"
                  [value]="sizePrice(size)" (input)="updateSizePrice(size, $event)" />
           @if (sizePriceInvalid(size)) {
             <span class="field-error" role="alert" i18n="@@products.extraPriceInvalid">Price cannot be below 0.</span>
@@ -184,8 +232,7 @@
             role="switch"
             [checked]="active"
             [disabled]="changingStatus"
-            i18n-aria-label="@@products.productAvailability"
-            aria-label="Product availability"
+            [attr.aria-label]="availabilityLabel()"
             (change)="setActive($any($event.target))"
           />
           <span class="switch-track" aria-hidden="true"></span>

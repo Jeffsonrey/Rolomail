@@ -6,6 +6,9 @@ export interface Account {
   name: string;
   email: string;
   role: Role;
+  /** The company of a Business Client (ROL-26); null for other roles and for a client not linked yet. */
+  companyId?: number | null;
+  companyName?: string | null;
 }
 
 /** Where each role lands after signing in. */

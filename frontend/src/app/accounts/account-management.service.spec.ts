@@ -27,8 +27,13 @@ describe('AccountManagementService', () => {
   });
 
   it('lists, opens, updates, deactivates and reactivates accounts', () => {
-    service.list().subscribe((accounts) => expect(accounts).toHaveLength(1));
-    http.expectOne({ method: 'GET', url: '/api/accounts' }).flush([{ id: 9 }]);
+    service.list({ search: '', role: '', active: null, page: 0 }).subscribe((found) => expect(found.items).toHaveLength(1));
+    http.expectOne({ method: 'GET', url: '/api/accounts?page=0' })
+      .flush({ items: [{ id: 9 }], page: 0, size: 20, totalItems: 1, totalPages: 1 });
+
+    service.list({ search: ' trem ', role: 'BUSINESS_CLIENT', active: false, page: 2 }).subscribe();
+    http.expectOne({ method: 'GET', url: '/api/accounts?page=2&search=trem&role=BUSINESS_CLIENT&active=false' })
+      .flush({ items: [], page: 2, size: 20, totalItems: 0, totalPages: 0 });
 
     service.get(9).subscribe((account) => expect(account.id).toBe(9));
     http.expectOne({ method: 'GET', url: '/api/accounts/9' }).flush({ id: 9, history: [] });

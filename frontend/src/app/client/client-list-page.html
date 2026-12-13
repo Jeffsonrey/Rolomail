@@ -36,6 +36,7 @@
             <th scope="col" i18n="@@clients.contact">Contact</th>
             <th scope="col" i18n="@@clients.email">Email</th>
             <th scope="col" i18n="@@clients.priceLevel">Price level</th>
+            <th scope="col" i18n="@@clients.approvedCreditColumn">Approved credit (CAD)</th>
             <th scope="col"><span class="visually-hidden" i18n="@@clients.actions">Actions</span></th>
           </tr>
         </thead>
@@ -52,6 +53,7 @@
                   <span i18n="@@clients.negotiated">Negotiated</span>
                 }
               </td>
+              <td class="credit-amount">{{ client.approvedCredit | cadCurrency }}</td>
               <td><a [routerLink]="['/clients', client.id]" i18n="@@clients.open">Open</a></td>
             </tr>
           }

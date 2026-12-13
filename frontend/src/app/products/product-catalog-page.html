@@ -11,6 +11,18 @@
   }
 </section>
 
+@if (hasNoCompany) {
+  <div class="banner" role="alert" data-testid="no-company">
+    <svg class="banner-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 3 2 20h20L12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+      <path d="M12 10v4.5M12 17.2v.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+    </svg>
+    <div>
+      <p class="banner-title" i18n="@@products.noCompanyTitle">No company linked to your account</p>
+      <p i18n="@@products.noCompanyText">Contact an administrator to link your account to a company before you order.</p>
+    </div>
+  </div>
+} @else {
 <section class="catalog-card" aria-label="Product catalog" i18n-aria-label="@@products.catalog">
   @if (isSalesRepresentative) {
     <div class="catalog-filters">
@@ -82,9 +94,14 @@
     </div>
   } @else if (products.length === 0) {
     <div class="empty-state">
-      <h2 i18n="@@products.emptyTitle">Your catalog is empty</h2>
-      <p i18n="@@products.emptyDescription">Add your first product to keep the catalog up to date.</p>
-      <a class="button button-primary" routerLink="/products/new" i18n="@@products.addFirstProduct">Add a product</a>
+      @if (isBusinessClient) {
+        <h2 i18n="@@products.emptyClientTitle">No products available yet</h2>
+        <p i18n="@@products.emptyClientDescription">Products will appear here when they are available.</p>
+      } @else {
+        <h2 i18n="@@products.emptyTitle">Your catalog is empty</h2>
+        <p i18n="@@products.emptyDescription">Add your first product to keep the catalog up to date.</p>
+        <a class="button button-primary" routerLink="/products/new" i18n="@@products.addFirstProduct">Add a product</a>
+      }
     </div>
   } @else {
     <div class="table-scroll">
@@ -111,12 +128,23 @@
               <td>
                 @if (isSalesRepresentative) {
                   <a class="product-link" [routerLink]="['/products', product.id, 'edit']">
-                    <img class="product-thumbnail" [src]="product.imageDataUrl" [alt]="product.name" />
+                    @if (imageLoadErrors[product.id]) {
+                      <span i18n="@@products.imageLoadError">Could not load the product image.</span>
+                    } @else {
+                      <img class="product-thumbnail" [src]="imageSources[product.id] || null" [alt]="product.name" />
+                    }
                     <span>{{ product.name }}</span>
                   </a>
                 } @else {
-                  <img class="product-thumbnail" [src]="product.imageDataUrl" [alt]="product.name" />
+                  @if (imageLoadErrors[product.id]) {
+                    <span i18n="@@products.imageLoadError">Could not load the product image.</span>
+                  } @else {
+                    <img class="product-thumbnail" [src]="imageSources[product.id] || null" [alt]="product.name" />
+                  }
                   <span>{{ product.name }}</span>
+                }
+                @if (product.description) {
+                  <small class="product-description">{{ product.description }}</small>
                 }
               </td>
               <td>{{ categoryName(product.category) }}</td>
@@ -124,13 +152,13 @@
                 @if (isBusinessClient) {
                   <span class="size-prices">
                     @for (size of product.sizes; track size.name) {
-                      <span><strong>{{ size.name }}:</strong> {{ size.standardClientPrice | currency: 'CAD' : 'symbol' : '1.2-2' }}</span>
+                      <span><strong>{{ size.name }}:</strong> {{ size.standardClientPrice | cadCurrency }}</span>
                     } @empty {
-                      {{ product.basePrice | currency: 'CAD' : 'symbol' : '1.2-2' }}
+                      {{ product.basePrice | cadCurrency }}
                     }
                   </span>
                 } @else {
-                  {{ product.basePrice | currency: 'CAD' : 'symbol' : '1.2-2' }}
+                  {{ product.basePrice | cadCurrency }}
                 }
               </td>
               <td>{{ product.styleNumber }}</td>
@@ -142,8 +170,7 @@
                       role="switch"
                       [checked]="product.active"
                       [disabled]="changingStatusId === product.id"
-                      i18n-aria-label="@@products.productAvailability"
-                      aria-label="Product availability"
+                      [attr.aria-label]="availabilityLabel(product.name)"
                       (change)="setActive(product, $any($event.target))"
                     />
                     <span class="switch-track" aria-hidden="true"></span>
@@ -164,3 +191,4 @@
     <p class="status-message error-message" role="alert" i18n="@@products.statusChangeError">Could not change the product status. Please try again.</p>
   }
 </section>
+}

@@ -17,6 +17,8 @@ import com.rolomail.account.AppUserRepository;
 import com.rolomail.account.Role;
 import com.rolomail.account.TestTokens;
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -235,6 +237,164 @@ class ClientApiIntegrationTests {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void pricingRoutesRequireTheSalesRepresentativeRole() throws Exception {
+        for (String path : new String[]{"price-level", "negotiated-prices"}) {
+            String body = path.equals("price-level") ? "{\"priceLevel\":\"NEGOTIATED\"}" : "{\"prices\":[]}";
+            mockMvc.perform(pricingRequest(1, path, body)).andExpect(status().isUnauthorized());
+            mockMvc.perform(pricingRequest(1, path, body).with(user("client").roles("BUSINESS_CLIENT")))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void switchingToNegotiatedPersistsZeroCreditWhenNoCreditWasApproved() throws Exception {
+        long id = createClient("No Credit Company", "no-credit@example.ca");
+        performAsSales(get("/api/clients/{id}", id))
+                .andExpect(jsonPath("$.approvedCredit").value(nullValue()));
+        performAsSales(pricingRequest(id, "price-level", "{\"priceLevel\":\"NEGOTIATED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.priceLevel").value("NEGOTIATED"))
+                .andExpect(jsonPath("$.approvedCredit").value(0.0));
+        performAsSales(get("/api/clients/{id}", id))
+                .andExpect(jsonPath("$.approvedCredit").value(0.0));
+        performAsSales(get("/api/clients"))
+                .andExpect(jsonPath("$[0].approvedCredit").value(0.0));
+        assertThat(jdbc.queryForObject("SELECT approved_credit FROM client WHERE id = ?", BigDecimal.class, id))
+                .isEqualTo(new BigDecimal("0.00"));
+    }
+
+    @Test
+    void createsNegotiatedClientsInOneRequestAndRetainsPricingOnContactUpdates() throws Exception {
+        String body = request("Negotiated On Creation", "new-negotiated@example.ca", null)
+                .replace("\"priceLevel\":null", "\"priceLevel\":\"NEGOTIATED\"");
+        String response = performAsSales(post("/api/clients").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.priceLevel").value("NEGOTIATED"))
+                .andExpect(jsonPath("$.approvedCredit").value(0.0))
+                .andReturn().getResponse().getContentAsString();
+        long id = objectMapper.readTree(response).get("id").asLong();
+        performAsSales(put("/api/clients/{id}", id).contentType(MediaType.APPLICATION_JSON)
+                        .content(request("Updated Company", "new-negotiated@example.ca", null)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.priceLevel").value("NEGOTIATED"))
+                .andExpect(jsonPath("$.approvedCredit").value(0.0));
+        performAsSales(get("/api/clients/{id}", id))
+                .andExpect(jsonPath("$.priceLevel").value("NEGOTIATED"))
+                .andExpect(jsonPath("$.approvedCredit").value(0.0));
+    }
+
+    @Test
+    void persistsPricingLevelAndKeepsCreditWhenPricingDoesNotSupplyIt() throws Exception {
+        long id = createClient("Pricing Company", "pricing@example.ca");
+        performAsSales(pricingRequest(id, "price-level", "{\"priceLevel\":\"NEGOTIATED\",\"approvedCredit\":125.50}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.priceLevel").value("NEGOTIATED"));
+        performAsSales(pricingRequest(id, "price-level", "{\"priceLevel\":\"STANDARD\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.approvedCredit").value(125.50));
+        performAsSales(pricingRequest(id, "price-level", "{\"priceLevel\":\"NEGOTIATED\"}"))
+                .andExpect(status().isOk());
+
+        performAsSales(get("/api/clients/{id}", id))
+                .andExpect(jsonPath("$.priceLevel").value("NEGOTIATED"))
+                .andExpect(jsonPath("$.approvedCredit").value(125.50));
+        performAsSales(get("/api/clients"))
+                .andExpect(jsonPath("$[0].priceLevel").value("NEGOTIATED"))
+                .andExpect(jsonPath("$[0].approvedCredit").value(125.50));
+        performAsSales(put("/api/clients/{id}", id).contentType(MediaType.APPLICATION_JSON)
+                        .content(request("Pricing Company Updated", "pricing@example.ca", null)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.priceLevel").value("NEGOTIATED"))
+                .andExpect(jsonPath("$.approvedCredit").value(0.0));
+    }
+
+    @Test
+    void replacesPricesAtomicallyAndPreservesThePreviousSetOnRejection() throws Exception {
+        long id = createClient("Negotiated Company", "negotiated@example.ca");
+        long first = createProduct("PRICE-A");
+        long second = createProduct("PRICE-B");
+        String initial = "{\"prices\":[{\"productId\":%d,\"amount\":25.50},{\"productId\":%d,\"amount\":10.00}]}"
+                .formatted(first, second);
+        performAsSales(pricingRequest(id, "negotiated-prices", initial))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("negotiatedPriceLevelRequired"));
+        performAsSales(pricingRequest(id, "price-level", "{\"priceLevel\":\"NEGOTIATED\"}"))
+                .andExpect(status().isOk());
+        performAsSales(pricingRequest(id, "negotiated-prices", initial)).andExpect(status().isNoContent());
+        performAsSales(get("/api/clients/{id}/negotiated-prices", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].productId").value(first))
+                .andExpect(jsonPath("$[0].amount").value(25.50))
+                .andExpect(jsonPath("$[1].productId").value(second));
+
+        String negative = "{\"prices\":[{\"productId\":%d,\"amount\":0},{\"productId\":%d,\"amount\":-0.001}]}"
+                .formatted(first, second);
+        performAsSales(pricingRequest(id, "negotiated-prices", negative).locale(Locale.ENGLISH))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("validationFailed"))
+                .andExpect(jsonPath("$.fieldErrors['prices[1].amount']").value("Price cannot be below 0."));
+        performAsSales(pricingRequest(id, "negotiated-prices", negative).locale(Locale.CANADA_FRENCH))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors['prices[1].amount']").value("Le prix ne peut pas être inférieur à 0."));
+        performAsSales(pricingRequest(id, "negotiated-prices", initial.replace(
+                        "\"productId\":" + second, "\"productId\":" + Long.MAX_VALUE)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("productNotFound"));
+        performAsSales(pricingRequest(id, "negotiated-prices", initial.replace(
+                        "\"productId\":" + second, "\"productId\":" + first)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.prices").value("duplicateProduct"));
+        assertThat(storedPrices(id)).containsExactly(new BigDecimal("25.50"), new BigDecimal("10.00"));
+
+        String replacement = "{\"prices\":[{\"productId\":%d,\"amount\":0}]}".formatted(first);
+        performAsSales(pricingRequest(id, "negotiated-prices", replacement)).andExpect(status().isNoContent());
+        performAsSales(pricingRequest(id, "negotiated-prices", replacement)).andExpect(status().isNoContent());
+        assertThat(storedPrices(id)).containsExactly(new BigDecimal("0.00"));
+        performAsSales(get("/api/clients/{id}/negotiated-prices", id))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].amount").value(0));
+        performAsSales(get("/api/clients/{id}/negotiated-prices", Long.MAX_VALUE))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/clients/{id}/negotiated-prices", id))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/clients/{id}/negotiated-prices", id).with(user("client").roles("BUSINESS_CLIENT")))
+                .andExpect(status().isForbidden());
+        performAsSales(pricingRequest(id, "negotiated-prices", "{\"prices\":[]}"))
+                .andExpect(status().isNoContent());
+        performAsSales(get("/api/clients/{id}/negotiated-prices", id))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        performAsSales(pricingRequest(Long.MAX_VALUE, "negotiated-prices", replacement))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("clientNotFound"));
+    }
+
+    private MockHttpServletRequestBuilder pricingRequest(long id, String path, String body) {
+        return put("/api/clients/{id}/{path}", id, path).contentType(MediaType.APPLICATION_JSON).content(body);
+    }
+
+    private long createProduct(String styleNumber) throws Exception {
+        String response = performAsSales(post("/api/products").contentType(MediaType.APPLICATION_JSON).content("""
+                {
+                  "name": "Work Shirt",
+                  "styleNumber": "%s",
+                  "category": "TOPS",
+                  "basePrice": 30.00,
+                  "imageDataUrl": "data:image/png;base64,AA==",
+                  "embroideryPlace": "NONE",
+                  "sizes": [{"name": "M", "extraPrice": 0}],
+                  "colours": [],
+                  "standardDiscount": 0
+                }
+                """.formatted(styleNumber)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response).get("id").asLong();
+    }
+
+    private List<BigDecimal> storedPrices(long id) {
+        return jdbc.queryForList("SELECT amount FROM negotiated_price WHERE client_id = ? ORDER BY product_id",
+                BigDecimal.class, id);
+    }
+
     private long createClient(String companyName, String email) throws Exception {
         String response = performAsSales(post("/api/clients").contentType(MediaType.APPLICATION_JSON)
                         .content(request(companyName, email, null)))
@@ -255,6 +415,6 @@ class ClientApiIntegrationTests {
     private String request(String companyName, String email, String approvedCredit, String street) throws Exception {
         return objectMapper.writeValueAsString(new ClientRequest(companyName, "Jordan Lee", email,
                 "450-555-0123", street, "Longueuil", "qc", "J4K 2V1",
-                "Workwear account", approvedCredit == null ? null : new BigDecimal(approvedCredit)));
+                "Workwear account", approvedCredit == null ? null : new BigDecimal(approvedCredit), null));
     }
 }

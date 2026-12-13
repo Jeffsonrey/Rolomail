@@ -1,3 +1,5 @@
+export type PriceLevel = 'STANDARD' | 'NEGOTIATED';
+
 export interface Client {
   id: number;
   companyName: string;
@@ -9,11 +11,16 @@ export interface Client {
   province: string;
   postalCode: string;
   description: string | null;
-  priceLevel: 'STANDARD' | 'NEGOTIATED';
+  priceLevel: PriceLevel;
   approvedCredit: number | null;
   latitude: number | null;
   longitude: number | null;
   geocodingWarning: boolean;
+}
+
+export interface NegotiatedPrice {
+  productId: number;
+  amount: number;
 }
 
 export interface CompanyPerson {
@@ -32,6 +39,7 @@ export interface ClientRequest {
   postalCode: string;
   description: string | null;
   approvedCredit: number | null;
+  priceLevel?: PriceLevel;
 }
 
 export interface ClientApiError {
