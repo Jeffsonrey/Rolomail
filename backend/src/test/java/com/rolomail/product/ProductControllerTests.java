@@ -154,6 +154,20 @@ class ProductControllerTests {
     }
 
     @Test
+    void acceptsBigFrontAndBigBackEmbroideryPlaces() throws Exception {
+        when(service.create(any(ProductRequest.class))).thenReturn(response());
+
+        mvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validRequest().replace("FRONT_TOP_LEFT", "BIG_FRONT")))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validRequest().replace("FRONT_TOP_LEFT", "BIG_BACK")))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     void rejectsUnsupportedImageData() throws Exception {
         String unsupportedImage = validRequest().replace(
                 "data:image/png;base64,abc", "data:text/plain;base64,abc");

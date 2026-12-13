@@ -18,7 +18,8 @@ public record ProductResponse(
         BigDecimal standardDiscount,
         boolean active
 ) {
-    private static final List<String> STANDARD_SIZE_ORDER = List.of("XS", "S", "M", "L", "XL", "2XL", "3XL");
+    private static final List<String> STANDARD_SIZE_ORDER =
+            List.of("One size", "XS", "S", "M", "L", "XL", "2XL", "3XL");
 
     public ProductResponse(Long id, String name, String styleNumber, String category,
                            BigDecimal basePrice, String imageUrl, String embroideryPlace,
@@ -37,9 +38,9 @@ public record ProductResponse(
                 imageUrl(product.getId(), product.getImageVersion()),
                 product.getEmbroideryPlace(),
                 product.getSizePrices().entrySet().stream()
-                        .sorted(Comparator
-                                .comparingInt((Map.Entry<String, BigDecimal> entry) -> sizeOrder(entry.getKey()))
-                                .thenComparing(Map.Entry::getKey))
+                        .sorted(Comparator.comparing(
+                                (Map.Entry<String, BigDecimal> entry) -> entry.getKey(),
+                                ProductResponse::compareSizes))
                         .map(entry -> new ProductSizeResponse(
                                 entry.getKey(),
                                 entry.getValue(),
@@ -53,15 +54,46 @@ public record ProductResponse(
     }
 
     private static int sizeOrder(String size) {
-        int index = STANDARD_SIZE_ORDER.indexOf(size);
-        return index < 0 ? STANDARD_SIZE_ORDER.size() : index;
+        for (int index = 0; index < STANDARD_SIZE_ORDER.size(); index++) {
+            if (STANDARD_SIZE_ORDER.get(index).equalsIgnoreCase(size)) {
+                return index;
+            }
+        }
+        if (isNumericSize(size)) {
+            return STANDARD_SIZE_ORDER.size();
+        }
+        return STANDARD_SIZE_ORDER.size() + 1;
+    }
+
+    private static int compareSizes(String left, String right) {
+        int leftOrder = sizeOrder(left);
+        int rightOrder = sizeOrder(right);
+        int orderComparison = Integer.compare(leftOrder, rightOrder);
+        if (orderComparison != 0) {
+            return orderComparison;
+        }
+        if (leftOrder == STANDARD_SIZE_ORDER.size()) {
+            int numericComparison = new BigDecimal(left).compareTo(new BigDecimal(right));
+            if (numericComparison != 0) {
+                return numericComparison;
+            }
+        }
+        int caseComparison = String.CASE_INSENSITIVE_ORDER.compare(left, right);
+        return caseComparison != 0 ? caseComparison : left.compareTo(right);
+    }
+
+    private static boolean isNumericSize(String size) {
+        try {
+            new BigDecimal(size);
+            return true;
+        } catch (NumberFormatException ignored) {
+            return false;
+        }
     }
 
     static ProductResponse from(ProductCatalogItem product, List<ProductCatalogSize> sizes, List<String> colours) {
         List<ProductSizeResponse> sizeResponses = sizes.stream()
-                .sorted(Comparator
-                        .comparingInt((ProductCatalogSize size) -> sizeOrder(size.name()))
-                        .thenComparing(ProductCatalogSize::name))
+                .sorted(Comparator.comparing(ProductCatalogSize::name, ProductResponse::compareSizes))
                 .map(size -> new ProductSizeResponse(
                         size.name(),
                         size.extraPrice(),
