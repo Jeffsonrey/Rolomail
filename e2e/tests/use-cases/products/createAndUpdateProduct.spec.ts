@@ -172,7 +172,7 @@ test('deactivates and reactivates a product', async ({ page, loginPage }) => {
   await loginPage.signInAs(accounts.sales);
   await loginPage.assertSignedInAs(accounts.sales);
   await page.goto('/products');
-  const availabilitySwitch = page.getByRole('switch', { name: 'Product availability' });
+  const availabilitySwitch = page.getByRole('switch', { name: 'Availability for Polo shirt' });
   await availabilitySwitch.uncheck();
   await expect(availabilitySwitch).not.toBeChecked();
   await availabilitySwitch.check();
@@ -221,7 +221,7 @@ test('searches and filters products and shows an empty search result', async ({ 
   await expect(page.getByText('Hooded jacket')).toBeVisible();
   await expect(page.getByText('HJ-202')).toBeVisible();
   await expect(page.getByText('$79.00')).toBeVisible();
-  await expect(page.getByRole('switch', { name: 'Product availability' })).not.toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Availability for Hooded jacket' })).not.toBeChecked();
 
   await page.getByPlaceholder('Search by name').fill('no match');
   await expect(page.getByText('No product found')).toBeVisible();

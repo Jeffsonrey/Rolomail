@@ -15,6 +15,8 @@ import java.util.Objects;
 public record ProductRequest(
         @NotBlank(message = "Name is required.")
         @Size(max = 120, message = "Name must be 120 characters or fewer.")
+        @Pattern(regexp = "[^<>\\p{Cc}]+",
+                message = "Name contains invalid characters.")
         String name,
         // The user story limits style numbers to 40 characters; uniqueness is enforced in the service and database.
         @NotBlank(message = "Style number is required.")
@@ -44,14 +46,24 @@ public record ProductRequest(
         @NotNull(message = "Discount must be between 0 and 100.")
         @DecimalMin(value = "0", message = "Discount must be between 0 and 100.")
         @DecimalMax(value = "100", message = "Discount must be between 0 and 100.")
-        BigDecimal standardDiscount
+        @Digits(integer = 3, fraction = 2, message = "Discount must have no more than two decimal places.")
+        BigDecimal standardDiscount,
+        @Size(max = 1000, message = "Maximum 1000 characters.")
+        String description
 ) {
     interface OnCreate extends jakarta.validation.groups.Default {}
 
     public ProductRequest(String name, String styleNumber, String category, BigDecimal basePrice,
                           String imageDataUrl, String embroideryPlace) {
         this(name, styleNumber, category, basePrice, imageDataUrl, embroideryPlace,
-                List.of(), List.of(), BigDecimal.ZERO);
+                List.of(), List.of(), BigDecimal.ZERO, null);
+    }
+
+    public ProductRequest(String name, String styleNumber, String category, BigDecimal basePrice,
+                          String imageDataUrl, String embroideryPlace,
+                          List<SizeVariantRequest> sizes, List<String> colours, BigDecimal standardDiscount) {
+        this(name, styleNumber, category, basePrice, imageDataUrl, embroideryPlace,
+                sizes, colours, standardDiscount, null);
     }
 
     public java.util.Map<String, BigDecimal> sizePrices() {

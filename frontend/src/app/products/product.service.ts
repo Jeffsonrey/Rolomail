@@ -5,6 +5,7 @@ import { Observable } from 'rxjs';
 export interface Product {
   id: number;
   name: string;
+  description: string | null;
   styleNumber: string;
   category: string;
   basePrice: number;

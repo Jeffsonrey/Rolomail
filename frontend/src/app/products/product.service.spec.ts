@@ -21,6 +21,7 @@ describe('ProductService', () => {
     const product = {
       id: 1,
       name: 'Polo shirt',
+      description: null,
       styleNumber: 'PS-101',
       category: 'TOPS',
       basePrice: 24,
