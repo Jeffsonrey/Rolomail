@@ -22,6 +22,7 @@ export const auditedPages: AuditedPage[] = [
   { name: 'Account list', path: '/admin/accounts', account: accounts.admin },
   { name: 'Create account', path: '/admin/accounts/new', account: accounts.admin },
   { name: 'Account detail', path: '/admin/accounts/1', account: accounts.admin },
+  { name: 'Estimate', path: '/orders/1/estimate', account: accounts.sales },
 ];
 
 const product = {
@@ -44,6 +45,17 @@ const account = {
   history: [{ occurredAt: '2026-12-01T14:00:00Z', actorEmail: 'admin@rolomail.test', action: 'ACCOUNT_CREATED', details: null }],
 };
 
+const estimate = {
+  id: 1, orderId: 1, companyName: 'Construction Rive-Sud', status: 'DRAFT',
+  lines: [
+    { id: 1, type: 'PRODUCT', description: 'Work jacket (M)', quantity: 10, unitPrice: 89.99, discountPercent: 10, lineTotal: 899.9 },
+    { id: 2, type: 'EMBROIDERY', description: 'Embroidery', quantity: 10, unitPrice: 0, discountPercent: 10, lineTotal: 0 },
+  ],
+  subtotal: 899.9, productDiscountPercent: 10, productDiscountAmount: 89.99, embroideryDiscountPercent: 10,
+  embroideryDiscountAmount: 0, subtotalAfterDiscounts: 809.91, gstAmount: 40.5, qstAmount: 80.79, totalAmount: 931.2,
+  createdAt: '2026-12-13T15:00:00Z',
+};
+
 /** One sample answer per API the audited pages call, so each page shows real content. */
 const answers: [RegExp, unknown][] = [
   [/^\/api\/products\/\d+\/image$/, 'image'],
@@ -55,6 +67,7 @@ const answers: [RegExp, unknown][] = [
   [/^\/api\/accounts\/companies$/, [{ id: 1, name: 'Construction Rive-Sud' }]],
   [/^\/api\/accounts$/, [account, { ...account, id: 2, name: 'Julie Tremblay', email: 'client@rolomail.test', role: 'BUSINESS_CLIENT', clientId: 1 }]],
   [/^\/api\/accounts\/\d+$/, account],
+  [/^\/api\/orders\/\d+\/estimate$/, estimate],
 ];
 
 const onePixelPng = Buffer.from(
