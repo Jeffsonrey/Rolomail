@@ -11,6 +11,16 @@
 .button.secondary { border: 1px solid var(--border-input); color: var(--text-primary); background: var(--bg-surface); }
 .button:disabled { opacity: .65; cursor: wait; }
 .notice.warning { color: #73530b; background: #fff4d6; }
+.price-level { margin-top: var(--space-2xl); }
+.price-level h2, .price-picker h2 { margin: 0; font-size: 1.1rem; }
+.price-level > p { font-weight: 650; }
+.price-picker { width: min(32rem, calc(100% - 2rem)); color: var(--text-primary); }
+.price-picker::backdrop { background: rgb(28 20 20 / 50%); }
+.price-picker #price-picker-help { color: var(--text-secondary); }
+.price-options { display: grid; gap: var(--space-sm); margin: 0; padding: 0; border: 0; }
+.price-options label { display: flex; align-items: center; gap: var(--space-sm); }
+.price-options input { width: 1.1rem; min-height: 0; margin: 0; padding: 0; accent-color: var(--bg-accent); }
+.picker-actions { display: flex; justify-content: flex-end; gap: var(--space-sm); margin-top: var(--space-xl); }
 
 @media (max-width: 640px) {
   .form-grid { grid-template-columns: 1fr; }

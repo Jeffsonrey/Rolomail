@@ -1,0 +1,84 @@
+import { Page } from '@playwright/test';
+import { TestAccount, accounts } from '../fixtures/accounts';
+
+/**
+ * The pages the accessibility audit checks (ROL-95). To audit a new page, add one line here,
+ * and if the page calls a new API, add its sample answer to fakeApi below.
+ * Not built yet: the needs sheet (UC-04) and the order pages (ROL-26).
+ */
+export type AuditedPage = { name: string; path: string; account?: TestAccount };
+
+export const auditedPages: AuditedPage[] = [
+  { name: 'Login', path: '/login' },
+  { name: 'Request an account', path: '/request-account' },
+  { name: 'Forgot password', path: '/forgot-password' },
+  { name: 'Sales home', path: '/sales', account: accounts.sales },
+  { name: 'Product catalog', path: '/products', account: accounts.sales },
+  { name: 'Product form (new)', path: '/products/new', account: accounts.sales },
+  { name: 'Product form (edit)', path: '/products/1/edit', account: accounts.sales },
+  { name: 'Client list', path: '/clients', account: accounts.sales },
+  { name: 'Client form (new)', path: '/clients/new', account: accounts.sales },
+  { name: 'Client form (edit)', path: '/clients/1', account: accounts.sales },
+  { name: 'Account list', path: '/admin/accounts', account: accounts.admin },
+  { name: 'Create account', path: '/admin/accounts/new', account: accounts.admin },
+  { name: 'Account detail', path: '/admin/accounts/1', account: accounts.admin },
+];
+
+const product = {
+  id: 1, name: 'Work jacket', styleNumber: 'WJ-100', category: 'Jackets', basePrice: 89.99,
+  imageUrl: '/api/products/1/image', embroideryPlace: 'Left chest',
+  sizes: [{ name: 'M', extraPrice: 0, standardClientPrice: 89.99 }, { name: 'XL', extraPrice: 5, standardClientPrice: 94.99 }],
+  colours: ['Navy', 'Black'], standardDiscount: 10, active: true,
+};
+
+const client = {
+  id: 1, companyName: 'Construction Rive-Sud', contactName: 'Luc Martin', email: 'luc@rivesud.test',
+  phoneNumber: '450-555-0100', street: '100 Rue Principale', city: 'Longueuil', province: 'QC',
+  postalCode: 'J4H 1A1', description: 'Yearly uniform order', priceLevel: 'STANDARD', approvedCredit: 5000,
+  latitude: 45.53, longitude: -73.51, geocodingWarning: false,
+};
+
+const account = {
+  id: 1, name: 'Marc Tremblay', email: 'sales@rolomail.test', role: 'SALES_REPRESENTATIVE', active: true,
+  clientId: null, companyName: null,
+  history: [{ occurredAt: '2026-12-01T14:00:00Z', actorEmail: 'admin@rolomail.test', action: 'ACCOUNT_CREATED', details: null }],
+};
+
+/** One sample answer per API the audited pages call, so each page shows real content. */
+const answers: [RegExp, unknown][] = [
+  [/^\/api\/products\/\d+\/image$/, 'image'],
+  [/^\/api\/products(\/active|\/search)?$/, [product, { ...product, id: 2, name: 'Safety vest', active: false }]],
+  [/^\/api\/products\/\d+$/, product],
+  [/^\/api\/clients\/\d+\/users$/, [{ name: 'Julie Tremblay', email: 'client@rolomail.test' }]],
+  [/^\/api\/clients$/, [client, { ...client, id: 2, companyName: 'Police de Brossard' }]],
+  [/^\/api\/clients\/\d+$/, client],
+  [/^\/api\/accounts\/companies$/, [{ id: 1, name: 'Construction Rive-Sud' }]],
+  [/^\/api\/accounts$/, [account, { ...account, id: 2, name: 'Julie Tremblay', email: 'client@rolomail.test', role: 'BUSINESS_CLIENT', clientId: 1 }]],
+  [/^\/api\/accounts\/\d+$/, account],
+];
+
+const onePixelPng = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jC1sAAAAASUVORK5CYII=',
+  'base64',
+);
+
+/**
+ * Answers the API calls with the samples above. Call it before signing in, so /api/me stays the fake Auth0's.
+ * Returns the calls it had no sample for, so the test can make sure the page showed real content.
+ */
+export async function fakeApi(page: Page): Promise<string[]> {
+  const unanswered: string[] = [];
+  await page.route('**/api/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const answer = answers.find(([pattern]) => pattern.test(path));
+    if (!answer) {
+      unanswered.push(`${route.request().method()} ${path}`);
+      await route.fulfill({ status: 404, json: {} });
+    } else if (answer[1] === 'image') {
+      await route.fulfill({ contentType: 'image/png', body: onePixelPng });
+    } else {
+      await route.fulfill({ json: answer[1] });
+    }
+  });
+  return unanswered;
+}

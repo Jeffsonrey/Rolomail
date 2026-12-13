@@ -42,3 +42,9 @@ coverage/
 # Playwright output
 playwright-report/
 test-results/
+
+# Mutation and accessibility reports (ROL-95)
+reports/
+.stryker-tmp/
+.lighthouseci/
+a11y-results/

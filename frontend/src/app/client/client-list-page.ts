@@ -2,6 +2,7 @@ import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angul
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, distinctUntilChanged, map, of, startWith, Subject, switchMap, timer } from 'rxjs';
+import { LanguageService } from '../i18n/language.service';
 import { Client } from './client.model';
 import { ClientService } from './client.service';
 
@@ -17,6 +18,10 @@ export class ClientListPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly searches = new Subject<string>();
+  protected readonly creditFormat = new Intl.NumberFormat(inject(LanguageService).current === 'fr' ? 'fr-CA' : 'en-CA', {
+    style: 'currency',
+    currency: 'CAD',
+  });
   clients: Client[] = [];
   loading = false;
   loadError = false;

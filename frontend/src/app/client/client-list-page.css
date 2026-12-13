@@ -10,3 +10,4 @@ td a { color: var(--text-primary); }
 @media (max-width: 640px) {
   table { min-width: 650px; }
 }
+.credit-amount { white-space: nowrap; font-variant-numeric: tabular-nums; }
