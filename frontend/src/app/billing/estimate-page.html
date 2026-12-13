@@ -1,0 +1,109 @@
+<p class="eyebrow" i18n="@@estimate.orderNumber">Order #{{ orderId }}</p>
+
+@if (loading) {
+  <p role="status" i18n="@@estimate.loading">Loading the estimate…</p>
+} @else if (estimate) {
+  <div class="title">
+    <h1 i18n="@@estimate.title">Estimate</h1>
+    <span class="badge" data-testid="estimate-status">{{ statusLabel(estimate.status) }}</span>
+  </div>
+  <p class="intro">{{ estimate.companyName }}</p>
+  @if (generated) {
+    <p class="notice success" role="status" i18n="@@estimate.generatedNotice">Estimate generated. Check it before you send it.</p>
+  } @else if (alreadyOpen) {
+    <p class="notice info" role="status" i18n="@@estimate.alreadyOpenNotice">This order already had an open estimate, so here it is.</p>
+  }
+
+  <section class="card">
+    <!-- Long product names wrap; on a very narrow screen the table scrolls inside the card, never the page. -->
+    <div class="table-scroll" data-testid="estimate-lines-scroll">
+    <table data-testid="estimate-lines">
+      <thead>
+        <tr>
+          <th scope="col" i18n="@@estimate.description">Description</th>
+          <th scope="col" class="number" i18n="@@estimate.quantity">Qty</th>
+          <th scope="col" class="number" i18n="@@estimate.unitPrice">Unit price</th>
+          <th scope="col" class="number" i18n="@@estimate.lineTotal">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (line of estimate.lines; track line.id) {
+          <tr>
+            <td class="description">{{ description(line) }}</td>
+            <td class="number">{{ line.quantity }}</td>
+            <td class="number">{{ amount(line.unitPrice) }}</td>
+            <td class="number">{{ amount(line.lineTotal) }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    </div>
+
+    <dl class="totals" data-testid="estimate-totals">
+      <div>
+        <dt i18n="@@estimate.subtotal">Subtotal</dt>
+        <dd>{{ amount(estimate.subtotal) }}</dd>
+      </div>
+      <div class="discount">
+        @if (estimate.productDiscountPercent !== null) {
+          <dt i18n="@@estimate.productDiscountWithPercent">Product discount ({{ percent(estimate.productDiscountPercent) }})</dt>
+        } @else {
+          <dt i18n="@@estimate.productDiscount">Product discount</dt>
+        }
+        <dd>{{ minus(estimate.productDiscountAmount) }}</dd>
+      </div>
+      <div class="discount">
+        <dt i18n="@@estimate.embroideryDiscount">Embroidery discount ({{ percent(estimate.embroideryDiscountPercent) }})</dt>
+        <dd>{{ minus(estimate.embroideryDiscountAmount) }}</dd>
+      </div>
+      <div class="strong">
+        <dt i18n="@@estimate.subtotalAfterDiscounts">Subtotal after discounts</dt>
+        <dd>{{ amount(estimate.subtotalAfterDiscounts) }}</dd>
+      </div>
+      <div>
+        <dt i18n="@@estimate.gst">GST ({{ gstPercent }})</dt>
+        <dd>{{ amount(estimate.gstAmount) }}</dd>
+      </div>
+      <div>
+        <dt i18n="@@estimate.qst">QST ({{ qstPercent }})</dt>
+        <dd>{{ amount(estimate.qstAmount) }}</dd>
+      </div>
+      <div class="total">
+        <dt i18n="@@estimate.total">Total</dt>
+        <dd data-testid="estimate-total">{{ amount(estimate.totalAmount) }}</dd>
+      </div>
+    </dl>
+  </section>
+} @else if (problem === 'orderNotFound') {
+  <p class="notice error" role="alert" i18n="@@estimate.orderNotFound">This order does not exist.</p>
+} @else if (problem === 'loadFailed') {
+  <p class="notice error" role="alert" i18n="@@estimate.loadError">Could not load the estimate. Please try again.</p>
+} @else {
+  <h1 i18n="@@estimate.title">Estimate</h1>
+  @switch (problem) {
+    @case ('notReviewed') {
+      <p class="notice error" role="alert" i18n="@@estimate.notReviewed">This order has not been reviewed yet. Review it before you make its estimate.</p>
+    }
+    @case ('standardOnly') {
+      <p class="notice error" role="alert" i18n="@@estimate.standardOnly">This client has negotiated prices. Their estimates are not available yet.</p>
+    }
+    @case ('empty') {
+      <p class="notice error" role="alert" i18n="@@estimate.empty">This order has no products, so there is nothing to estimate.</p>
+    }
+    @case ('sizeNotPriced') {
+      <p class="notice error" role="alert" i18n="@@estimate.sizeNotPriced">A product of this order has no price for the ordered size. Fix the product or the order first.</p>
+    }
+    @case ('exists') {
+      <p class="notice error" role="alert" i18n="@@estimate.exists">This order already has an open estimate. Reload the page to see it.</p>
+    }
+    @case ('generateFailed') {
+      <p class="notice error" role="alert" i18n="@@estimate.generateError">Could not generate the estimate. Please try again.</p>
+    }
+  }
+  <section class="card">
+    <p i18n="@@estimate.none">This order has no estimate yet. The prices and discounts come from the catalog, and the taxes are added for you.</p>
+    <div class="actions">
+      <button class="button primary" type="button" [disabled]="generating" (click)="generate()" i18n="@@estimate.generate">Generate estimate</button>
+    </div>
+  </section>
+}

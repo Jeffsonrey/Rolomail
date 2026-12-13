@@ -51,6 +51,9 @@ rolomail:
       client-id: ${AUTH0_MGMT_CLIENT_ID:}
       client-secret: ${AUTH0_MGMT_CLIENT_SECRET:}
       connection: ${AUTH0_MGMT_CONNECTION:Username-Password-Authentication}
+  billing:
+    # ROL-75: discount on the embroidery lines of a Standard estimate (BR-04). Never on the logo conversion fee.
+    embroidery-discount-percent: 10
 
 management:
   health:

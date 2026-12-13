@@ -38,4 +38,16 @@ public class OrderItem {
     protected OrderItem() {
         // for JPA
     }
+
+    public Long getProductId() {
+        return productId;
+    }
+
+    public String getSize() {
+        return size;
+    }
+
+    public int getQuantity() {
+        return quantity;
+    }
 }
