@@ -357,6 +357,8 @@
     "estimate.statusDeclined": "Declined",
     "page.title.estimate": "Estimate",
     "estimate.alreadyOpenNotice": "This order already had an open estimate, so here it is.",
-    "estimate.sizeNotPriced": "A product of this order has no price for the ordered size. Fix the product or the order first."
+    "estimate.sizeNotPriced": "A product of this order has no price for the ordered size. Fix the product or the order first.",
+    "login.serverDownTitle": "RoloMail is not answering",
+    "login.serverDownText": "You are signed in, but the server did not answer. Please try again in a few minutes."
   }
 }

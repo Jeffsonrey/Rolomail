@@ -357,6 +357,8 @@
     "estimate.statusDeclined": "Refusée",
     "page.title.estimate": "Soumission",
     "estimate.alreadyOpenNotice": "Cette commande avait déjà une soumission ouverte, la voici.",
-    "estimate.sizeNotPriced": "Un produit de cette commande n’a pas de prix pour la taille commandée. Corrigez d’abord le produit ou la commande."
+    "estimate.sizeNotPriced": "Un produit de cette commande n’a pas de prix pour la taille commandée. Corrigez d’abord le produit ou la commande.",
+    "login.serverDownTitle": "RoloMail ne répond pas",
+    "login.serverDownText": "Vous êtes connecté, mais le serveur n’a pas répondu. Veuillez réessayer dans quelques minutes."
   }
 }
