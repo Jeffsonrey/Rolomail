@@ -357,7 +357,6 @@
     "estimate.statusDeclined": "Refusée",
     "page.title.estimate": "Soumission",
     "estimate.alreadyOpenNotice": "Cette commande avait déjà une soumission ouverte, la voici.",
-    "estimate.sizeNotPriced": "Un produit de cette commande n’a pas de prix pour la taille commandée. Corrigez d’abord le produit ou la commande.",
-    "estimate.linesLabel": "Lignes de la soumission"
+    "estimate.sizeNotPriced": "Un produit de cette commande n’a pas de prix pour la taille commandée. Corrigez d’abord le produit ou la commande."
   }
 }
