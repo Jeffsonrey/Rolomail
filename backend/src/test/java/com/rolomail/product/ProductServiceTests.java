@@ -214,14 +214,16 @@ class ProductServiceTests {
 
     @Test
     void ordersOneSizeBeforeStandardSizesAndNumericSizesByValue() {
-        List<String> unorderedNames = List.of("11", "One size", "9", "M", "10", "S");
+        List<String> unorderedNames =
+                List.of("11", "One size", "9", "M", "10.0", "10", "S", "Wide", "boot", "Boot");
         List<ProductRequest.SizeVariantRequest> variants = unorderedNames.stream()
                 .map(name -> new ProductRequest.SizeVariantRequest(name, BigDecimal.ZERO))
                 .toList();
         Product product = new Product(new ProductRequest(
                 "Work boot", "BOOT-102", "FOOTWEAR", new BigDecimal("120.00"),
                 "data:image/png;base64,abc", "BIG_BACK", variants, List.of("Black"), BigDecimal.ZERO));
-        List<String> expectedOrder = List.of("One size", "S", "M", "9", "10", "11");
+        List<String> expectedOrder =
+                List.of("One size", "S", "M", "9", "10", "10.0", "11", "Boot", "boot", "Wide");
 
         assertThat(ProductResponse.from(product).sizes())
                 .extracting(ProductSizeResponse::name)

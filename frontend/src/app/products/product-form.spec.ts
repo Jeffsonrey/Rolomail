@@ -237,6 +237,38 @@ describe('ProductForm', () => {
     expect(fixture.nativeElement.querySelectorAll('[data-size="One size"]')).toHaveLength(1);
     expect(fixture.nativeElement.querySelector('[data-size="One size"]').getAttribute('aria-pressed')).toBe('true');
     expect(fixture.nativeElement.querySelectorAll('[data-size="one size"]')).toHaveLength(0);
+
+    fixture.nativeElement.querySelector('[data-size="M"]').click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-size="M"]').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('rejects an empty custom size and keeps an already-selected custom size unique', () => {
+    const fixture = createForm();
+    const customSize: HTMLInputElement = fixture.nativeElement.querySelector('#custom-size');
+    const addSizeButton: HTMLButtonElement = fixture.nativeElement.querySelector('.custom-size-button');
+
+    addSizeButton.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Enter a size (40 characters or fewer).');
+
+    customSize.value = '10';
+    customSize.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    addSizeButton.click();
+    fixture.detectChanges();
+    const priceInput: HTMLInputElement = fixture.nativeElement.querySelector('[data-size-price="10"]');
+    priceInput.value = '5';
+    priceInput.dispatchEvent(new Event('input', { bubbles: true }));
+
+    customSize.value = '10';
+    customSize.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    addSizeButton.click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('[data-size="10"]')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('[data-size-price="10"]').value).toBe('5');
   });
 
   it('removes a custom size option when it is deselected', () => {
@@ -253,6 +285,27 @@ describe('ProductForm', () => {
 
     expect(fixture.nativeElement.querySelector('[data-size="1O"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[data-size-price="1O"]')).toBeNull();
+  });
+
+  it('normalizes existing size casing and retains custom sizes when editing a product', () => {
+    routeId = '3';
+    api.get.mockReturnValue(of({
+      ...savedProduct,
+      sizes: [
+        { ...savedProduct.sizes[0], name: 'm' },
+        { ...savedProduct.sizes[0], name: '10' },
+        { ...savedProduct.sizes[0], name: 'M' },
+      ],
+    }));
+
+    const fixture = createForm();
+    const customSizeInput: HTMLInputElement = fixture.nativeElement.querySelector('[data-size-price="10"]');
+
+    expect(fixture.nativeElement.querySelectorAll('[data-size="M"]')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelectorAll('[data-size="m"]')).toHaveLength(0);
+    expect(fixture.nativeElement.querySelector('[data-size="10"]')).not.toBeNull();
+    expect(customSizeInput.id).not.toContain(' ');
+    expect(fixture.nativeElement.querySelector(`label[for="${customSizeInput.id}"]`)).not.toBeNull();
   });
 
   it('adds boot size 10 and offers Big back embroidery', () => {

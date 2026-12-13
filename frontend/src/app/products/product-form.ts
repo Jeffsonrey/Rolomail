@@ -223,8 +223,7 @@ export class ProductForm implements OnInit {
       const { [size]: _removed, ...remainingPrices } = this.sizePrices;
       this.sizePrices = remainingPrices;
       if (!STANDARD_SIZES.some((standardSize) => standardSize.toLowerCase() === size.toLowerCase())) {
-        const optionIndex = this.sizeOptions.indexOf(size);
-        if (optionIndex >= 0) this.sizeOptions.splice(optionIndex, 1);
+        this.sizeOptions.splice(this.sizeOptions.indexOf(size), 1);
       }
     } else {
       this.selectedSizes = [...this.selectedSizes, size];
