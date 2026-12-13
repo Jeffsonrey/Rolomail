@@ -61,6 +61,11 @@ public class ClientController {
         return pricing.updatePriceLevel(id, request);
     }
 
+    @GetMapping("/{id}/negotiated-prices")
+    public List<NegotiatedPricesRequest.Price> getNegotiatedPrices(@PathVariable Long id) {
+        return pricing.getNegotiatedPrices(id);
+    }
+
     @PutMapping("/{id}/negotiated-prices")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void updateNegotiatedPrices(@PathVariable Long id, @Valid @RequestBody NegotiatedPricesRequest request) {

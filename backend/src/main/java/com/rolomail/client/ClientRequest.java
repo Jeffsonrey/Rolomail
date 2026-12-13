@@ -19,4 +19,5 @@ public record ClientRequest(
         @Pattern(regexp = "(?i)AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT", message = "invalidProvince") String province,
         @NotBlank(message = "required") @Pattern(regexp = "[A-Za-z]\\d[A-Za-z][ -]?\\d[A-Za-z]\\d", message = "invalidPostalCode") String postalCode,
         @Size(max = 2000, message = "tooLong") String description,
-        @DecimalMin(value = "0.00", message = "creditNonNegative") @Digits(integer = 8, fraction = 2, message = "invalidCredit") BigDecimal approvedCredit) {}
+        @DecimalMin(value = "0.00", message = "creditNonNegative") @Digits(integer = 8, fraction = 2, message = "invalidCredit") BigDecimal approvedCredit,
+        PriceLevel priceLevel) {}

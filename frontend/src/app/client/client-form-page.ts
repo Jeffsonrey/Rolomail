@@ -5,6 +5,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ClientApiError, ClientRequest, CompanyPerson, PriceLevel } from './client.model';
 import { ClientService } from './client.service';
+import { NegotiatedPriceEditor } from './negotiated-price-editor';
 
 type ClientForm = {
   companyName: FormControl<string>;
@@ -21,7 +22,7 @@ type ClientForm = {
 
 @Component({
   selector: 'app-client-form-page',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, NegotiatedPriceEditor],
   templateUrl: './client-form-page.html',
   styleUrls: ['./client-page.css', './client-form-page.css'],
 })
@@ -58,8 +59,8 @@ export class ClientFormPage implements OnInit {
   protected readonly draftPriceLevel = new FormControl<PriceLevel>('STANDARD', { nonNullable: true });
   protected pricingError = false;
   protected savingPriceLevel = false;
-  private savedCompanyName = '';
-  private clientId: number | null = null;
+  protected savedCompanyName = '';
+  protected clientId: number | null = null;
   private serverErrors: Partial<Record<keyof ClientForm, string>> = {};
 
   constructor() {
@@ -182,6 +183,7 @@ export class ClientFormPage implements OnInit {
       postalCode: values.postalCode.trim().toUpperCase(),
       description: values.description.trim() || null,
       approvedCredit: credit === '' ? null : Number(credit.replace(',', '.')),
+      ...(this.isNew ? { priceLevel: this.draftPriceLevel.value } : {}),
     };
     const operation = this.clientId === null
       ? this.clientService.create(request)
@@ -191,6 +193,8 @@ export class ClientFormPage implements OnInit {
         this.clientId = client.id;
         this.savedCompanyName = client.companyName;
         this.priceLevel = client.priceLevel;
+        this.form.controls.approvedCredit.setValue(client.approvedCredit?.toFixed(2) ?? '');
+        this.form.controls.approvedCredit.markAsPristine();
         this.isNew = false;
         this.saved = true;
         this.geocodingWarning = client.geocodingWarning;
