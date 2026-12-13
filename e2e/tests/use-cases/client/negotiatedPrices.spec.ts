@@ -64,3 +64,41 @@ test('ROL-76: edit, validate, cancel and reopen negotiated prices in English and
   await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(dialog.getByRole('alert')).toHaveText('Le prix ne peut pas être inférieur à 0.');
 });
+
+test('ROL-76: explains an empty catalog and enables the first negotiated price after reloading products', async ({ page, loginPage }) => {
+  await startIn(page, 'en');
+  await page.route('**/api/clients/8', route => route.fulfill({ json: {
+    id: 8, companyName: 'Empty Catalog Company', contactName: 'Jordan Lee', email: 'contact@example.ca',
+    phoneNumber: '4505550134', street: '100 Main Street', city: 'Longueuil', province: 'QC',
+    postalCode: 'J4K 2V1', description: null, approvedCredit: 0, priceLevel: 'NEGOTIATED',
+    latitude: 45.5, longitude: -73.5, geocodingWarning: false,
+  } }));
+  await page.route('**/api/clients/8/users', route => route.fulfill({ json: [] }));
+  let products: { id: number; name: string; basePrice: number; active: boolean }[] = [];
+  let prices: { productId: number; amount: number }[] = [];
+  await page.route('**/api/products', route => route.fulfill({ json: products }));
+  await page.route('**/api/clients/8/negotiated-prices', async route => {
+    if (route.request().method() === 'PUT') {
+      prices = route.request().postDataJSON().prices;
+      await route.fulfill({ status: 204 });
+    } else {
+      await route.fulfill({ json: prices });
+    }
+  });
+  await loginPage.signInAs(accounts.sales);
+  await loginPage.assertSignedInAs(accounts.sales);
+  await page.goto('/clients/8');
+  await expect(page.getByText('No products are available. Add a product before setting negotiated prices.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Add a product' })).toHaveAttribute('href', '/products/new');
+  await expect(page.getByRole('button', { name: 'Edit negotiated prices' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'FR', exact: true }).click();
+  await expect(page.getByText('Aucun produit n’est disponible. Ajoutez un produit avant de définir les prix négociés.')).toBeVisible();
+  products = [{ id: 1, name: 'Polo shirt', basePrice: 24, active: true }];
+  await page.getByRole('button', { name: 'Recharger les produits' }).click();
+  await page.getByRole('button', { name: 'Modifier les prix négociés' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Polo shirt').fill('19,50');
+  await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  expect(prices).toEqual([{ productId: 1, amount: 19.5 }]);
+});

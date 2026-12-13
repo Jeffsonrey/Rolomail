@@ -55,7 +55,8 @@ public class Client {
         this.companyName = companyName;
         this.contactName = contactName;
         this.description = description;
-        this.approvedCredit = approvedCredit;
+        this.approvedCredit = approvedCredit == null && priceLevel == PriceLevel.NEGOTIATED
+                ? new BigDecimal("0.00") : approvedCredit;
         setContactInformation(contactInformation);
     }
 
@@ -68,6 +69,8 @@ public class Client {
         this.priceLevel = priceLevel;
         if (approvedCredit != null) {
             this.approvedCredit = approvedCredit;
+        } else if (priceLevel == PriceLevel.NEGOTIATED && this.approvedCredit == null) {
+            this.approvedCredit = new BigDecimal("0.00");
         }
     }
 

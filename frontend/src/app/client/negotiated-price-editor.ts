@@ -1,6 +1,7 @@
 import { Component, DestroyRef, OnInit, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { LanguageService } from '../i18n/language.service';
 import { Product, ProductService } from '../products/product.service';
@@ -9,7 +10,7 @@ import { ClientService } from './client.service';
 
 @Component({
   selector: 'app-negotiated-price-editor',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './negotiated-price-editor.html',
   styleUrls: ['./client-page.css', './negotiated-price-editor.css'],
 })

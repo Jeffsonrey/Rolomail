@@ -3,6 +3,10 @@
 } @else if (loadError()) {
   <p class="notice error" role="alert" i18n="@@clients.pricesLoadError">Negotiated prices could not be loaded.</p>
   <button class="button secondary" type="button" (click)="load()" i18n="@@clients.pricesRetry">Try again</button>
+} @else if (!catalog().length) {
+  <p role="status" i18n="@@clients.noPricingProducts">No products are available. Add a product before setting negotiated prices.</p>
+  <a class="button secondary" routerLink="/products/new" i18n="@@clients.addPricingProduct">Add a product</a>
+  <button class="button secondary" type="button" (click)="load()" i18n="@@clients.reloadPricingProducts">Reload products</button>
 } @else {
   @if (saved()) {
     <p class="notice success" role="status" i18n="@@clients.pricesSaved">Negotiated prices saved.</p>
@@ -16,7 +20,7 @@
   } @else {
     <p i18n="@@clients.noNegotiatedPrices">No negotiated prices. Products use the normal price.</p>
   }
-  <button class="button secondary" type="button" [disabled]="!catalog().length" (click)="open(priceDialog)" i18n="@@clients.editNegotiatedPrices">Edit negotiated prices</button>
+  <button class="button secondary" type="button" (click)="open(priceDialog)" i18n="@@clients.editNegotiatedPrices">Edit negotiated prices</button>
   <dialog #priceDialog class="panel price-editor" aria-labelledby="negotiated-prices-heading" aria-describedby="negotiated-prices-help" (cancel)="cancel($event)">
     <h2 id="negotiated-prices-heading">{{ title }}</h2>
     <p id="negotiated-prices-help" i18n="@@clients.negotiatedPricesHelp">Set the price this client pays for each product. Leave a price blank to use the normal price.</p>

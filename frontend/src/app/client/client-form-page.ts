@@ -138,6 +138,9 @@ export class ClientFormPage implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (client) => {
           this.priceLevel = client.priceLevel;
+          if (!this.form.controls.approvedCredit.dirty) {
+            this.form.controls.approvedCredit.setValue(client.approvedCredit?.toFixed(2) ?? '');
+          }
           this.savingPriceLevel = false;
           this.saved = true;
           dialog.close();
@@ -180,6 +183,7 @@ export class ClientFormPage implements OnInit {
       postalCode: values.postalCode.trim().toUpperCase(),
       description: values.description.trim() || null,
       approvedCredit: credit === '' ? null : Number(credit.replace(',', '.')),
+      ...(this.isNew ? { priceLevel: this.draftPriceLevel.value } : {}),
     };
     const operation = this.clientId === null
       ? this.clientService.create(request)
@@ -189,6 +193,8 @@ export class ClientFormPage implements OnInit {
         this.clientId = client.id;
         this.savedCompanyName = client.companyName;
         this.priceLevel = client.priceLevel;
+        this.form.controls.approvedCredit.setValue(client.approvedCredit?.toFixed(2) ?? '');
+        this.form.controls.approvedCredit.markAsPristine();
         this.isNew = false;
         this.saved = true;
         this.geocodingWarning = client.geocodingWarning;

@@ -24,6 +24,69 @@ describe('ClientFormPage', () => {
 
   afterEach(() => http.verify());
 
+  it('lets a new client select Negotiated before the first save and keeps the choice on failure', async () => {
+    const harness = await RouterTestingHarness.create('/clients/new');
+    const selector = harness.routeNativeElement!.querySelector<HTMLSelectElement>('#newPriceLevel')!;
+    expect(selector.value).toBe('STANDARD');
+    setFields(harness, { newPriceLevel: 'NEGOTIATED' });
+    submit(harness);
+    const request = http.expectOne('/api/clients');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body.priceLevel).toBe('NEGOTIATED');
+    expect(request.request.body.approvedCredit).toBeNull();
+    request.flush({}, { status: 500, statusText: 'Error' });
+    harness.fixture.detectChanges();
+    expect(selector.value).toBe('NEGOTIATED');
+    expect(harness.routeNativeElement!.textContent).toContain('Client could not be saved.');
+  });
+
+  async function switchToNegotiated() {
+    const harness = await RouterTestingHarness.create('/clients/8');
+    http.expectOne('/api/clients/8').flush({ ...client(8), approvedCredit: null });
+    http.expectOne('/api/clients/8/users').flush([]);
+    harness.fixture.detectChanges();
+    const root = harness.routeNativeElement!;
+    const dialog = root.querySelector('dialog') as HTMLDialogElement;
+    dialog.showModal = () => dialog.setAttribute('open', '');
+    dialog.close = () => dialog.removeAttribute('open');
+    root.querySelector<HTMLButtonElement>('.price-level > button')!.click();
+    const radio = dialog.querySelector<HTMLInputElement>('[value="NEGOTIATED"]')!;
+    radio.click();
+    dialog.querySelector<HTMLButtonElement>('.picker-actions button:last-child')!.click();
+    return { harness, root, request: http.expectOne('/api/clients/8/price-level') };
+  }
+
+  function loadPrices(harness: RouterTestingHarness): void {
+    harness.fixture.detectChanges();
+    http.expectOne('/api/products').flush([]);
+    http.expectOne('/api/clients/8/negotiated-prices').flush([]);
+    harness.fixture.detectChanges();
+  }
+
+  it('shows zero credit immediately after switching and retains it when saving client details', async () => {
+    const { harness, root, request } = await switchToNegotiated();
+    expect(root.querySelector<HTMLInputElement>('#approvedCredit')!.value).toBe('');
+    request.flush({ ...client(8), priceLevel: 'NEGOTIATED', approvedCredit: 0 });
+    loadPrices(harness);
+    expect(root.querySelector<HTMLInputElement>('#approvedCredit')!.value).toBe('0.00');
+    submit(harness);
+    const update = http.expectOne('/api/clients/8');
+    expect(update.request.body.approvedCredit).toBe(0);
+    expect(update.request.body.priceLevel).toBeUndefined();
+    update.flush({ ...client(8), priceLevel: 'NEGOTIATED', approvedCredit: 0 });
+    await harness.fixture.whenStable();
+  });
+
+  it('preserves credit typed while the price-level save is in progress', async () => {
+    const { harness, root, request } = await switchToNegotiated();
+    const credit = root.querySelector<HTMLInputElement>('#approvedCredit')!;
+    credit.value = '125.50';
+    credit.dispatchEvent(new Event('input'));
+    request.flush({ ...client(8), priceLevel: 'NEGOTIATED', approvedCredit: 0 });
+    loadPrices(harness);
+    expect(credit.value).toBe('125.50');
+  });
+
   it('selects QC for a new client and loads the saved province for an existing client', async () => {
     const harness = await RouterTestingHarness.create('/clients/new');
     const province = () => harness.routeNativeElement!.querySelector<HTMLSelectElement>('#province')!;
@@ -78,6 +141,7 @@ describe('ClientFormPage', () => {
     expect(body.province).toBe('QC');
     expect(body.postalCode).toBe('J4K 2V1');
     expect(body.approvedCredit).toBe(0);
+    expect(body.priceLevel).toBe('STANDARD');
     request.flush({ ...client(), id: 7, geocodingWarning: true }, { status: 201, statusText: 'Created' });
     await harness.fixture.whenStable();
     http.expectOne('/api/clients/7').flush({ ...client(), id: 7, geocodingWarning: true });

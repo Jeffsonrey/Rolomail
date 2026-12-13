@@ -73,6 +73,15 @@
         <small i18n="@@clients.creditHelp">Display only; this amount is not used elsewhere in the system.</small>
         @if (fieldMessage('approvedCredit'); as message) { <small class="field-error">{{ message }}</small> }
       </div>
+      @if (isNew) {
+        <div class="field">
+          <label for="newPriceLevel" i18n="@@clients.priceLevel">Price level</label>
+          <select id="newPriceLevel" [formControl]="draftPriceLevel">
+            <option value="STANDARD" i18n="@@clients.standard">Standard</option>
+            <option value="NEGOTIATED" i18n="@@clients.negotiated">Negotiated</option>
+          </select>
+        </div>
+      }
       <div class="field field-wide">
         <label for="description" i18n="@@clients.description">Description (optional)</label>
         <textarea id="description" rows="3" formControlName="description"></textarea>
@@ -88,6 +97,7 @@
       </button>
     </div>
   </form>
+  @if (!isNew) {
   <section class="panel price-level" aria-labelledby="price-level-heading">
     <h2 id="price-level-heading" i18n="@@clients.priceLevel">Price level</h2>
     @if (priceLevel === 'STANDARD') {
@@ -123,6 +133,7 @@
       <app-negotiated-price-editor [clientId]="clientId" [companyName]="savedCompanyName" />
     }
   </section>
+  }
   @if (!isNew) {
     <section class="panel company-people" aria-labelledby="company-people-heading">
       <h2 id="company-people-heading" i18n="@@clients.peopleTitle">People who can order</h2>

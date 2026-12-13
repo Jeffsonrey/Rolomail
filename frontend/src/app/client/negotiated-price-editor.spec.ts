@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { NegotiatedPriceEditor } from './negotiated-price-editor';
 
 describe('NegotiatedPriceEditor', () => {
@@ -13,7 +14,7 @@ describe('NegotiatedPriceEditor', () => {
   ];
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(NegotiatedPriceEditor);
     fixture.componentRef.setInput('clientId', 8);
@@ -110,11 +111,33 @@ describe('NegotiatedPriceEditor', () => {
     expect(button('Edit negotiated prices').disabled).toBe(false);
   });
 
-  it('allows clearing all overrides and handles an empty catalog', () => {
+  it('explains an empty catalog and opens the editor after products are added and reloaded', () => {
     http.expectOne('/api/products').flush([]);
     http.expectOne(url).flush([]);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Products use the normal price');
-    expect(button('Edit negotiated prices').disabled).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Add a product before setting negotiated prices.');
+    expect(fixture.nativeElement.querySelector('a').getAttribute('href')).toBe('/products/new');
+    expect(button('Edit negotiated prices')).toBeUndefined();
+    button('Reload products').click();
+    http.expectOne('/api/products').flush(products);
+    http.expectOne(url).flush([]);
+    fixture.detectChanges();
+    expect(button('Edit negotiated prices').disabled).toBe(false);
+    open();
+    expect(fixture.nativeElement.querySelector('#negotiated-price-1').value).toBe('');
+    set(1, '20'); save();
+    const request = http.expectOne(url);
+    expect(request.request.body).toEqual({ prices: [{ productId: 1, amount: 20 }] });
+    request.flush(null);
+  });
+
+  it('allows the first override when products exist but no prices have been saved', () => {
+    http.expectOne('/api/products').flush(products);
+    http.expectOne(url).flush([]);
+    fixture.detectChanges();
+    open(); set(1, '0'); save();
+    const request = http.expectOne(url);
+    expect(request.request.body).toEqual({ prices: [{ productId: 1, amount: 0 }] });
+    request.flush(null);
   });
 });

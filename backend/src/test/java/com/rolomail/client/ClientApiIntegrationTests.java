@@ -216,6 +216,41 @@ class ClientApiIntegrationTests {
     }
 
     @Test
+    void switchingToNegotiatedPersistsZeroCreditWhenNoCreditWasApproved() throws Exception {
+        long id = createClient("No Credit Company", "no-credit@example.ca");
+        performAsSales(get("/api/clients/{id}", id))
+                .andExpect(jsonPath("$.approvedCredit").value(nullValue()));
+        performAsSales(pricingRequest(id, "price-level", "{\"priceLevel\":\"NEGOTIATED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.priceLevel").value("NEGOTIATED"))
+                .andExpect(jsonPath("$.approvedCredit").value(0.0));
+        performAsSales(get("/api/clients/{id}", id))
+                .andExpect(jsonPath("$.approvedCredit").value(0.0));
+        assertThat(jdbc.queryForObject("SELECT approved_credit FROM client WHERE id = ?", BigDecimal.class, id))
+                .isEqualTo(new BigDecimal("0.00"));
+    }
+
+    @Test
+    void createsNegotiatedClientsInOneRequestAndRetainsPricingOnContactUpdates() throws Exception {
+        String body = request("Negotiated On Creation", "new-negotiated@example.ca", null)
+                .replace("\"priceLevel\":null", "\"priceLevel\":\"NEGOTIATED\"");
+        String response = performAsSales(post("/api/clients").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.priceLevel").value("NEGOTIATED"))
+                .andExpect(jsonPath("$.approvedCredit").value(0.0))
+                .andReturn().getResponse().getContentAsString();
+        long id = objectMapper.readTree(response).get("id").asLong();
+        performAsSales(put("/api/clients/{id}", id).contentType(MediaType.APPLICATION_JSON)
+                        .content(request("Updated Company", "new-negotiated@example.ca", null)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.priceLevel").value("NEGOTIATED"))
+                .andExpect(jsonPath("$.approvedCredit").value(0.0));
+        performAsSales(get("/api/clients/{id}", id))
+                .andExpect(jsonPath("$.priceLevel").value("NEGOTIATED"))
+                .andExpect(jsonPath("$.approvedCredit").value(0.0));
+    }
+
+    @Test
     void persistsPricingLevelAndKeepsCreditWhenPricingDoesNotSupplyIt() throws Exception {
         long id = createClient("Pricing Company", "pricing@example.ca");
         performAsSales(pricingRequest(id, "price-level", "{\"priceLevel\":\"NEGOTIATED\",\"approvedCredit\":125.50}"))
@@ -237,7 +272,7 @@ class ClientApiIntegrationTests {
                         .content(request("Pricing Company Updated", "pricing@example.ca", null)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.priceLevel").value("NEGOTIATED"))
-                .andExpect(jsonPath("$.approvedCredit").value(nullValue()));
+                .andExpect(jsonPath("$.approvedCredit").value(0.0));
     }
 
     @Test
@@ -346,6 +381,6 @@ class ClientApiIntegrationTests {
     private String request(String companyName, String email, String approvedCredit, String street) throws Exception {
         return objectMapper.writeValueAsString(new ClientRequest(companyName, "Jordan Lee", email,
                 "450-555-0123", street, "Longueuil", "qc", "J4K 2V1",
-                "Workwear account", approvedCredit == null ? null : new BigDecimal(approvedCredit)));
+                "Workwear account", approvedCredit == null ? null : new BigDecimal(approvedCredit), null));
     }
 }
