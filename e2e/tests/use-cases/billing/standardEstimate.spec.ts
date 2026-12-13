@@ -96,6 +96,46 @@ test.describe('Generate a standard estimate', () => {
     await expect(page.getByTestId('estimate-total')).toHaveText(/^1\s412,47\s\$$/);
   });
 
+  // Review of PR #20: a long product name wraps, and the table never pushes the page wider than the screen.
+  for (const language of ['en', 'fr'] as const) {
+    for (const width of [320, 390]) {
+      test(`keeps a long product name within a ${width}px screen (${language})`, async ({ page, loginPage }) => {
+        const longName = 'Heavy-duty high-visibility insulated winter work parka with reflective tape (XXXL)';
+        const unbroken = 'Polo-shirt-with-a-very-long-unbroken-name-from-the-supplier-catalog-WJ-100-NAVY';
+        const long = {
+          ...estimate,
+          lines: [
+            { ...estimate.lines[0], description: longName },
+            { ...estimate.lines[1], description: unbroken },
+            estimate.lines[2],
+          ],
+        };
+        await page.setViewportSize({ width, height: 800 });
+        await startIn(page, language);
+        await page.route('**/api/orders/7/estimate', (route) => route.fulfill({ json: long }));
+        await loginPage.signInAs(accounts.sales);
+        await expect(page).toHaveURL(accounts.sales.home);
+
+        await page.goto('/orders/7/estimate');
+        await expect(page.getByTestId('estimate-total')).toBeVisible();
+
+        const sizes = await page.evaluate(() => {
+          const scroll = document.querySelector('[data-testid="estimate-lines-scroll"]')!;
+          return {
+            page: document.documentElement.scrollWidth,
+            screen: window.innerWidth,
+            tableWidth: scroll.scrollWidth,
+            tableRoom: scroll.clientWidth,
+          };
+        });
+        expect(sizes.page).toBeLessThanOrEqual(sizes.screen);
+        expect(sizes.tableWidth).toBeLessThanOrEqual(sizes.tableRoom);
+        const total = page.getByTestId('estimate-lines').locator('tbody tr').first().locator('td').last();
+        await expect(total).toBeInViewport();
+      });
+    }
+  }
+
   test('a Business Client cannot open the estimate page', async ({ page, loginPage }) => {
     await loginPage.signInAs(accounts.client);
     await loginPage.assertSignedInAs(accounts.client);

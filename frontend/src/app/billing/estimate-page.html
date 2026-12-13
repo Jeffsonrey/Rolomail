@@ -15,6 +15,9 @@
   }
 
   <section class="card">
+    <!-- Long product names wrap; on a very narrow screen the table scrolls inside the card, never the page. -->
+    <div class="table-scroll" data-testid="estimate-lines-scroll" role="region" tabindex="0"
+         aria-label="Estimate lines" i18n-aria-label="@@estimate.linesLabel">
     <table data-testid="estimate-lines">
       <thead>
         <tr>
@@ -27,7 +30,7 @@
       <tbody>
         @for (line of estimate.lines; track line.id) {
           <tr>
-            <td>{{ description(line) }}</td>
+            <td class="description">{{ description(line) }}</td>
             <td class="number">{{ line.quantity }}</td>
             <td class="number">{{ amount(line.unitPrice) }}</td>
             <td class="number">{{ amount(line.lineTotal) }}</td>
@@ -35,6 +38,7 @@
         }
       </tbody>
     </table>
+    </div>
 
     <dl class="totals" data-testid="estimate-totals">
       <div>
