@@ -5,7 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-interface ProductRepository extends JpaRepository<Product, Long> {
+public interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("""
             select new com.rolomail.product.ProductCatalogItem(
                 product.id, product.name, product.styleNumber, product.category, product.basePrice,
