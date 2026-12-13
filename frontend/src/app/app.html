@@ -14,6 +14,9 @@
         @if (seesCatalog(account)) {
           <a routerLink="/products" routerLinkActive="active" i18n="@@nav.catalog">Catalog</a>
         }
+        @if (account.role === 'EMBROIDERY_EMPLOYEE' || account.role === 'SALES_REPRESENTATIVE') {
+          <a routerLink="/embroidery/jobs" routerLinkActive="active" i18n="@@emb.title">Job board</a>
+        }
       </nav>
     }
 

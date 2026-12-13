@@ -159,6 +159,8 @@
   .top-bar { flex-wrap: wrap; }
   .brand { font-size: 0; gap: 0; padding: 4px; }
   .nav { order: 3; width: 100%; }
+  .nav:has(a:nth-child(4)) { flex-wrap: wrap; border-radius: var(--radius-xl); }
+  .nav:has(a:nth-child(4)) a { flex: 1 0 40%; padding-inline: 4px; }
   .nav a { flex: 1; text-align: center; }
   .person { gap: 6px; padding-right: 10px; }
   .menu-item { min-height: 44px; }

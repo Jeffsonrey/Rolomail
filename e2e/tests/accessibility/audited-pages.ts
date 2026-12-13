@@ -12,6 +12,7 @@ export const auditedPages: AuditedPage[] = [
   { name: 'Login', path: '/login' },
   { name: 'Request an account', path: '/request-account' },
   { name: 'Forgot password', path: '/forgot-password' },
+  { name: 'Job board', path: '/embroidery/jobs', account: accounts.embroidery },
   { name: 'Sales home', path: '/sales', account: accounts.sales },
   { name: 'Product catalog', path: '/products', account: accounts.sales },
   { name: 'Product form (new)', path: '/products/new', account: accounts.sales },
@@ -44,8 +45,15 @@ const account = {
   history: [{ occurredAt: '2026-12-01T14:00:00Z', actorEmail: 'admin@rolomail.test', action: 'ACCOUNT_CREATED', details: null }],
 };
 
+export const embroideryJobs = [{
+  id: 1042, client: 'ABC Construction', product: 'Polo', quantity: 30, size: 'L',
+  status: 'PENDING', receivedAt: '2026-11-03T15:00:00Z', place: 'FRONT_TOP_LEFT',
+  stitchText: 'ABC', logoPreview: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 32"%3E%3Ctext y="22"%3EABC%3C/text%3E%3C/svg%3E',
+}];
+
 /** One sample answer per API the audited pages call, so each page shows real content. */
 const answers: [RegExp, unknown][] = [
+  [/^\/api\/embroidery\/jobs$/, embroideryJobs],
   [/^\/api\/products\/\d+\/image$/, 'image'],
   [/^\/api\/products(\/active|\/search)?$/, [product, { ...product, id: 2, name: 'Safety vest', active: false }]],
   [/^\/api\/products\/\d+$/, product],

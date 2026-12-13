@@ -290,6 +290,12 @@ describe('App shell', () => {
       expect((await open('/admin', CLIENT)).heading).toBe('Access denied');
     });
 
+    for (const account of [CLIENT, ADMIN]) {
+      it(`refuses job board access for ${account.role}`, async () => {
+        expect((await open('/embroidery/jobs', account)).heading).toBe('Access denied');
+      });
+    }
+
     it('shows 403 when an embroidery employee opens the catalog', async () => {
       expect((await open('/products', EMBROIDERY)).heading).toBe('Access denied');
     });
