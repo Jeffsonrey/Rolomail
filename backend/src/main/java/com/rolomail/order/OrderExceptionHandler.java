@@ -21,5 +21,16 @@ class OrderExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError("order_not_found", Map.of()));
     }
 
+    /** BR-19: no store chosen, the order is refused (ROL-28, second criterion). */
+    @ExceptionHandler(PickUpStoreRequiredException.class)
+    ResponseEntity<ApiError> storeRequired() {
+        return ResponseEntity.badRequest().body(new ApiError("store_required", Map.of("storeId", "required")));
+    }
+
+    @ExceptionHandler(StoreNotFoundException.class)
+    ResponseEntity<ApiError> storeNotFound() {
+        return ResponseEntity.badRequest().body(new ApiError("store_not_found", Map.of("storeId", "not_found")));
+    }
+
     record ApiError(String code, Map<String, String> fieldErrors) {}
 }

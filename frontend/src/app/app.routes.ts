@@ -70,6 +70,13 @@ export const routes: Routes = [
     loadComponent: () => import('./products/product-catalog-page').then((m) => m.ProductCatalogPage),
   },
 
+  // Placing an order (UC-17): step 3, the pick-up store of a draft (ROL-28).
+  {
+    path: 'orders/:id/pickup',
+    canActivate: [roleGuard('BUSINESS_CLIENT')],
+    loadComponent: () => import('./orders/order-pickup-page').then((m) => m.OrderPickupPage),
+  },
+
   {
     path: 'clients/new',
     title: $localize`:@@page.title.addClient:Add client`,

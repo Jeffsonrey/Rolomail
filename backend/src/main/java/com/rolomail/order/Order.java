@@ -34,7 +34,7 @@ public class Order {
     @Column(nullable = false)
     private OrderStatus status;
 
-    /** The store where the order is picked up; chosen when the order is placed (later ticket). */
+    /** The store where the order is picked up (BR-19); chosen on the draft before it is placed (ROL-28). */
     @Column(name = "pick_up_store_id")
     private Long pickUpStoreId;
 
@@ -73,6 +73,25 @@ public class Order {
     /** Only the people of the company see its orders (ROL-26, fourth criterion). */
     boolean belongsTo(Long companyId) {
         return clientId.equals(companyId);
+    }
+
+    /** The client picks the order up in this store (BR-19, ROL-28 first criterion). */
+    void choosePickUpStore(Long storeId) {
+        if (storeId == null) {
+            throw new PickUpStoreRequiredException();
+        }
+        this.pickUpStoreId = storeId;
+        this.updatedAt = Instant.now();
+    }
+
+    /**
+     * BR-19: an order without a pick-up store cannot be placed (ROL-28, second criterion).
+     * The place-order step (ROL-29) calls this before it changes the status.
+     */
+    void ensureReadyToPlace() {
+        if (pickUpStoreId == null) {
+            throw new PickUpStoreRequiredException();
+        }
     }
 
     public Long getId() {

@@ -1,0 +1,97 @@
+<section class="page-heading">
+  <div>
+    <h1 i18n="@@orders.pickupTitle">Pickup at a store</h1>
+    <p i18n="@@orders.pickupDescription">Choose the store where you pick up the order, then place it. Prices come later, in the estimate.</p>
+  </div>
+  @if (!hasNoCompany && !loading() && !loadError()) {
+    <button class="button button-primary" type="submit" form="pickup-form" [disabled]="saving()" i18n="@@orders.placeOrder">Place order</button>
+  }
+</section>
+
+<ol class="steps" aria-label="Order steps" i18n-aria-label="@@orders.steps">
+  <li class="step-done"><span class="step-mark" aria-hidden="true">✓</span><span i18n="@@orders.stepProducts">Choose products</span></li>
+  <li class="step-done"><span class="step-mark" aria-hidden="true">✓</span><span i18n="@@orders.stepNeedsSheet">Check your needs sheet</span></li>
+  <li class="step-current" aria-current="step"><span class="step-mark" aria-hidden="true">3</span><span i18n="@@orders.stepPickup">Pickup and place order</span></li>
+</ol>
+
+@if (hasNoCompany) {
+  <div class="banner" role="alert" data-testid="no-company">
+    <svg class="banner-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 3 2 20h20L12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+      <path d="M12 10v4.5M12 17.2v.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+    </svg>
+    <div>
+      <p class="banner-title" i18n="@@products.noCompanyTitle">No company linked to your account</p>
+      <p i18n="@@products.noCompanyText">Contact an administrator to link your account to a company before you order.</p>
+    </div>
+  </div>
+} @else if (loading()) {
+  <p class="status-message" role="status" i18n="@@orders.loadingStores">Loading stores...</p>
+} @else if (loadError() === 'not_found') {
+  <p class="status-message error-message" role="alert" i18n="@@orders.orderNotFound">This order cannot be found.</p>
+} @else if (loadError()) {
+  <div class="status-message error-message" role="alert">
+    <span i18n="@@orders.loadStoresError">Could not load the stores.</span>
+    <button class="text-button" type="button" (click)="load()" i18n="@@orders.retry">Try again</button>
+  </div>
+} @else {
+  @if (saveError()) {
+    <div class="banner" role="alert" data-testid="order-error">
+      <svg class="banner-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 3 2 20h20L12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+        <path d="M12 10v4.5M12 17.2v.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+      </svg>
+      <div>
+        <p class="banner-title" i18n="@@orders.notPlacedTitle">Order not placed</p>
+        @switch (saveError()) {
+          @case ('store_required') {
+            <p i18n="@@orders.chooseStore">Choose a store</p>
+          }
+          @case ('store_not_found') {
+            <p i18n="@@orders.storeNotAvailable">This store cannot be chosen. Choose another store.</p>
+          }
+          @default {
+            <p i18n="@@orders.saveError">Could not save the store. Please try again.</p>
+          }
+        }
+      </div>
+    </div>
+  }
+  @if (savedStore(); as store) {
+    <p class="saved-message" role="status" data-testid="store-saved">
+      <span i18n="@@orders.storeSaved">Pick-up store saved: {{ store.name }}.</span>
+      <span i18n="@@orders.notPlacedYet">Your order is not placed yet.</span>
+    </p>
+  }
+
+  <div class="layout">
+    <form id="pickup-form" class="card" novalidate (submit)="$event.preventDefault(); submit()">
+      <fieldset [attr.aria-invalid]="storeMissing() || null" [attr.aria-describedby]="storeMissing() ? 'store-error' : null">
+        <legend i18n="@@orders.pickupQuestion">Where do you pick up your order?</legend>
+        <div class="stores">
+          @for (store of stores(); track store.id) {
+            <label class="store-option" [class.store-selected]="selectedStoreId() === store.id">
+              <input
+                type="radio"
+                name="pickUpStore"
+                [value]="store.id"
+                [checked]="selectedStoreId() === store.id"
+                (change)="select(store.id)"
+              />
+              <span class="store-name">{{ store.name }}</span>
+            </label>
+          }
+        </div>
+      </fieldset>
+      @if (storeMissing()) {
+        <p id="store-error" class="field-error" i18n="@@orders.chooseStoreField">Choose a store.</p>
+      }
+    </form>
+
+    <aside class="card summary" aria-labelledby="summary-title">
+      <h2 id="summary-title" i18n="@@orders.summaryTitle">Summary</h2>
+      <p class="summary-label" i18n="@@orders.afterPlacing">After you place it</p>
+      <p class="summary-value" i18n="@@orders.afterPlacingText">A sales representative reviews it and sends you an estimate. You get a confirmation email.</p>
+    </aside>
+  </div>
+}
