@@ -233,6 +233,26 @@ class ClientApiIntegrationTests {
     }
 
     @Test
+    void createsNegotiatedClientsInOneRequestAndRetainsPricingOnContactUpdates() throws Exception {
+        String body = request("Negotiated On Creation", "new-negotiated@example.ca", null)
+                .replace("\"priceLevel\":null", "\"priceLevel\":\"NEGOTIATED\"");
+        String response = performAsSales(post("/api/clients").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.priceLevel").value("NEGOTIATED"))
+                .andExpect(jsonPath("$.approvedCredit").value(0.0))
+                .andReturn().getResponse().getContentAsString();
+        long id = objectMapper.readTree(response).get("id").asLong();
+        performAsSales(put("/api/clients/{id}", id).contentType(MediaType.APPLICATION_JSON)
+                        .content(request("Updated Company", "new-negotiated@example.ca", null)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.priceLevel").value("NEGOTIATED"))
+                .andExpect(jsonPath("$.approvedCredit").value(0.0));
+        performAsSales(get("/api/clients/{id}", id))
+                .andExpect(jsonPath("$.priceLevel").value("NEGOTIATED"))
+                .andExpect(jsonPath("$.approvedCredit").value(0.0));
+    }
+
+    @Test
     void persistsPricingLevelAndKeepsCreditWhenPricingDoesNotSupplyIt() throws Exception {
         long id = createClient("Pricing Company", "pricing@example.ca");
         performAsSales(pricingRequest(id, "price-level", "{\"priceLevel\":\"NEGOTIATED\",\"approvedCredit\":125.50}"))
@@ -254,7 +274,7 @@ class ClientApiIntegrationTests {
                         .content(request("Pricing Company Updated", "pricing@example.ca", null)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.priceLevel").value("NEGOTIATED"))
-                .andExpect(jsonPath("$.approvedCredit").value(nullValue()));
+                .andExpect(jsonPath("$.approvedCredit").value(0.0));
     }
 
     @Test
@@ -270,6 +290,11 @@ class ClientApiIntegrationTests {
         performAsSales(pricingRequest(id, "price-level", "{\"priceLevel\":\"NEGOTIATED\"}"))
                 .andExpect(status().isOk());
         performAsSales(pricingRequest(id, "negotiated-prices", initial)).andExpect(status().isNoContent());
+        performAsSales(get("/api/clients/{id}/negotiated-prices", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].productId").value(first))
+                .andExpect(jsonPath("$[0].amount").value(25.50))
+                .andExpect(jsonPath("$[1].productId").value(second));
 
         String negative = "{\"prices\":[{\"productId\":%d,\"amount\":0},{\"productId\":%d,\"amount\":-0.001}]}"
                 .formatted(first, second);
@@ -294,6 +319,18 @@ class ClientApiIntegrationTests {
         performAsSales(pricingRequest(id, "negotiated-prices", replacement)).andExpect(status().isNoContent());
         performAsSales(pricingRequest(id, "negotiated-prices", replacement)).andExpect(status().isNoContent());
         assertThat(storedPrices(id)).containsExactly(new BigDecimal("0.00"));
+        performAsSales(get("/api/clients/{id}/negotiated-prices", id))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].amount").value(0));
+        performAsSales(get("/api/clients/{id}/negotiated-prices", Long.MAX_VALUE))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/clients/{id}/negotiated-prices", id))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/clients/{id}/negotiated-prices", id).with(user("client").roles("BUSINESS_CLIENT")))
+                .andExpect(status().isForbidden());
+        performAsSales(pricingRequest(id, "negotiated-prices", "{\"prices\":[]}"))
+                .andExpect(status().isNoContent());
+        performAsSales(get("/api/clients/{id}/negotiated-prices", id))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         performAsSales(pricingRequest(Long.MAX_VALUE, "negotiated-prices", replacement))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("clientNotFound"));
@@ -346,6 +383,6 @@ class ClientApiIntegrationTests {
     private String request(String companyName, String email, String approvedCredit, String street) throws Exception {
         return objectMapper.writeValueAsString(new ClientRequest(companyName, "Jordan Lee", email,
                 "450-555-0123", street, "Longueuil", "qc", "J4K 2V1",
-                "Workwear account", approvedCredit == null ? null : new BigDecimal(approvedCredit)));
+                "Workwear account", approvedCredit == null ? null : new BigDecimal(approvedCredit), null));
     }
 }

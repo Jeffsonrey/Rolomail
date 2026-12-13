@@ -18,6 +18,11 @@ export interface Client {
   geocodingWarning: boolean;
 }
 
+export interface NegotiatedPrice {
+  productId: number;
+  amount: number;
+}
+
 export interface CompanyPerson {
   name: string;
   email: string;
@@ -34,6 +39,7 @@ export interface ClientRequest {
   postalCode: string;
   description: string | null;
   approvedCredit: number | null;
+  priceLevel?: PriceLevel;
 }
 
 export interface ClientApiError {

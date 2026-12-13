@@ -48,6 +48,8 @@ class ClientPricingServiceTests {
                 .approvedCredit()).isNull();
         assertThat(pricing.updatePriceLevel(3L, new PriceLevelRequest(PriceLevel.NEGOTIATED, null))
                 .approvedCredit()).isEqualTo(new BigDecimal("0.00"));
+        client.update("Workwear Co.", "Jordan Lee", null, null, client.getContactInformation());
+        assertThat(client.getApprovedCredit()).isEqualTo(new BigDecimal("0.00"));
         assertThat(pricing.updatePriceLevel(3L, new PriceLevelRequest(PriceLevel.STANDARD, null))
                 .approvedCredit()).isEqualTo(new BigDecimal("0.00"));
     }

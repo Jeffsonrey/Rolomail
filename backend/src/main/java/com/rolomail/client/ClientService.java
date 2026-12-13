@@ -59,6 +59,7 @@ public class ClientService {
         geocode(contact);
         Client client = new Client(clean(request.companyName()), clean(request.contactName()),
                 cleanOptional(request.description()), request.approvedCredit(), contact);
+        client.updatePricing(request.priceLevel() == null ? PriceLevel.STANDARD : request.priceLevel(), null);
         return save(client);
     }
 
@@ -81,6 +82,9 @@ public class ClientService {
             current.updateEmailAndPhone(requested.getEmail(), requested.getPhoneNumber());
             client.update(clean(request.companyName()), clean(request.contactName()),
                     cleanOptional(request.description()), request.approvedCredit(), current);
+            if (request.priceLevel() != null) {
+                client.updatePricing(request.priceLevel(), null);
+            }
             return save(client);
         });
     }

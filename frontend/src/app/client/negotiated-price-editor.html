@@ -1,0 +1,51 @@
+@if (loading()) {
+  <p role="status" i18n="@@clients.pricesLoading">Loading negotiated prices…</p>
+} @else if (loadError()) {
+  <p class="notice error" role="alert" i18n="@@clients.pricesLoadError">Negotiated prices could not be loaded.</p>
+  <button class="button secondary" type="button" (click)="load()" i18n="@@clients.pricesRetry">Try again</button>
+} @else if (!catalog().length) {
+  <p role="status" i18n="@@clients.noPricingProducts">No products are available. Add a product before setting negotiated prices.</p>
+  <a class="button secondary" routerLink="/products/new" i18n="@@clients.addPricingProduct">Add a product</a>
+  <button class="button secondary" type="button" (click)="load()" i18n="@@clients.reloadPricingProducts">Reload products</button>
+} @else {
+  @if (saved()) {
+    <p class="notice success" role="status" i18n="@@clients.pricesSaved">Negotiated prices saved.</p>
+  }
+  @if (prices().length) {
+    <ul class="price-summary">
+      @for (price of prices(); track price.productId) {
+        <li><span>{{ productName(price.productId) }}</span><strong>{{ currency.format(price.amount) }}</strong></li>
+      }
+    </ul>
+  } @else {
+    <p i18n="@@clients.noNegotiatedPrices">No negotiated prices. Products use the normal price.</p>
+  }
+  <button class="button secondary" type="button" (click)="open(priceDialog)" i18n="@@clients.editNegotiatedPrices">Edit negotiated prices</button>
+  <dialog #priceDialog class="panel price-editor" aria-labelledby="negotiated-prices-heading" aria-describedby="negotiated-prices-help" (cancel)="cancel($event)">
+    <h2 id="negotiated-prices-heading">{{ title }}</h2>
+    <p id="negotiated-prices-help" i18n="@@clients.negotiatedPricesHelp">Set the price this client pays for each product. Leave a price blank to use the normal price.</p>
+    @if (saveError()) {
+      <p class="notice error" role="alert" i18n="@@clients.pricesSaveError">Negotiated prices could not be saved. Your changes are still here. Please try again.</p>
+    }
+    <form (submit)="$event.preventDefault(); save(priceDialog)" novalidate>
+      <fieldset [disabled]="saving()">
+        @for (field of fields; track field.product.id) {
+          <div class="field">
+            <label [for]="'negotiated-price-' + field.product.id">{{ field.product.name }} · <span i18n="@@clients.normalPrice">normal {{ currency.format(field.product.basePrice) }}</span></label>
+            <input [id]="'negotiated-price-' + field.product.id" type="text" inputmode="decimal" [formControl]="field.control" [attr.aria-invalid]="field.control.touched && field.control.invalid" [attr.aria-describedby]="message(field.control) ? 'price-error-' + field.product.id : null" />
+            @if (message(field.control); as error) {
+              <small class="field-error" [id]="'price-error-' + field.product.id" role="alert">{{ error }}</small>
+            }
+          </div>
+        }
+      </fieldset>
+      <div class="picker-actions">
+        <button class="button secondary" type="button" [disabled]="saving()" (click)="priceDialog.close()" i18n="@@clients.cancel">Cancel</button>
+        <button class="button primary" type="submit" [disabled]="saving()">
+          @if (saving()) { <span i18n="@@clients.saving">Saving…</span> }
+          @else { <span i18n="@@clients.savePriceLevel">Save</span> }
+        </button>
+      </div>
+    </form>
+  </dialog>
+}
