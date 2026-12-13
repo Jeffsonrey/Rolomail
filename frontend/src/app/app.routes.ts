@@ -77,6 +77,13 @@ export const routes: Routes = [
     loadComponent: () => import('./client/client-list-page').then((m) => m.ClientListPage),
   },
 
+  // Estimates (ROL-75): the Sales Representative generates the estimate of a reviewed order.
+  {
+    path: 'orders/:orderId/estimate',
+    canActivate: [roleGuard('SALES_REPRESENTATIVE')],
+    loadComponent: () => import('./billing/estimate-page').then((m) => m.EstimatePage),
+  },
+
   {
     path: 'forbidden',
     canActivate: [signedInGuard],

@@ -1,0 +1,31 @@
+:host { display: block; margin: 0 auto; max-width: 760px; padding: var(--space-sm) var(--space-sm) 48px; }
+h1 { font-size: 32px; font-weight: 700; letter-spacing: -0.03em; margin: 0; }
+.eyebrow { color: var(--text-muted); font-weight: 600; margin: 0 0 8px; }
+.title { align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-md); margin-bottom: 4px; }
+.intro { color: var(--text-secondary); margin: 0 0 20px; }
+.card { background: var(--bg-surface); border-radius: var(--radius-xl); box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: 18px; margin: 20px 0; padding: 24px; }
+.card p { margin: 0; }
+table { border-collapse: collapse; width: 100%; }
+th { color: var(--text-muted); font-size: 13px; font-weight: 700; padding: 0 8px 10px; text-align: left; }
+td { border-top: 1px solid var(--border-default); padding: 12px 8px; }
+.number { text-align: right; white-space: nowrap; }
+.totals { border-top: 2px solid var(--border-default); display: flex; flex-direction: column; gap: 8px; margin: 0; padding-top: 14px; }
+.totals div { display: flex; gap: var(--space-md); justify-content: space-between; }
+.totals dt { color: var(--text-secondary); }
+.totals dd { margin: 0; white-space: nowrap; }
+.totals .discount dd { color: #1f5c27; }
+.totals .strong dt, .totals .strong dd { color: var(--text-primary); font-weight: 700; }
+.totals .total { border-top: 1px solid var(--border-default); font-size: 20px; font-weight: 700; padding-top: 10px; }
+.totals .total dt { color: var(--text-primary); }
+.actions { display: flex; justify-content: flex-end; }
+.button { align-items: center; border: 1px solid transparent; border-radius: var(--radius-lg); cursor: pointer; display: inline-flex; font: inherit; font-weight: 700; min-height: 44px; padding: 0 20px; }
+.button.primary { background: var(--bg-inverse); color: var(--text-on-accent); }
+.button:disabled { cursor: wait; opacity: .65; }
+.badge { background: var(--bg-subtle); border-radius: 999px; color: var(--text-muted); font-size: 13px; font-weight: 700; padding: 4px 10px; }
+.notice { border-radius: var(--radius-md); margin: 16px 0; padding: 12px 14px; }
+.notice.success { background: #e7f4e8; color: #1f5c27; }
+.notice.error { background: var(--bg-danger); color: var(--text-danger); }
+@media (max-width: 560px) {
+  th, td { padding-left: 4px; padding-right: 4px; }
+  .card { padding: 16px; }
+}
