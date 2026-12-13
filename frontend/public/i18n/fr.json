@@ -132,7 +132,6 @@
     "products.statusChangeError": "Impossible de modifier le statut du produit. Veuillez réessayer.",
     "products.noCompanyTitle": "Aucune entreprise n’est liée à votre compte",
     "products.noCompanyText": "Communiquez avec un administrateur pour lier votre compte à une entreprise avant de commander.",
-    "products.productAvailability": "Disponibilité du produit",
     "products.availabilityLabel": "Disponibilité de {$productName}",
     "products.availabilityTitle": "Disponibilité",
     "products.availabilityDescription": "Un produit indisponible ne peut pas être ajouté à une nouvelle commande.",

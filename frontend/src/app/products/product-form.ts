@@ -9,7 +9,7 @@ import { Product, ProductInput, ProductService } from './product.service';
 const MAX_IMAGE_SIZE = 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 const STANDARD_SIZES = ['One size', 'XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
-const PRODUCT_NAME_CHARACTERS = /^[\p{L}\p{M}\p{N}\p{Zs}&'’.,()/+-]+$/u;
+const PRODUCT_NAME_CHARACTERS = /^[^<>\p{Cc}]+$/u;
 
 function validProductName(control: AbstractControl): ValidationErrors | null {
   const value = String(control.value ?? '');
@@ -68,6 +68,7 @@ export class ProductForm implements OnInit {
   protected changingStatus = false;
   protected statusChangeError = false;
   private savedImagePreviewUrl = '';
+  private savedProductName = '';
   private imageReadGeneration = 0;
   private isReadingImage = false;
 
@@ -85,6 +86,7 @@ export class ProductForm implements OnInit {
     this.productsApi.get(this.productId).subscribe({
       next: (product) => {
         this.active = product.active;
+        this.savedProductName = product.name;
         this.productForm.patchValue({
           name: product.name,
           description: product.description ?? '',
@@ -142,8 +144,8 @@ export class ProductForm implements OnInit {
     return labels[category] ?? category;
   }
 
-  protected availabilityLabel(productName: string): string {
-    return $localize`:@@products.availabilityLabel:Availability for ${productName}:productName:`;
+  protected availabilityLabel(): string {
+    return $localize`:@@products.availabilityLabel:Availability for ${this.savedProductName}:productName:`;
   }
 
   protected selectImage(event: Event): void {

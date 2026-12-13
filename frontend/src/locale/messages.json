@@ -157,7 +157,6 @@
     "products.styleNumber": "Style number",
     "products.status": "Status",
     "products.actions": "Actions",
-    "products.productAvailability": "Product availability",
     "products.availabilityLabel": "Availability for {$productName}",
     "products.edit": "Edit",
     "products.statusChangeError": "Could not change the product status. Please try again.",

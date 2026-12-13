@@ -15,7 +15,7 @@ import java.util.Objects;
 public record ProductRequest(
         @NotBlank(message = "Name is required.")
         @Size(max = 120, message = "Name must be 120 characters or fewer.")
-        @Pattern(regexp = "[\\p{L}\\p{M}\\p{N}\\p{Zs}&'’.,()/+-]+",
+        @Pattern(regexp = "[^<>\\p{Cc}]+",
                 message = "Name contains invalid characters.")
         String name,
         // The user story limits style numbers to 40 characters; uniqueness is enforced in the service and database.

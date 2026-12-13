@@ -131,6 +131,8 @@ describe('ProductCatalogPage', () => {
     expect(page.textContent).toContain('Search, filter by category or switch availability.');
     expect(page.textContent).toContain('PS-101');
     expect(page.textContent).toContain('Soft cotton blend');
+    expect(page.querySelector('.product-link')?.textContent).not.toContain('Soft cotton blend');
+    expect(page.querySelector('.product-description')?.textContent).toContain('Soft cotton blend');
     expect(page.textContent).toContain('$24.00');
     expect(page.textContent).not.toContain('$21.60');
     expect(page.querySelector('img')?.getAttribute('src')).toBe('blob:product-image');

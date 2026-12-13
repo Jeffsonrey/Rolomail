@@ -232,7 +232,7 @@
             role="switch"
             [checked]="active"
             [disabled]="changingStatus"
-            [attr.aria-label]="availabilityLabel(productForm.controls.name.value)"
+            [attr.aria-label]="availabilityLabel()"
             (change)="setActive($any($event.target))"
           />
           <span class="switch-track" aria-hidden="true"></span>

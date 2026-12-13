@@ -250,6 +250,33 @@ class ProductControllerTests {
     }
 
     @Test
+    void acceptsCommonProductNamePunctuation() throws Exception {
+        String name = "Gildan® polo #2, 100%: \"winter\" – ™";
+        String jsonName = name.replace("\"", "\\\"");
+        String request = validRequest().replace(
+                "\"name\": \"Polo shirt\"", "\"name\": \"" + jsonName + "\"");
+        when(service.create(any(ProductRequest.class))).thenReturn(response());
+
+        mvc.perform(post("/api/products")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(request))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void rejectsDescriptionLongerThanOneThousandCharacters() throws Exception {
+        String request = validRequest().replace(
+                "\"description\": \"Soft cotton blend\"",
+                "\"description\": \"" + "x".repeat(1001) + "\"");
+
+        mvc.perform(post("/api/products")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(request))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.description").value("Maximum 1000 characters."));
+    }
+
+    @Test
     void rejectsImageDataLargerThanOneMegabyte() throws Exception {
         String oversizedImage = validRequest().replace(
                 "data:image/png;base64,abc",

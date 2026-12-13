@@ -214,6 +214,17 @@ describe('ProductForm', () => {
     expect(api.create).not.toHaveBeenCalled();
   });
 
+  it('accepts common punctuation in product names', () => {
+    const fixture = createForm();
+    fillRequiredFields(fixture);
+    const name = 'Gildan® polo #2, 100%: "winter" – ™';
+    setValue(fixture, '#name', name);
+
+    submit(fixture);
+
+    expect(api.create).toHaveBeenCalledWith(expect.objectContaining({ name }));
+  });
+
   it('creates a valid product', () => {
     const fixture = createForm();
     fillRequiredFields(fixture);
@@ -440,7 +451,10 @@ describe('ProductForm', () => {
     routeId = '3';
     const fixture = createForm();
     fixture.detectChanges();
+    const availabilitySwitch = fixture.nativeElement.querySelector('[role="switch"]');
+    expect(availabilitySwitch.getAttribute('aria-label')).toBe('Availability for Polo shirt');
     setValue(fixture, '#name', 'Updated polo shirt');
+    expect(availabilitySwitch.getAttribute('aria-label')).toBe('Availability for Polo shirt');
     selectSizes(fixture, 'M', 'XL');
     setValue(fixture, '[data-size-price="M"]', '0');
     setValue(fixture, '[data-size-price="XL"]', '4');

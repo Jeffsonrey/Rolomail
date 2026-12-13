@@ -186,6 +186,23 @@ class ProductDatabaseTests {
         mvc.perform(get("/api/products/" + id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.description").value("Soft cotton blend"));
+
+        mvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productRequest("PS-105").replace(
+                                "\"name\": \"Polo shirt\",",
+                                "\"name\": \"Polo shirt\",\n  \"description\": \"   \",")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.description").value(org.hamcrest.Matchers.nullValue()));
+
+        Long blankDescriptionId = products.findAll().stream()
+                .filter(product -> product.getStyleNumber().equals("PS-105"))
+                .findFirst()
+                .orElseThrow()
+                .getId();
+        mvc.perform(get("/api/products/" + blankDescriptionId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.description").value(org.hamcrest.Matchers.nullValue()));
     }
 
     @Test

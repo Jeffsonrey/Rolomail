@@ -79,7 +79,9 @@ public class Product {
 
     void updateFrom(ProductRequest request) {
         name = request.name().trim();
-        description = request.description() == null ? null : request.description().trim();
+        description = request.description() == null || request.description().isBlank()
+                ? null
+                : request.description().trim();
         styleNumber = request.styleNumber().trim();
         category = request.category();
         basePrice = request.basePrice();

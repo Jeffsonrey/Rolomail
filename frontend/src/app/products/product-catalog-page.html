@@ -133,13 +133,7 @@
                     } @else {
                       <img class="product-thumbnail" [src]="imageSources[product.id] || null" [alt]="product.name" />
                     }
-                    <span>
-                      <span>{{ product.name }}</span>
-                      @if (product.description) {
-                        <br />
-                        <small>{{ product.description }}</small>
-                      }
-                    </span>
+                    <span>{{ product.name }}</span>
                   </a>
                 } @else {
                   @if (imageLoadErrors[product.id]) {
@@ -147,13 +141,10 @@
                   } @else {
                     <img class="product-thumbnail" [src]="imageSources[product.id] || null" [alt]="product.name" />
                   }
-                  <span>
-                    <span>{{ product.name }}</span>
-                    @if (product.description) {
-                      <br />
-                      <small>{{ product.description }}</small>
-                    }
-                  </span>
+                  <span>{{ product.name }}</span>
+                }
+                @if (product.description) {
+                  <small class="product-description">{{ product.description }}</small>
                 }
               </td>
               <td>{{ categoryName(product.category) }}</td>
