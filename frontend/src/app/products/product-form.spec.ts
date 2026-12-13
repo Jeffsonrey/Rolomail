@@ -200,6 +200,22 @@ describe('ProductForm', () => {
     }));
   });
 
+  it('adds a custom size when Enter is pressed without submitting the form', () => {
+    const fixture = createForm();
+    const customSize: HTMLInputElement = fixture.nativeElement.querySelector('#custom-size');
+    customSize.value = '10';
+    customSize.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    customSize.dispatchEvent(enter);
+    fixture.detectChanges();
+
+    expect(enter.defaultPrevented).toBe(true);
+    expect(fixture.nativeElement.querySelector('[data-size-price="10"]')).not.toBeNull();
+    expect(customSize.value).toBe('');
+  });
+
   it('adds boot size 10 and offers Big back embroidery', () => {
     const fixture = createForm();
     const placeOptions: string[] = Array.from(

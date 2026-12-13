@@ -115,10 +115,13 @@
             id="custom-size"
             type="text"
             maxlength="40"
+            i18n-aria-label="@@products.customSizeLabel"
+            aria-label="Custom size"
             [value]="customSize"
             i18n-placeholder="@@products.customSizePlaceholder"
             placeholder="Example: 10 or One size"
             (input)="updateCustomSize($event)"
+            (keydown.enter)="$event.preventDefault(); addCustomSize()"
           />
           <button
             class="custom-size-button"
@@ -128,7 +131,7 @@
           >Add size</button>
         </div>
         @if (customSizeError) {
-          <span class="field-error" role="alert" i18n="@@products.customSizeInvalid">Enter a size of 40 characters or fewer.</span>
+          <span class="field-error" role="alert" i18n="@@products.customSizeInvalid">Enter a size (40 characters or fewer).</span>
         }
       </div>
 
