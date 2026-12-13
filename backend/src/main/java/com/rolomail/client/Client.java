@@ -68,6 +68,8 @@ public class Client {
         this.priceLevel = priceLevel;
         if (approvedCredit != null) {
             this.approvedCredit = approvedCredit;
+        } else if (priceLevel == PriceLevel.NEGOTIATED && this.approvedCredit == null) {
+            this.approvedCredit = new BigDecimal("0.00");
         }
     }
 

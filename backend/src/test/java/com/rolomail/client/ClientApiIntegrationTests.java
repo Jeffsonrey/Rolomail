@@ -216,6 +216,23 @@ class ClientApiIntegrationTests {
     }
 
     @Test
+    void switchingToNegotiatedPersistsZeroCreditWhenNoCreditWasApproved() throws Exception {
+        long id = createClient("No Credit Company", "no-credit@example.ca");
+        performAsSales(get("/api/clients/{id}", id))
+                .andExpect(jsonPath("$.approvedCredit").value(nullValue()));
+        performAsSales(pricingRequest(id, "price-level", "{\"priceLevel\":\"NEGOTIATED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.priceLevel").value("NEGOTIATED"))
+                .andExpect(jsonPath("$.approvedCredit").value(0.0));
+        performAsSales(get("/api/clients/{id}", id))
+                .andExpect(jsonPath("$.approvedCredit").value(0.0));
+        performAsSales(get("/api/clients"))
+                .andExpect(jsonPath("$[0].approvedCredit").value(0.0));
+        assertThat(jdbc.queryForObject("SELECT approved_credit FROM client WHERE id = ?", BigDecimal.class, id))
+                .isEqualTo(new BigDecimal("0.00"));
+    }
+
+    @Test
     void persistsPricingLevelAndKeepsCreditWhenPricingDoesNotSupplyIt() throws Exception {
         long id = createClient("Pricing Company", "pricing@example.ca");
         performAsSales(pricingRequest(id, "price-level", "{\"priceLevel\":\"NEGOTIATED\",\"approvedCredit\":125.50}"))

@@ -137,6 +137,9 @@ export class ClientFormPage implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (client) => {
           this.priceLevel = client.priceLevel;
+          if (!this.form.controls.approvedCredit.dirty) {
+            this.form.controls.approvedCredit.setValue(client.approvedCredit?.toFixed(2) ?? '');
+          }
           this.savingPriceLevel = false;
           this.saved = true;
           dialog.close();

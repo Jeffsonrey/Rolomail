@@ -38,6 +38,21 @@ class ClientPricingServiceTests {
     }
 
     @Test
+    void defaultsMissingCreditToZeroOnlyForNegotiatedClients() {
+        var client = new Client("Workwear Co.", "Jordan Lee", null, null,
+                new ContactInformation("contact@example.ca", "450-555-0100", "100 Main Street",
+                        "Longueuil", "QC", "J4K 2V1", null, null));
+        when(clients.findForUpdate(3L)).thenReturn(Optional.of(client));
+
+        assertThat(pricing.updatePriceLevel(3L, new PriceLevelRequest(PriceLevel.STANDARD, null))
+                .approvedCredit()).isNull();
+        assertThat(pricing.updatePriceLevel(3L, new PriceLevelRequest(PriceLevel.NEGOTIATED, null))
+                .approvedCredit()).isEqualTo(new BigDecimal("0.00"));
+        assertThat(pricing.updatePriceLevel(3L, new PriceLevelRequest(PriceLevel.STANDARD, null))
+                .approvedCredit()).isEqualTo(new BigDecimal("0.00"));
+    }
+
+    @Test
     void rejectsStandardClientsBeforeAccessingProductsOrPrices() {
         when(clients.findForUpdate(3L)).thenReturn(Optional.of(client()));
         var prices = List.of(new NegotiatedPricesRequest.Price(1L, BigDecimal.ZERO));

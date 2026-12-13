@@ -24,9 +24,9 @@ describe('ClientFormPage', () => {
 
   afterEach(() => http.verify());
 
-  async function pricingDialog(priceLevel: Client['priceLevel'] = 'STANDARD') {
+  async function pricingDialog(priceLevel: Client['priceLevel'] = 'STANDARD', approvedCredit: number | null = 0) {
     const harness = await RouterTestingHarness.create('/clients/8');
-    http.expectOne('/api/clients/8').flush({ ...client(8), priceLevel });
+    http.expectOne('/api/clients/8').flush({ ...client(8), priceLevel, approvedCredit });
     http.expectOne('/api/clients/8/users').flush([]);
     harness.fixture.detectChanges();
     const root = harness.routeNativeElement!;
@@ -50,6 +50,36 @@ describe('ClientFormPage', () => {
     open();
     return { harness, root, dialog, showModal, close, open, choose, save };
   }
+
+  it('shows the saved zero credit immediately when switching a client with blank credit to Negotiated', async () => {
+    const { harness, root, choose, save } = await pricingDialog('STANDARD', null);
+    const credit = root.querySelector<HTMLInputElement>('#approvedCredit')!;
+    expect(credit.value).toBe('');
+    choose('NEGOTIATED');
+    save.click();
+    http.expectOne('/api/clients/8/price-level').flush({ ...client(8), priceLevel: 'NEGOTIATED', approvedCredit: 0 });
+    harness.fixture.detectChanges();
+    expect(credit.value).toBe('0.00');
+    // Saving the rest of the form must retain the default instead of clearing it again.
+    submit(harness);
+    const update = http.expectOne('/api/clients/8');
+    expect(update.request.body.approvedCredit).toBe(0);
+    update.flush({ ...client(8), priceLevel: 'NEGOTIATED', approvedCredit: 0 });
+    await harness.fixture.whenStable();
+  });
+
+  it('preserves an unsaved credit edit when a price-level save completes', async () => {
+    const { harness, root, choose, save } = await pricingDialog('STANDARD', null);
+    choose('NEGOTIATED');
+    save.click();
+    const request = http.expectOne('/api/clients/8/price-level');
+    const credit = root.querySelector<HTMLInputElement>('#approvedCredit')!;
+    credit.value = '125.50';
+    credit.dispatchEvent(new Event('input'));
+    request.flush({ ...client(8), priceLevel: 'NEGOTIATED', approvedCredit: 0 });
+    harness.fixture.detectChanges();
+    expect(credit.value).toBe('125.50');
+  });
 
   it.each(['STANDARD', 'NEGOTIATED'] as const)(
     'saves a change from %s and uses the saved selection when reopened', async (initial) => {
