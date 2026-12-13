@@ -17,7 +17,15 @@ public class ClientExceptionHandler {
         Map<String, String> errors = new LinkedHashMap<>();
         exception.getBindingResult().getFieldErrors()
                 .forEach(error -> errors.putIfAbsent(error.getField(), error.getDefaultMessage()));
+        exception.getBindingResult().getFieldErrors().stream()
+                .filter(error -> "DecimalMin".equals(error.getCode()))
+                .forEach(error -> errors.put(error.getField(), error.getDefaultMessage()));
         return ResponseEntity.badRequest().body(new ClientApiError("validationFailed", errors));
+    }
+
+    @ExceptionHandler(PricingException.class)
+    ResponseEntity<ClientApiError> pricingFailed(PricingException exception) {
+        return ResponseEntity.status(exception.status()).body(exception.error());
     }
 
     @ExceptionHandler(DuplicateClientEmailException.class)

@@ -5,17 +5,21 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../app.routes';
 import { AccountService } from '../auth/account.service';
+import { LanguageService } from '../i18n/language.service';
 import { Client } from './client.model';
 
 describe('ClientListPage', () => {
   let http: HttpTestingController;
+  let currentLanguage: string;
 
   beforeEach(() => {
+    currentLanguage = 'en';
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: LanguageService, useValue: { get current() { return currentLanguage; } } },
         { provide: AccountService, useValue: { current: async () => ({ role: 'SALES_REPRESENTATIVE' }) } },
       ],
     });
@@ -43,6 +47,24 @@ describe('ClientListPage', () => {
 
     expect(harness.routeNativeElement?.textContent).toContain('Client saved successfully.');
     expect(harness.routeNativeElement?.textContent).toContain('No clients match your search.');
+  });
+
+  it.each([
+    ['en', '$0.00', '$1,234.50'],
+    ['fr', '0,00\u00a0$', '1\u00a0234,50\u00a0$'],
+  ])('renders blank, zero, and positive CAD credit in %s', async (language, zero, positive) => {
+    currentLanguage = language;
+    const harness = await RouterTestingHarness.create('/clients');
+    http.expectOne('/api/clients?search=').flush([
+      client(),
+      { ...client(), id: 2, approvedCredit: 0 },
+      { ...client(), id: 3, approvedCredit: 1234.50 },
+    ]);
+    harness.fixture.detectChanges();
+
+    const amounts = Array.from(harness.routeNativeElement!.querySelectorAll('.credit-amount'),
+      (cell) => cell.textContent!.trim());
+    expect(amounts).toEqual(['', zero, positive]);
   });
 
   it('shows a recoverable message when listing clients fails', async () => {

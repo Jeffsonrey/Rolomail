@@ -4,6 +4,7 @@ import com.rolomail.account.CompanyPerson;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -21,9 +23,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class ClientController {
 
     private final ClientService clientService;
+    private final ClientPricingService pricing;
 
-    public ClientController(ClientService clientService) {
+    public ClientController(ClientService clientService, ClientPricingService pricing) {
         this.clientService = clientService;
+        this.pricing = pricing;
     }
 
     @GetMapping
@@ -50,5 +54,16 @@ public class ClientController {
     @PutMapping("/{id}")
     public ClientResponse update(@PathVariable Long id, @Valid @RequestBody ClientRequest request) {
         return clientService.update(id, request);
+    }
+
+    @PutMapping("/{id}/price-level")
+    public ClientResponse updatePriceLevel(@PathVariable Long id, @Valid @RequestBody PriceLevelRequest request) {
+        return pricing.updatePriceLevel(id, request);
+    }
+
+    @PutMapping("/{id}/negotiated-prices")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void updateNegotiatedPrices(@PathVariable Long id, @Valid @RequestBody NegotiatedPricesRequest request) {
+        pricing.replaceNegotiatedPrices(id, request.prices());
     }
 }
