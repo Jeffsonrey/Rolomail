@@ -73,6 +73,7 @@ export const routes: Routes = [
   // Placing an order (UC-17): step 3, the pick-up store of a draft (ROL-28).
   {
     path: 'orders/:id/pickup',
+    title: $localize`:@@page.title.pickupStore:Pickup at a store`,
     canActivate: [roleGuard('BUSINESS_CLIENT')],
     loadComponent: () => import('./orders/order-pickup-page').then((m) => m.OrderPickupPage),
   },
