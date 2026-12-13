@@ -1,10 +1,12 @@
 import { Page, test as base } from '@playwright/test';
 import LoginPage from '../page-objects/login.page';
+import PickupStorePage from '../page-objects/pickup-store.page';
 import ShellPage from '../page-objects/shell.page';
 
 type Pages = {
   shellPage: ShellPage;
   loginPage: LoginPage;
+  pickupStorePage: PickupStorePage;
 };
 
 /** Each test asks for the page objects it needs by name. Add new page objects here. */
@@ -14,6 +16,9 @@ export const test = base.extend<Pages>({
   },
   loginPage: async ({ page }, use) => {
     await use(new LoginPage(page));
+  },
+  pickupStorePage: async ({ page }, use) => {
+    await use(new PickupStorePage(page));
   },
 });
 

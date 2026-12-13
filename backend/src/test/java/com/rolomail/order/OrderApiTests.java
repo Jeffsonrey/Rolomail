@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -30,7 +32,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.json.JsonMapper;
 
-/** ROL-26 acceptance criteria against the real security chain and PostgreSQL. Auth0 itself is replaced. */
+/** ROL-26 and ROL-28 acceptance criteria against the real security chain and PostgreSQL. Auth0 itself is replaced. */
 @SpringBootTest
 @Import({TestcontainersConfiguration.class, TestTokens.class})
 class OrderApiTests {
@@ -49,6 +51,9 @@ class OrderApiTests {
 
     @Autowired
     private TestTokens tokens;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private final JsonMapper json = JsonMapper.builder().build();
 
@@ -149,6 +154,79 @@ class OrderApiTests {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
         mvc.perform(post("/api/orders/drafts")).andExpect(status().isUnauthorized());
+    }
+
+    // ROL-28, criterion 1: the client chooses one of the six stores and the draft keeps it.
+    @Test
+    void theDraftKeepsTheChosenPickUpStore() throws Exception {
+        var id = createDraft("julie@abc.test");
+        var brossard = storeId("Brossard");
+
+        choose("julie@abc.test", id, "{\"storeId\": " + brossard + "}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pickUpStoreId").value(brossard));
+
+        as("luc@abc.test", get("/api/orders/{id}", id))
+                .andExpect(jsonPath("$.pickUpStoreId").value(brossard));
+        assertThat(orders.findById(id).orElseThrow().getPickUpStoreId()).isEqualTo(brossard);
+    }
+
+    // ROL-28, criterion 2: no store chosen is refused with a code the app turns into a message.
+    @Test
+    void noStoreIsRefusedWithAMessageCode() throws Exception {
+        var id = createDraft("julie@abc.test");
+
+        choose("julie@abc.test", id, "{}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("store_required"))
+                .andExpect(jsonPath("$.fieldErrors.storeId").value("required"));
+        choose("julie@abc.test", id, "{\"storeId\": null}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("store_required"));
+        assertThat(orders.findById(id).orElseThrow().getPickUpStoreId()).isNull();
+    }
+
+    // The server checks the store: only one of the active franchise stores.
+    @Test
+    void aStoreThatIsNotAnActiveFranchiseStoreIsRefused() throws Exception {
+        var id = createDraft("julie@abc.test");
+        var unknown = jdbc.queryForObject("SELECT MAX(id) + 1000 FROM store", Long.class);
+
+        choose("julie@abc.test", id, "{\"storeId\": " + unknown + "}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("store_not_found"));
+        assertThat(orders.findById(id).orElseThrow().getPickUpStoreId()).isNull();
+    }
+
+    @Test
+    void aStoreCannotBeChosenOnADraftOfAnotherCompany() throws Exception {
+        var id = createDraft("julie@abc.test");
+
+        choose("nora@xyz.test", id, "{\"storeId\": " + storeId("Brossard") + "}")
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("order_not_found"));
+        choose("paul@nowhere.test", id, "{\"storeId\": " + storeId("Brossard") + "}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("company_required"));
+        assertThat(orders.findById(id).orElseThrow().getPickUpStoreId()).isNull();
+    }
+
+    @Test
+    void otherRolesAndAnonymousCallsCannotChooseAStore() throws Exception {
+        var id = createDraft("julie@abc.test");
+        var body = "{\"storeId\": " + storeId("Brossard") + "}";
+
+        choose("marc@rolomail.test", id, body).andExpect(status().isForbidden());
+        mvc.perform(put("/api/orders/{id}/pick-up-store", id).contentType("application/json").content(body))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private ResultActions choose(String email, long orderId, String body) throws Exception {
+        return as(email, put("/api/orders/{id}/pick-up-store", orderId).contentType("application/json").content(body));
+    }
+
+    private long storeId(String city) {
+        return jdbc.queryForObject("SELECT id FROM store WHERE city = ?", Long.class, city);
     }
 
     private long createDraft(String email) throws Exception {
