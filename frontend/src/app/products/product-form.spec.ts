@@ -43,7 +43,7 @@ describe('ProductForm', () => {
     if (selector === '#image') {
       fixture.debugElement.query(By.directive(FormGroupDirective))
         .injector.get(FormGroupDirective).form.get('imageDataUrl')?.setValue(value);
-    } else if (selector.startsWith('#size-price-')) {
+    } else if (selector.startsWith('[data-size-price=')) {
       const input: HTMLInputElement = fixture.nativeElement.querySelector(selector);
       input.value = value;
       input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -59,7 +59,7 @@ describe('ProductForm', () => {
     setValue(fixture, '#category', 'TOPS');
     setValue(fixture, '#base-price', '24.00');
     selectSizes(fixture, 'M');
-    setValue(fixture, '#size-price-M', '0');
+    setValue(fixture, '[data-size-price="M"]', '0');
     setValue(fixture, '#colours', 'Blue');
     setValue(fixture, '#standard-discount', '10');
     setValue(fixture, '#image', 'data:image/png;base64,abc');
@@ -216,6 +216,45 @@ describe('ProductForm', () => {
     expect(customSize.value).toBe('');
   });
 
+  it('reuses standard size spelling when a custom size differs only by case', () => {
+    const fixture = createForm();
+    const customSize: HTMLInputElement = fixture.nativeElement.querySelector('#custom-size');
+    customSize.value = 'm';
+    customSize.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('.custom-size-button').click();
+    fixture.detectChanges();
+
+    customSize.value = 'one size';
+    customSize.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('.custom-size-button').click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('[data-size="M"]')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('[data-size="M"]').getAttribute('aria-pressed')).toBe('true');
+    expect(fixture.nativeElement.querySelectorAll('[data-size="m"]')).toHaveLength(0);
+    expect(fixture.nativeElement.querySelectorAll('[data-size="One size"]')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('[data-size="One size"]').getAttribute('aria-pressed')).toBe('true');
+    expect(fixture.nativeElement.querySelectorAll('[data-size="one size"]')).toHaveLength(0);
+  });
+
+  it('removes a custom size option when it is deselected', () => {
+    const fixture = createForm();
+    const customSize: HTMLInputElement = fixture.nativeElement.querySelector('#custom-size');
+    customSize.value = '1O';
+    customSize.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('.custom-size-button').click();
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelector('[data-size="1O"]').click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-size="1O"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-size-price="1O"]')).toBeNull();
+  });
+
   it('adds boot size 10 and offers Big back embroidery', () => {
     const fixture = createForm();
     const placeOptions: string[] = Array.from(
@@ -270,7 +309,7 @@ describe('ProductForm', () => {
   it('shows discount and extra price validation messages', () => {
     const fixture = createForm();
     fillRequiredFields(fixture);
-    setValue(fixture, '#size-price-M', '-1');
+    setValue(fixture, '[data-size-price="M"]', '-1');
     setValue(fixture, '#standard-discount', '101');
 
     submit(fixture);
@@ -285,8 +324,8 @@ describe('ProductForm', () => {
     fixture.detectChanges();
     setValue(fixture, '#name', 'Updated polo shirt');
     selectSizes(fixture, 'M', 'XL');
-    setValue(fixture, '#size-price-M', '0');
-    setValue(fixture, '#size-price-XL', '4');
+    setValue(fixture, '[data-size-price="M"]', '0');
+    setValue(fixture, '[data-size-price="XL"]', '4');
     setValue(fixture, '#colours', 'Blue, Red');
     setValue(fixture, '#standard-discount', '15');
 
@@ -375,8 +414,8 @@ describe('ProductForm', () => {
     const fixture = createForm();
     fillRequiredFields(fixture);
     selectSizes(fixture, 'M', 'XL');
-    setValue(fixture, '#size-price-M', '0');
-    setValue(fixture, '#size-price-XL', '-1');
+    setValue(fixture, '[data-size-price="M"]', '0');
+    setValue(fixture, '[data-size-price="XL"]', '-1');
 
     submit(fixture);
 

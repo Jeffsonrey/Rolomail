@@ -222,6 +222,10 @@ export class ProductForm implements OnInit {
       this.selectedSizes = this.selectedSizes.filter((selected) => selected !== size);
       const { [size]: _removed, ...remainingPrices } = this.sizePrices;
       this.sizePrices = remainingPrices;
+      if (!STANDARD_SIZES.some((standardSize) => standardSize.toLowerCase() === size.toLowerCase())) {
+        const optionIndex = this.sizeOptions.indexOf(size);
+        if (optionIndex >= 0) this.sizeOptions.splice(optionIndex, 1);
+      }
     } else {
       this.selectedSizes = [...this.selectedSizes, size];
       this.sizePrices = { ...this.sizePrices, [size]: '0' };
@@ -241,12 +245,14 @@ export class ProductForm implements OnInit {
       this.customSizeError = true;
       return;
     }
-    if (!this.sizeOptions.includes(size)) {
+    const existingSize = this.findSizeOption(size);
+    const selectedSize = existingSize ?? size;
+    if (existingSize === undefined) {
       this.sizeOptions.push(size);
     }
-    if (!this.isSizeSelected(size)) {
-      this.selectedSizes = [...this.selectedSizes, size];
-      this.sizePrices = { ...this.sizePrices, [size]: '0' };
+    if (!this.isSizeSelected(selectedSize)) {
+      this.selectedSizes = [...this.selectedSizes, selectedSize];
+      this.sizePrices = { ...this.sizePrices, [selectedSize]: '0' };
     }
     this.customSize = '';
     this.customSizeError = false;
@@ -278,10 +284,17 @@ export class ProductForm implements OnInit {
     this.selectedSizes = [];
     this.sizePrices = {};
     for (const size of sizes) {
-      if (!this.sizeOptions.includes(size.name)) this.sizeOptions.push(size.name);
-      this.selectedSizes.push(size.name);
-      this.sizePrices[size.name] = String(size.extraPrice);
+      const existingSize = this.findSizeOption(size.name);
+      const selectedSize = existingSize ?? size.name;
+      if (existingSize === undefined) this.sizeOptions.push(selectedSize);
+      if (this.isSizeSelected(selectedSize)) continue;
+      this.selectedSizes.push(selectedSize);
+      this.sizePrices[selectedSize] = String(size.extraPrice);
     }
+  }
+
+  private findSizeOption(size: string): string | undefined {
+    return this.sizeOptions.find((option) => option.toLowerCase() === size.toLowerCase());
   }
 
   private validSizePrice(value: string): boolean {

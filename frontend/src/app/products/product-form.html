@@ -179,12 +179,12 @@
           <option value="BIG_BACK" i18n="@@products.embroideryBigBack">Big back</option>
         </select>
       </div>
-      @for (size of selectedSizes; track size) {
+      @for (size of selectedSizes; track size; let sizeIndex = $index) {
         <div class="field">
-          <label [for]="'size-price-' + size">
+          <label [for]="'size-price-' + sizeIndex">
             <ng-container i18n="@@products.extraPriceForSize">Extra price for {{ size }} (CAD)</ng-container>
           </label>
-          <input [id]="'size-price-' + size" [attr.data-size-price]="size" type="number" min="0" step="0.01"
+          <input [id]="'size-price-' + sizeIndex" [attr.data-size-price]="size" type="number" min="0" step="0.01"
                  [value]="sizePrice(size)" (input)="updateSizePrice(size, $event)" />
           @if (sizePriceInvalid(size)) {
             <span class="field-error" role="alert" i18n="@@products.extraPriceInvalid">Price cannot be below 0.</span>
