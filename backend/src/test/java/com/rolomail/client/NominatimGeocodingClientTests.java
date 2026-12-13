@@ -26,7 +26,8 @@ class NominatimGeocodingClientTests {
 
     @ParameterizedTest
     @ValueSource(strings = {", local 71", ", suite 71", ", bureau 71", ", app. 71", " local 71",
-            ", LOCAL 71", ", suite #71", ",app.71", ", app 71B", ", bureau B-71", ", suite B"})
+            ", LOCAL 71", ", suite #71", ",app.71", ", app 71B", ", bureau B-71", ", suite B",
+            ", SuItE 007", ", bureau -71", ", local 7-1"})
     void omitsUnitFromLookupAndCacheKeyWithoutChangingTheAddress(String unit) {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
@@ -44,7 +45,9 @@ class NominatimGeocodingClientTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"100 Main Street", "100 rue du Bureau", "100 Bureau Road", "100 Suite Avenue"})
+    @ValueSource(strings = {"100 Main Street", "100 rue du Bureau", "100 Bureau Road", "100 Suite Avenue",
+            "100 Main Street, suite", "100 Main Street, suite #", "100 Main Street, bureau --",
+            "100 Main Street, local North", "100 Localsuite 71", "100 Main Street, suite 71 extra"})
     void preservesStreetsWithoutATrailingUnit(String street) {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
@@ -53,6 +56,20 @@ class NominatimGeocodingClientTests {
                 .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
 
         geocoder(builder).findCoordinates(address(street));
+
+        server.verify();
+    }
+
+    @Test
+    void preservesALongUnmatchedUnitWithoutRegexBacktracking() {
+        String street = "100 Main Street, suite " + "A".repeat(2000);
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(request -> assertThat(URLDecoder.decode(request.getURI().getRawQuery(), StandardCharsets.UTF_8))
+                        .startsWith("q=" + street + ", Longueuil"))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+
+        assertThat(geocoder(builder).findCoordinates(address(street))).isEmpty();
 
         server.verify();
     }
