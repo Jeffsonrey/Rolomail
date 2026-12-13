@@ -1,18 +1,31 @@
-import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { CadCurrencyPipe } from '../i18n/cad-currency.pipe';
 import { Product, ProductInput, ProductService } from './product.service';
 
 const MAX_IMAGE_SIZE = 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 const STANDARD_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
+const PRODUCT_NAME_CHARACTERS = /^[\p{L}\p{M}\p{N}\p{Zs}&'’.,()/+-]+$/u;
+
+function validProductName(control: AbstractControl): ValidationErrors | null {
+  const value = String(control.value ?? '');
+  return value === '' || PRODUCT_NAME_CHARACTERS.test(value) ? null : { invalidCharacters: true };
+}
+
+function validColoursText(control: AbstractControl): ValidationErrors | null {
+  const value = String(control.value ?? '');
+  return value.split(',').some((colour) => colour.trim().length > 40)
+    ? { colourTooLong: true }
+    : null;
+}
 
 @Component({
   selector: 'app-product-form',
-  imports: [CurrencyPipe, ReactiveFormsModule, RouterLink],
+  imports: [CadCurrencyPipe, ReactiveFormsModule, RouterLink],
   templateUrl: './product-form.html',
   styleUrl: './product-form.css',
 })
@@ -29,13 +42,14 @@ export class ProductForm implements OnInit {
   protected sizePrices: Record<string, string> = {};
 
   protected readonly productForm = this.formBuilder.nonNullable.group({
-    name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(120)]],
+    name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(120), validProductName]],
+    description: ['', Validators.maxLength(1000)],
     styleNumber: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(40)]],
     category: ['', Validators.required],
     basePrice: ['', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/), Validators.min(0.01)]],
     imageDataUrl: ['', Validators.required],
     embroideryPlace: ['NONE', Validators.required],
-    coloursText: ['', [Validators.maxLength(200)]],
+    coloursText: ['', [Validators.maxLength(200), validColoursText]],
     standardDiscount: ['0', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/), Validators.min(0), Validators.max(100)]],
   });
   protected productId: number | null = null;
@@ -71,6 +85,7 @@ export class ProductForm implements OnInit {
         this.active = product.active;
         this.productForm.patchValue({
           name: product.name,
+          description: product.description ?? '',
           styleNumber: product.styleNumber,
           category: product.category,
           basePrice: String(product.basePrice),
@@ -123,6 +138,10 @@ export class ProductForm implements OnInit {
       FOOTWEAR: $localize`:@@products.categoryFootwear:Footwear`,
     };
     return labels[category] ?? category;
+  }
+
+  protected availabilityLabel(productName: string): string {
+    return $localize`:@@products.availabilityLabel:Availability for ${productName}:productName:`;
   }
 
   protected selectImage(event: Event): void {
@@ -279,6 +298,7 @@ export class ProductForm implements OnInit {
     )];
     const product: ProductInput = {
       name: values.name,
+      description: values.description.trim() || null,
       styleNumber: values.styleNumber,
       category: values.category,
       basePrice: Number(values.basePrice),

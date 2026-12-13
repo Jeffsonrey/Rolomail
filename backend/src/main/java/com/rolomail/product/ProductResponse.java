@@ -16,7 +16,8 @@ public record ProductResponse(
         List<ProductSizeResponse> sizes,
         List<String> colours,
         BigDecimal standardDiscount,
-        boolean active
+        boolean active,
+        String description
 ) {
     private static final List<String> STANDARD_SIZE_ORDER = List.of("XS", "S", "M", "L", "XL", "2XL", "3XL");
 
@@ -24,7 +25,15 @@ public record ProductResponse(
                            BigDecimal basePrice, String imageUrl, String embroideryPlace,
                            boolean active) {
         this(id, name, styleNumber, category, basePrice, imageUrl, embroideryPlace,
-                List.of(), List.of(), BigDecimal.ZERO, active);
+                List.of(), List.of(), BigDecimal.ZERO, active, null);
+    }
+
+    public ProductResponse(Long id, String name, String styleNumber, String category,
+                           BigDecimal basePrice, String imageUrl, String embroideryPlace,
+                           List<ProductSizeResponse> sizes, List<String> colours,
+                           BigDecimal standardDiscount, boolean active) {
+        this(id, name, styleNumber, category, basePrice, imageUrl, embroideryPlace,
+                sizes, colours, standardDiscount, active, null);
     }
 
     static ProductResponse from(Product product) {
@@ -49,7 +58,8 @@ public record ProductResponse(
                         .sorted(String.CASE_INSENSITIVE_ORDER.thenComparing(Comparator.naturalOrder()))
                         .toList(),
                 product.getStandardDiscount(),
-                product.isActive());
+                product.isActive(),
+                product.getDescription());
     }
 
     private static int sizeOrder(String size) {
@@ -80,7 +90,8 @@ public record ProductResponse(
                         .sorted(String.CASE_INSENSITIVE_ORDER.thenComparing(Comparator.naturalOrder()))
                         .toList(),
                 product.standardDiscount(),
-                product.active());
+                product.active(),
+                product.description());
     }
 
     private static String imageUrl(Long id, String version) {
@@ -98,6 +109,13 @@ record ProductCatalogItem(
         String imageVersion,
         String embroideryPlace,
         BigDecimal standardDiscount,
-        boolean active) {}
+        boolean active,
+        String description) {
+    ProductCatalogItem(Long id, String name, String styleNumber, String category, BigDecimal basePrice,
+                       String imageVersion, String embroideryPlace, BigDecimal standardDiscount, boolean active) {
+        this(id, name, styleNumber, category, basePrice, imageVersion, embroideryPlace,
+                standardDiscount, active, null);
+    }
+}
 record ProductCatalogSize(Long productId, String name, BigDecimal extraPrice) {}
 record ProductCatalogColour(Long productId, String name) {}

@@ -10,6 +10,7 @@ import { Product, ProductService } from './product.service';
 const savedProduct: Product = {
   id: 3,
   name: 'Polo shirt',
+  description: 'Soft cotton blend',
   styleNumber: 'PS-101',
   category: 'TOPS',
   basePrice: 24,
@@ -148,6 +149,7 @@ describe('ProductForm', () => {
 
     expect(api.create).toHaveBeenCalledWith({
       name: 'Polo shirt',
+      description: null,
       styleNumber: 'PS-101',
       category: 'TOPS',
       basePrice: 24,
@@ -160,6 +162,58 @@ describe('ProductForm', () => {
     expect(fixture.nativeElement.textContent).toContain('this product already exists.');
   });
 
+  it('saves and reloads a product description', () => {
+    const fixture = createForm();
+    fillRequiredFields(fixture);
+    setValue(fixture, '#description', 'Midweight cotton for everyday wear.');
+
+    submit(fixture);
+
+    expect(api.create).toHaveBeenCalledWith(expect.objectContaining({
+      description: 'Midweight cotton for everyday wear.',
+    }));
+
+    routeId = '3';
+    const editFixture = createForm();
+    expect((editFixture.nativeElement.querySelector('#description') as HTMLTextAreaElement).value)
+      .toBe('Soft cotton blend');
+  });
+
+  it('shows field messages for an overlong description and colours', () => {
+    const fixture = createForm();
+    fillRequiredFields(fixture);
+    setValue(fixture, '#description', 'x'.repeat(1001));
+    setValue(fixture, '#colours', 'x'.repeat(201));
+
+    submit(fixture);
+
+    expect(fixture.nativeElement.textContent).toContain('Maximum 1000 characters.');
+    expect(fixture.nativeElement.textContent).toContain('Maximum 200 characters.');
+    expect(api.create).not.toHaveBeenCalled();
+  });
+
+  it('shows a field message when a single colour is too long', () => {
+    const fixture = createForm();
+    fillRequiredFields(fixture);
+    setValue(fixture, '#colours', 'x'.repeat(41));
+
+    submit(fixture);
+
+    expect(fixture.nativeElement.textContent).toContain('Each colour must be 40 characters or fewer.');
+    expect(api.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid name characters before calling the API', () => {
+    const fixture = createForm();
+    fillRequiredFields(fixture);
+    setValue(fixture, '#name', 'Polo <shirt>');
+
+    submit(fixture);
+
+    expect(fixture.nativeElement.textContent).toContain('Name contains an invalid character.');
+    expect(api.create).not.toHaveBeenCalled();
+  });
+
   it('creates a valid product', () => {
     const fixture = createForm();
     fillRequiredFields(fixture);
@@ -168,6 +222,16 @@ describe('ProductForm', () => {
 
     expect(api.create).toHaveBeenCalledOnce();
     expect(fixture.nativeElement.textContent).not.toContain('Could not save the product.');
+  });
+
+  it('shows a message when the product cannot be saved', () => {
+    api.create.mockReturnValue(throwError(() => new Error('offline')));
+    const fixture = createForm();
+    fillRequiredFields(fixture);
+
+    submit(fixture);
+
+    expect(fixture.nativeElement.textContent).toContain('Could not save the product. Please try again.');
   });
 
   it('saves with the default zero extra price without extra interaction', () => {
@@ -217,6 +281,7 @@ describe('ProductForm', () => {
     expect(api.getImage).toHaveBeenCalledWith(savedProduct.imageUrl);
     expect(api.update).toHaveBeenCalledWith(3, {
       name: 'Updated polo shirt',
+      description: 'Soft cotton blend',
       styleNumber: 'PS-101',
       category: 'TOPS',
       basePrice: 24,

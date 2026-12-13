@@ -173,6 +173,22 @@ class ProductDatabaseTests {
     }
 
     @Test
+    void persistsAndReturnsProductDescription() throws Exception {
+        mvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productRequest("PS-104").replace(
+                                "\"name\": \"Polo shirt\",",
+                                "\"name\": \"Polo shirt\",\n  \"description\": \"Soft cotton blend\",")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.description").value("Soft cotton blend"));
+
+        Long id = products.findAll().getFirst().getId();
+        mvc.perform(get("/api/products/" + id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.description").value("Soft cotton blend"));
+    }
+
+    @Test
     void returnsSizesInStandardOrderAndTrimsDuplicateColoursAfterDatabaseRoundTrip() throws Exception {
         mvc.perform(post("/api/products")
                         .contentType(MediaType.APPLICATION_JSON)

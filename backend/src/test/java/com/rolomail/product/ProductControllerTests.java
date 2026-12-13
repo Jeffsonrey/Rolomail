@@ -48,6 +48,7 @@ class ProductControllerTests {
         mvc.perform(get("/api/products"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].styleNumber").value("PS-101"))
+                .andExpect(jsonPath("$[0].description").value("Soft cotton blend"))
                 .andExpect(jsonPath("$[0].imageUrl").value("/api/products/1/image"))
                 .andExpect(jsonPath("$[0].imageDataUrl").doesNotExist());
         mvc.perform(get("/api/products/search")
@@ -62,6 +63,7 @@ class ProductControllerTests {
         mvc.perform(get("/api/products/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Polo shirt"))
+                .andExpect(jsonPath("$.description").value("Soft cotton blend"))
                 .andExpect(jsonPath("$.imageUrl").value("/api/products/1/image"))
                 .andExpect(jsonPath("$.imageDataUrl").doesNotExist());
     }
@@ -207,6 +209,33 @@ class ProductControllerTests {
     }
 
     @Test
+    void rejectsDiscountPrecisionAndInvalidProductNamesWithBadRequest() throws Exception {
+        String excessiveDiscountPrecision = validRequest()
+                .replace("\"standardDiscount\": 10", "\"standardDiscount\": 10.001");
+        mvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(excessiveDiscountPrecision))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.standardDiscount")
+                        .value("Discount must have no more than two decimal places."));
+
+        String invalidName = validRequest().replace("Polo shirt", "Polo <shirt>");
+        mvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidName))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.name").value("Name contains invalid characters."));
+
+        String emptySizeName = validRequest().replace(
+                "\"name\":\"M\",\"extraPrice\":0", "\"name\":\" \",\"extraPrice\":0");
+        mvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(emptySizeName))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors['sizes[0].name']").value("Enter a size."));
+    }
+
+    @Test
     void rejectsImageDataLargerThanOneMegabyte() throws Exception {
         String oversizedImage = validRequest().replace(
                 "data:image/png;base64,abc",
@@ -224,13 +253,14 @@ class ProductControllerTests {
                 1L, "Polo shirt", "PS-101", "TOPS", new BigDecimal("24.00"),
                 "/api/products/1/image", "FRONT_TOP_LEFT",
                 List.of(new ProductSizeResponse("M", BigDecimal.ZERO, new BigDecimal("21.60"))),
-                List.of("Blue"), new BigDecimal("10.00"), true);
+                List.of("Blue"), new BigDecimal("10.00"), true, "Soft cotton blend");
     }
 
     private String validRequest() {
         return """
                 {
                   "name": "Polo shirt",
+                  "description": "Soft cotton blend",
                   "styleNumber": "PS-101",
                   "category": "TOPS",
                   "basePrice": 24.00,

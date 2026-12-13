@@ -11,7 +11,7 @@
     @if (productId === null) {
       <p i18n="@@products.formDescription">Enter the product details for your catalog.</p>
     } @else {
-      <p>{{ categoryName(productForm.controls.category.value) }} · {{ productForm.controls.basePrice.value | currency: 'CAD' }}</p>
+      <p>{{ categoryName(productForm.controls.category.value) }} · {{ productForm.controls.basePrice.value | cadCurrency }}</p>
     }
   </div>
   <div class="form-actions">
@@ -40,10 +40,20 @@
           <span class="field-error" role="alert">
             @if (productForm.controls.name.hasError('required') || productForm.controls.name.hasError('pattern')) {
               <span i18n="@@products.nameRequired">Name is required.</span>
+            } @else if (productForm.controls.name.hasError('invalidCharacters')) {
+              <span i18n="@@products.nameInvalidCharacters">Name contains an invalid character.</span>
             } @else {
               <span i18n="@@products.nameTooLong">Name must be 120 characters or fewer.</span>
             }
           </span>
+        }
+      </div>
+
+      <div class="field field-wide">
+        <label for="description" i18n="@@products.description">Description</label>
+        <textarea id="description" rows="4" formControlName="description"></textarea>
+        @if (fieldInvalid('description')) {
+          <span class="field-error" role="alert" i18n="@@products.descriptionTooLong">Maximum 1000 characters.</span>
         }
       </div>
 
@@ -115,6 +125,15 @@
       <div class="field">
         <label for="colours" i18n="@@products.coloursTitle">Colours</label>
         <input id="colours" type="text" formControlName="coloursText" i18n-placeholder="@@products.colourPlaceholder" placeholder="Navy, Black, White, Grey, Red" />
+        @if (fieldInvalid('coloursText')) {
+          <span class="field-error" role="alert">
+            @if (productForm.controls.coloursText.hasError('maxlength')) {
+              <span i18n="@@products.coloursTooLong">Maximum 200 characters.</span>
+            } @else if (productForm.controls.coloursText.hasError('colourTooLong')) {
+              <span i18n="@@products.colourTooLong">Each colour must be 40 characters or fewer.</span>
+            }
+          </span>
+        }
       </div>
 
       <div class="field field-wide">
@@ -188,8 +207,7 @@
             role="switch"
             [checked]="active"
             [disabled]="changingStatus"
-            i18n-aria-label="@@products.productAvailability"
-            aria-label="Product availability"
+            [attr.aria-label]="availabilityLabel(productForm.controls.name.value)"
             (change)="setActive($any($event.target))"
           />
           <span class="switch-track" aria-hidden="true"></span>

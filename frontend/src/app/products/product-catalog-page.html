@@ -94,9 +94,14 @@
     </div>
   } @else if (products.length === 0) {
     <div class="empty-state">
-      <h2 i18n="@@products.emptyTitle">Your catalog is empty</h2>
-      <p i18n="@@products.emptyDescription">Add your first product to keep the catalog up to date.</p>
-      <a class="button button-primary" routerLink="/products/new" i18n="@@products.addFirstProduct">Add a product</a>
+      @if (isBusinessClient) {
+        <h2 i18n="@@products.emptyClientTitle">No products available yet</h2>
+        <p i18n="@@products.emptyClientDescription">Products will appear here when they are available.</p>
+      } @else {
+        <h2 i18n="@@products.emptyTitle">Your catalog is empty</h2>
+        <p i18n="@@products.emptyDescription">Add your first product to keep the catalog up to date.</p>
+        <a class="button button-primary" routerLink="/products/new" i18n="@@products.addFirstProduct">Add a product</a>
+      }
     </div>
   } @else {
     <div class="table-scroll">
@@ -128,7 +133,13 @@
                     } @else {
                       <img class="product-thumbnail" [src]="imageSources[product.id] || null" [alt]="product.name" />
                     }
-                    <span>{{ product.name }}</span>
+                    <span>
+                      <span>{{ product.name }}</span>
+                      @if (product.description) {
+                        <br />
+                        <small>{{ product.description }}</small>
+                      }
+                    </span>
                   </a>
                 } @else {
                   @if (imageLoadErrors[product.id]) {
@@ -136,7 +147,13 @@
                   } @else {
                     <img class="product-thumbnail" [src]="imageSources[product.id] || null" [alt]="product.name" />
                   }
-                  <span>{{ product.name }}</span>
+                  <span>
+                    <span>{{ product.name }}</span>
+                    @if (product.description) {
+                      <br />
+                      <small>{{ product.description }}</small>
+                    }
+                  </span>
                 }
               </td>
               <td>{{ categoryName(product.category) }}</td>
@@ -144,13 +161,13 @@
                 @if (isBusinessClient) {
                   <span class="size-prices">
                     @for (size of product.sizes; track size.name) {
-                      <span><strong>{{ size.name }}:</strong> {{ size.standardClientPrice | currency: 'CAD' : 'symbol' : '1.2-2' }}</span>
+                      <span><strong>{{ size.name }}:</strong> {{ size.standardClientPrice | cadCurrency }}</span>
                     } @empty {
-                      {{ product.basePrice | currency: 'CAD' : 'symbol' : '1.2-2' }}
+                      {{ product.basePrice | cadCurrency }}
                     }
                   </span>
                 } @else {
-                  {{ product.basePrice | currency: 'CAD' : 'symbol' : '1.2-2' }}
+                  {{ product.basePrice | cadCurrency }}
                 }
               </td>
               <td>{{ product.styleNumber }}</td>
@@ -162,8 +179,7 @@
                       role="switch"
                       [checked]="product.active"
                       [disabled]="changingStatusId === product.id"
-                      i18n-aria-label="@@products.productAvailability"
-                      aria-label="Product availability"
+                      [attr.aria-label]="availabilityLabel(product.name)"
                       (change)="setActive(product, $any($event.target))"
                     />
                     <span class="switch-track" aria-hidden="true"></span>
