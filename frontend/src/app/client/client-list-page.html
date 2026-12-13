@@ -53,7 +53,7 @@
                   <span i18n="@@clients.negotiated">Negotiated</span>
                 }
               </td>
-              <td class="credit-amount">{{ client.approvedCredit === null ? '' : creditFormat.format(client.approvedCredit) }}</td>
+              <td class="credit-amount">{{ client.approvedCredit | cadCurrency }}</td>
               <td><a [routerLink]="['/clients', client.id]" i18n="@@clients.open">Open</a></td>
             </tr>
           }

@@ -1,14 +1,14 @@
-import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, Subject, switchMap, timer } from 'rxjs';
 import { AccountService } from '../auth/account.service';
+import { CadCurrencyPipe } from '../i18n/cad-currency.pipe';
 import { Product, ProductService } from './product.service';
 
 @Component({
   selector: 'app-product-catalog-page',
-  imports: [CurrencyPipe, RouterLink],
+  imports: [CadCurrencyPipe, RouterLink],
   templateUrl: './product-catalog-page.html',
   styleUrl: './product-catalog-page.css',
 })
@@ -103,6 +103,10 @@ export class ProductCatalogPage implements OnInit {
     return count === 1
       ? $localize`:@@products.oneProduct:product`
       : $localize`:@@products.manyProducts:products`;
+  }
+
+  protected availabilityLabel(productName: string): string {
+    return $localize`:@@products.availabilityLabel:Availability for ${productName}:productName:`;
   }
 
   protected loadProducts(): void {

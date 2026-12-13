@@ -33,6 +33,9 @@ public class Product {
     @Column(nullable = false, length = 120)
     private String name;
 
+    @Column(length = 1000)
+    private String description;
+
     @Column(name = "style_number", nullable = false, length = 40)
     private String styleNumber;
 
@@ -76,6 +79,9 @@ public class Product {
 
     void updateFrom(ProductRequest request) {
         name = request.name().trim();
+        description = request.description() == null || request.description().isBlank()
+                ? null
+                : request.description().trim();
         styleNumber = request.styleNumber().trim();
         category = request.category();
         basePrice = request.basePrice();
@@ -101,6 +107,10 @@ public class Product {
 
     public String getName() {
         return name;
+    }
+
+    public String getDescription() {
+        return description;
     }
 
     public String getStyleNumber() {

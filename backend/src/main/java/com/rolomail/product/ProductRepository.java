@@ -9,7 +9,8 @@ interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("""
             select new com.rolomail.product.ProductCatalogItem(
                 product.id, product.name, product.styleNumber, product.category, product.basePrice,
-                product.imageVersion, product.embroideryPlace, product.standardDiscount, product.active)
+                product.imageVersion, product.embroideryPlace, product.standardDiscount, product.active,
+                product.description)
             from Product product
             order by product.name asc
             """)
@@ -18,7 +19,8 @@ interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("""
             select new com.rolomail.product.ProductCatalogItem(
                 product.id, product.name, product.styleNumber, product.category, product.basePrice,
-                product.imageVersion, product.embroideryPlace, product.standardDiscount, product.active)
+                product.imageVersion, product.embroideryPlace, product.standardDiscount, product.active,
+                product.description)
             from Product product
             where product.active = true
             order by product.name asc
@@ -28,7 +30,8 @@ interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("""
             select new com.rolomail.product.ProductCatalogItem(
                 product.id, product.name, product.styleNumber, product.category, product.basePrice,
-                product.imageVersion, product.embroideryPlace, product.standardDiscount, product.active)
+                product.imageVersion, product.embroideryPlace, product.standardDiscount, product.active,
+                product.description)
             from Product product
             where (:name = '' or lower(product.name) like lower(concat('%', :name, '%')) escape '\\')
               and (:category = '' or product.category = :category)

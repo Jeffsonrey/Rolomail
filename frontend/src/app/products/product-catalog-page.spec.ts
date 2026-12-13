@@ -8,6 +8,7 @@ import { Product, ProductService } from './product.service';
 const product: Product = {
   id: 1,
   name: 'Polo shirt',
+  description: 'Soft cotton blend',
   styleNumber: 'PS-101',
   category: 'TOPS',
   basePrice: 24,
@@ -113,6 +114,14 @@ describe('ProductCatalogPage', () => {
     expect(page.querySelector('a[href="/products/new"]')).not.toBeNull();
   });
 
+  it('shows a client empty state without the add-product action', () => {
+    role = 'BUSINESS_CLIENT';
+    const page = render();
+
+    expect(page.textContent).toContain('No products available yet');
+    expect(page.querySelector('a[href="/products/new"]')).toBeNull();
+  });
+
   it('shows product details and a localized category label', () => {
     search.mockReturnValue(of([product]));
     const page = render();
@@ -121,6 +130,9 @@ describe('ProductCatalogPage', () => {
     expect(page.textContent).toContain('Tops');
     expect(page.textContent).toContain('Search, filter by category or switch availability.');
     expect(page.textContent).toContain('PS-101');
+    expect(page.textContent).toContain('Soft cotton blend');
+    expect(page.querySelector('.product-link')?.textContent).not.toContain('Soft cotton blend');
+    expect(page.querySelector('.product-description')?.textContent).toContain('Soft cotton blend');
     expect(page.textContent).toContain('$24.00');
     expect(page.textContent).not.toContain('$21.60');
     expect(page.querySelector('img')?.getAttribute('src')).toBe('blob:product-image');
@@ -135,7 +147,7 @@ describe('ProductCatalogPage', () => {
     expect(listActive).toHaveBeenCalledOnce();
     expect(list).not.toHaveBeenCalled();
     expect(page.textContent).toContain('Standard client price by size (CAD)');
-    expect(page.textContent).toContain('M: CA$21.60');
+    expect(page.textContent).toContain('M: $21.60');
     expect(page.textContent).toContain('Products that clients can order.');
     expect(page.textContent).not.toContain('Search, filter by category or switch availability.');
     expect(page.querySelector('a[href="/products/new"]')).toBeNull();
@@ -233,6 +245,7 @@ describe('ProductCatalogPage', () => {
 
     const switchInput = page.querySelector<HTMLInputElement>('input[role="switch"]');
     expect(switchInput?.checked).toBe(true);
+    expect(switchInput?.getAttribute('aria-label')).toBe('Availability for Polo shirt');
     switchInput!.checked = false;
     switchInput!.dispatchEvent(new Event('change'));
     expect(setActive).toHaveBeenCalledWith(1, false);
