@@ -27,6 +27,13 @@ class ClientPricingService {
         return ClientResponse.from(client, client.getContactInformation().getLatitude() == null);
     }
 
+    @Transactional(readOnly = true)
+    public List<NegotiatedPricesRequest.Price> getNegotiatedPrices(Long id) {
+        if (!clients.existsById(id)) throw new ClientNotFoundException(id);
+        return jdbc.query("SELECT product_id, amount FROM negotiated_price WHERE client_id = ? ORDER BY product_id",
+                (row, index) -> new NegotiatedPricesRequest.Price(row.getLong("product_id"), row.getBigDecimal("amount")), id);
+    }
+
     @Transactional
     public void replaceNegotiatedPrices(Long id, List<NegotiatedPricesRequest.Price> prices) {
         Client client = lockClient(id);

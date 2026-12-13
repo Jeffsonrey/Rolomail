@@ -24,11 +24,35 @@ describe('ClientFormPage', () => {
 
   afterEach(() => http.verify());
 
+  it('lets a new client select Negotiated before the first save and keeps the choice on failure', async () => {
+    const harness = await RouterTestingHarness.create('/clients/new');
+    const selector = harness.routeNativeElement!.querySelector<HTMLSelectElement>('#newPriceLevel')!;
+    expect(selector.value).toBe('STANDARD');
+    setFields(harness, { newPriceLevel: 'NEGOTIATED' });
+    submit(harness);
+    const request = http.expectOne('/api/clients');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body.priceLevel).toBe('NEGOTIATED');
+    expect(request.request.body.approvedCredit).toBeNull();
+    request.flush({}, { status: 500, statusText: 'Error' });
+    harness.fixture.detectChanges();
+    expect(selector.value).toBe('NEGOTIATED');
+    expect(harness.routeNativeElement!.textContent).toContain('Client could not be saved.');
+  });
+
+  function loadPrices(harness: RouterTestingHarness): void {
+    harness.fixture.detectChanges();
+    http.expectOne('/api/products').flush([]);
+    http.expectOne('/api/clients/8/negotiated-prices').flush([]);
+    harness.fixture.detectChanges();
+  }
+
   async function pricingDialog(priceLevel: Client['priceLevel'] = 'STANDARD', approvedCredit: number | null = 0) {
     const harness = await RouterTestingHarness.create('/clients/8');
     http.expectOne('/api/clients/8').flush({ ...client(8), priceLevel, approvedCredit });
     http.expectOne('/api/clients/8/users').flush([]);
-    harness.fixture.detectChanges();
+    if (priceLevel === 'NEGOTIATED') loadPrices(harness);
+    else harness.fixture.detectChanges();
     const root = harness.routeNativeElement!;
     const dialog = root.querySelector<HTMLDialogElement>('dialog')!;
     // jsdom does not implement the native modal methods.
@@ -58,12 +82,13 @@ describe('ClientFormPage', () => {
     choose('NEGOTIATED');
     save.click();
     http.expectOne('/api/clients/8/price-level').flush({ ...client(8), priceLevel: 'NEGOTIATED', approvedCredit: 0 });
-    harness.fixture.detectChanges();
+    loadPrices(harness);
     expect(credit.value).toBe('0.00');
     // Saving the rest of the form must retain the default instead of clearing it again.
     submit(harness);
     const update = http.expectOne('/api/clients/8');
     expect(update.request.body.approvedCredit).toBe(0);
+    expect(update.request.body.priceLevel).toBeUndefined();
     update.flush({ ...client(8), priceLevel: 'NEGOTIATED', approvedCredit: 0 });
     await harness.fixture.whenStable();
   });
@@ -77,7 +102,7 @@ describe('ClientFormPage', () => {
     credit.value = '125.50';
     credit.dispatchEvent(new Event('input'));
     request.flush({ ...client(8), priceLevel: 'NEGOTIATED', approvedCredit: 0 });
-    harness.fixture.detectChanges();
+    loadPrices(harness);
     expect(credit.value).toBe('125.50');
   });
 
@@ -103,7 +128,8 @@ describe('ClientFormPage', () => {
       dialog.dispatchEvent(cancel);
       expect(cancel.defaultPrevented).toBe(true);
       request.flush({ ...client(8), priceLevel: next });
-      harness.fixture.detectChanges();
+      if (next === 'NEGOTIATED') loadPrices(harness);
+      else harness.fixture.detectChanges();
       expect(close).toHaveBeenCalledOnce();
       expect(save.disabled).toBe(false);
       expect(root.querySelector('.price-level > p')?.textContent?.trim()).toBe(
@@ -130,7 +156,7 @@ describe('ClientFormPage', () => {
     harness.fixture.detectChanges();
     expect(dialog.querySelector('[role="alert"]')).toBeNull();
     http.expectOne('/api/clients/8/price-level').flush({ ...client(8), priceLevel: 'NEGOTIATED' });
-    harness.fixture.detectChanges();
+    loadPrices(harness);
     expect(close).toHaveBeenCalledOnce();
     expect(root.querySelector('.price-level > p')?.textContent?.trim()).toBe('Negotiated');
   });
@@ -207,6 +233,7 @@ describe('ClientFormPage', () => {
     expect(body.province).toBe('QC');
     expect(body.postalCode).toBe('J4K 2V1');
     expect(body.approvedCredit).toBe(0);
+    expect(body.priceLevel).toBe('STANDARD');
     request.flush({ ...client(), id: 7, geocodingWarning: true }, { status: 201, statusText: 'Created' });
     await harness.fixture.whenStable();
     http.expectOne('/api/clients/7').flush({ ...client(), id: 7, geocodingWarning: true });

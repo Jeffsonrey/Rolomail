@@ -30,6 +30,10 @@ async function mockClientApi(page: Page): Promise<void> {
       await route.fulfill({ json: [] });
       return;
     }
+    if (request.method() === 'GET' && url.pathname.endsWith('/negotiated-prices')) {
+      await route.fulfill({ json: [] });
+      return;
+    }
     if (request.method() === 'GET' && url.pathname === '/api/clients') {
       const search = (url.searchParams.get('search') ?? '').toLowerCase();
       await route.fulfill({
@@ -54,11 +58,12 @@ async function mockClientApi(page: Page): Promise<void> {
         return;
       }
       client.priceLevel = request.postDataJSON().priceLevel;
+      if (client.priceLevel === 'NEGOTIATED' && client.approvedCredit === null) client.approvedCredit = 0;
       await route.fulfill({ json: client });
       return;
     }
 
-    const body = request.postDataJSON() as Omit<TestClient, 'id' | 'priceLevel' | 'latitude' | 'longitude' | 'geocodingWarning'>;
+    const body = request.postDataJSON() as Omit<TestClient, 'id' | 'latitude' | 'longitude' | 'geocodingWarning'>;
     const duplicate = clients.some((client) => client.email.toLowerCase() === body.email.toLowerCase()
       && client.id !== Number(url.pathname.split('/').at(-1)));
     if (duplicate) {
@@ -74,7 +79,8 @@ async function mockClientApi(page: Page): Promise<void> {
       const client: TestClient = {
         ...body,
         id: nextId++,
-        priceLevel: 'STANDARD',
+        priceLevel: body.priceLevel ?? 'STANDARD',
+        approvedCredit: body.approvedCredit ?? (body.priceLevel === 'NEGOTIATED' ? 0 : null),
         latitude: 45.5,
         longitude: -73.5,
         geocodingWarning: false,
@@ -137,6 +143,7 @@ test('Sales Representative adds, searches, updates, and validates a client', asy
 
 test('Sales Representative changes the default province and saves a client price level', async ({ page, loginPage }) => {
   await mockClientApi(page);
+  await page.route('**/api/products', route => route.fulfill({ json: [] }));
   await loginPage.signInAs(accounts.sales);
   await loginPage.assertSignedInAs(accounts.sales);
   await page.goto('/clients/new');
@@ -180,6 +187,32 @@ test('Sales Representative changes the default province and saves a client price
   await row.getByRole('link', { name: 'Ouvrir' }).click();
   await page.getByRole('button', { name: 'Modifier le niveau de prix' }).click();
   await expect(page.getByRole('dialog', { name: 'Niveau de prix pour Ontario Workwear' })).toBeVisible();
+});
+
+test('Sales Representative chooses Negotiated while adding a client and sees zero credit after saving', async ({ page, loginPage }) => {
+  await mockClientApi(page);
+  await page.route('**/api/products', route => route.fulfill({ json: [] }));
+  await loginPage.signInAs(accounts.sales);
+  await loginPage.assertSignedInAs(accounts.sales);
+  await page.goto('/clients/new');
+  await page.getByLabel('Company name').fill('New Negotiated Company');
+  await page.getByLabel('Contact name').fill('Jordan Lee');
+  await page.getByLabel('Email').fill('negotiated@example.ca');
+  await page.getByLabel('Phone').fill('450-555-0123');
+  await page.getByLabel('Street').fill('100 Main Street');
+  await page.getByLabel('City').fill('Longueuil');
+  await page.getByLabel('Postal code').fill('J4K 2V1');
+  await page.getByLabel('Price level', { exact: true }).selectOption('NEGOTIATED');
+  const created = page.waitForRequest(request => request.url().endsWith('/api/clients') && request.method() === 'POST');
+  await page.getByRole('button', { name: 'Save client' }).click();
+  expect((await created).postDataJSON().priceLevel).toBe('NEGOTIATED');
+  await expect(page).toHaveURL(/\/clients\/\d+\?saved=1$/);
+  await expect(page.getByLabel('Approved credit (CAD, optional)')).toHaveValue('0');
+  await expect(page.getByRole('region', { name: 'Price level' })).toContainText('Negotiated');
+  await expect(page.getByText('No products are available. Add a product before setting negotiated prices.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Approved credit (CAD, optional)')).toHaveValue('0');
+  await expect(page.getByRole('region', { name: 'Price level' })).toContainText('Negotiated');
 });
 
 test('Sales Representative sees linked people and the empty state on client pages', async ({ page, loginPage }) => {
