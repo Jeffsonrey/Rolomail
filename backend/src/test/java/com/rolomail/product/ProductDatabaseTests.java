@@ -189,6 +189,65 @@ class ProductDatabaseTests {
     }
 
     @Test
+    void persistsBigEmbroideryPlacesAndCustomSizesAgainstPostgres() throws Exception {
+        mvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Baseball cap",
+                                  "styleNumber": "CAP-DB-101",
+                                  "category": "ACCESSORIES",
+                                  "basePrice": 24.00,
+                                  "imageDataUrl": "data:image/png;base64,abc",
+                                  "embroideryPlace": "BIG_FRONT",
+                                  "sizes": [{"name":"One size","extraPrice":0}],
+                                  "colours": ["Black"],
+                                  "standardDiscount": 10
+                                }
+                                """))
+                .andExpect(status().isCreated());
+
+        Long capId = products.findAll().stream()
+                .filter(product -> product.getStyleNumber().equals("CAP-DB-101"))
+                .findFirst()
+                .orElseThrow()
+                .getId();
+        mvc.perform(get("/api/products/" + capId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.embroideryPlace", is("BIG_FRONT")))
+                .andExpect(jsonPath("$.sizes[*].name")
+                        .value(org.hamcrest.Matchers.contains("One size")));
+
+        mvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Work boot",
+                                  "styleNumber": "BOOT-DB-101",
+                                  "category": "FOOTWEAR",
+                                  "basePrice": 120.00,
+                                  "imageDataUrl": "data:image/png;base64,abc",
+                                  "embroideryPlace": "BIG_BACK",
+                                  "sizes": [{"name":"10","extraPrice":0}],
+                                  "colours": ["Black"],
+                                  "standardDiscount": 0
+                                }
+                                """))
+                .andExpect(status().isCreated());
+
+        Long bootId = products.findAll().stream()
+                .filter(product -> product.getStyleNumber().equals("BOOT-DB-101"))
+                .findFirst()
+                .orElseThrow()
+                .getId();
+        mvc.perform(get("/api/products/" + bootId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.embroideryPlace", is("BIG_BACK")))
+                .andExpect(jsonPath("$.sizes[*].name")
+                        .value(org.hamcrest.Matchers.contains("10")));
+    }
+
+    @Test
     void returnsSizesInStandardOrderAndTrimsDuplicateColoursAfterDatabaseRoundTrip() throws Exception {
         mvc.perform(post("/api/products")
                         .contentType(MediaType.APPLICATION_JSON)

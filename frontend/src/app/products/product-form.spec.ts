@@ -44,7 +44,7 @@ describe('ProductForm', () => {
     if (selector === '#image') {
       fixture.debugElement.query(By.directive(FormGroupDirective))
         .injector.get(FormGroupDirective).form.get('imageDataUrl')?.setValue(value);
-    } else if (selector.startsWith('#size-price-')) {
+    } else if (selector.startsWith('[data-size-price=')) {
       const input: HTMLInputElement = fixture.nativeElement.querySelector(selector);
       input.value = value;
       input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -60,7 +60,7 @@ describe('ProductForm', () => {
     setValue(fixture, '#category', 'TOPS');
     setValue(fixture, '#base-price', '24.00');
     selectSizes(fixture, 'M');
-    setValue(fixture, '#size-price-M', '0');
+    setValue(fixture, '[data-size-price="M"]', '0');
     setValue(fixture, '#colours', 'Blue');
     setValue(fixture, '#standard-discount', '10');
     setValue(fixture, '#image', 'data:image/png;base64,abc');
@@ -234,6 +234,180 @@ describe('ProductForm', () => {
     expect(fixture.nativeElement.textContent).toContain('Could not save the product. Please try again.');
   });
 
+  it('offers and saves Big front for a cap with a one-size custom size', () => {
+    const fixture = createForm();
+    setValue(fixture, '#name', 'Baseball cap');
+    setValue(fixture, '#style-number', 'CAP-101');
+    setValue(fixture, '#category', 'ACCESSORIES');
+    setValue(fixture, '#base-price', '24.00');
+    const capCustomSize: HTMLInputElement = fixture.nativeElement.querySelector('#custom-size');
+    capCustomSize.value = 'One size';
+    capCustomSize.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('.custom-size-button').click();
+    fixture.detectChanges();
+    const capPrice: HTMLInputElement = fixture.nativeElement.querySelector('[data-size-price="One size"]');
+    capPrice.value = '0';
+    capPrice.dispatchEvent(new Event('input', { bubbles: true }));
+    setValue(fixture, '#embroidery-place', 'BIG_FRONT');
+    setValue(fixture, '#colours', 'Black');
+    setValue(fixture, '#standard-discount', '10');
+    setValue(fixture, '#image', 'data:image/png;base64,abc');
+
+    submit(fixture);
+
+    expect(api.create).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Baseball cap',
+      category: 'ACCESSORIES',
+      embroideryPlace: 'BIG_FRONT',
+      sizes: [{ name: 'One size', extraPrice: 0 }],
+    }));
+  });
+
+  it('adds a custom size when Enter is pressed without submitting the form', () => {
+    const fixture = createForm();
+    const customSize: HTMLInputElement = fixture.nativeElement.querySelector('#custom-size');
+    customSize.value = '10';
+    customSize.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    customSize.dispatchEvent(enter);
+    fixture.detectChanges();
+
+    expect(enter.defaultPrevented).toBe(true);
+    expect(fixture.nativeElement.querySelector('[data-size-price="10"]')).not.toBeNull();
+    expect(customSize.value).toBe('');
+  });
+
+  it('reuses standard size spelling when a custom size differs only by case', () => {
+    const fixture = createForm();
+    const customSize: HTMLInputElement = fixture.nativeElement.querySelector('#custom-size');
+    customSize.value = 'm';
+    customSize.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('.custom-size-button').click();
+    fixture.detectChanges();
+
+    customSize.value = 'one size';
+    customSize.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('.custom-size-button').click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('[data-size="M"]')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('[data-size="M"]').getAttribute('aria-pressed')).toBe('true');
+    expect(fixture.nativeElement.querySelectorAll('[data-size="m"]')).toHaveLength(0);
+    expect(fixture.nativeElement.querySelectorAll('[data-size="One size"]')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('[data-size="One size"]').getAttribute('aria-pressed')).toBe('true');
+    expect(fixture.nativeElement.querySelectorAll('[data-size="one size"]')).toHaveLength(0);
+
+    fixture.nativeElement.querySelector('[data-size="M"]').click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-size="M"]').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('rejects an empty custom size and keeps an already-selected custom size unique', () => {
+    const fixture = createForm();
+    const customSize: HTMLInputElement = fixture.nativeElement.querySelector('#custom-size');
+    const addSizeButton: HTMLButtonElement = fixture.nativeElement.querySelector('.custom-size-button');
+
+    addSizeButton.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Enter a size (40 characters or fewer).');
+
+    customSize.value = '10';
+    customSize.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    addSizeButton.click();
+    fixture.detectChanges();
+    const priceInput: HTMLInputElement = fixture.nativeElement.querySelector('[data-size-price="10"]');
+    priceInput.value = '5';
+    priceInput.dispatchEvent(new Event('input', { bubbles: true }));
+
+    customSize.value = '10';
+    customSize.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    addSizeButton.click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('[data-size="10"]')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('[data-size-price="10"]').value).toBe('5');
+  });
+
+  it('removes a custom size option when it is deselected', () => {
+    const fixture = createForm();
+    const customSize: HTMLInputElement = fixture.nativeElement.querySelector('#custom-size');
+    customSize.value = '1O';
+    customSize.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('.custom-size-button').click();
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelector('[data-size="1O"]').click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-size="1O"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-size-price="1O"]')).toBeNull();
+  });
+
+  it('normalizes existing size casing and retains custom sizes when editing a product', () => {
+    routeId = '3';
+    api.get.mockReturnValue(of({
+      ...savedProduct,
+      sizes: [
+        { ...savedProduct.sizes[0], name: 'm' },
+        { ...savedProduct.sizes[0], name: '10' },
+        { ...savedProduct.sizes[0], name: 'M' },
+      ],
+    }));
+
+    const fixture = createForm();
+    const customSizeInput: HTMLInputElement = fixture.nativeElement.querySelector('[data-size-price="10"]');
+
+    expect(fixture.nativeElement.querySelectorAll('[data-size="M"]')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelectorAll('[data-size="m"]')).toHaveLength(0);
+    expect(fixture.nativeElement.querySelector('[data-size="10"]')).not.toBeNull();
+    expect(customSizeInput.id).not.toContain(' ');
+    expect(fixture.nativeElement.querySelector(`label[for="${customSizeInput.id}"]`)).not.toBeNull();
+  });
+
+  it('adds boot size 10 and offers Big back embroidery', () => {
+    const fixture = createForm();
+    const placeOptions: string[] = Array.from(
+      fixture.nativeElement.querySelectorAll('#embroidery-place option'),
+      (option: HTMLOptionElement) => option.textContent?.trim() ?? '',
+    );
+    expect(placeOptions).toContain('Big front');
+    expect(placeOptions).toContain('Big back');
+
+    setValue(fixture, '#name', 'Work boot');
+    setValue(fixture, '#style-number', 'BOOT-101');
+    setValue(fixture, '#category', 'FOOTWEAR');
+    setValue(fixture, '#base-price', '120.00');
+    const bootCustomSize: HTMLInputElement = fixture.nativeElement.querySelector('#custom-size');
+    bootCustomSize.value = '10';
+    bootCustomSize.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('.custom-size-button').click();
+    fixture.detectChanges();
+    const bootPrice: HTMLInputElement = fixture.nativeElement.querySelector('[data-size-price="10"]');
+    bootPrice.value = '0';
+    bootPrice.dispatchEvent(new Event('input', { bubbles: true }));
+    setValue(fixture, '#embroidery-place', 'BIG_BACK');
+    setValue(fixture, '#image', 'data:image/png;base64,abc');
+
+    submit(fixture);
+
+    expect(api.create).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Work boot',
+      category: 'FOOTWEAR',
+      embroideryPlace: 'BIG_BACK',
+      sizes: [{ name: '10', extraPrice: 0 }],
+    }));
+
+  });
+
   it('saves with the default zero extra price without extra interaction', () => {
     const fixture = createForm();
     setValue(fixture, '#name', 'Polo shirt');
@@ -253,7 +427,7 @@ describe('ProductForm', () => {
   it('shows discount and extra price validation messages', () => {
     const fixture = createForm();
     fillRequiredFields(fixture);
-    setValue(fixture, '#size-price-M', '-1');
+    setValue(fixture, '[data-size-price="M"]', '-1');
     setValue(fixture, '#standard-discount', '101');
 
     submit(fixture);
@@ -268,8 +442,8 @@ describe('ProductForm', () => {
     fixture.detectChanges();
     setValue(fixture, '#name', 'Updated polo shirt');
     selectSizes(fixture, 'M', 'XL');
-    setValue(fixture, '#size-price-M', '0');
-    setValue(fixture, '#size-price-XL', '4');
+    setValue(fixture, '[data-size-price="M"]', '0');
+    setValue(fixture, '[data-size-price="XL"]', '4');
     setValue(fixture, '#colours', 'Blue, Red');
     setValue(fixture, '#standard-discount', '15');
 
@@ -359,8 +533,8 @@ describe('ProductForm', () => {
     const fixture = createForm();
     fillRequiredFields(fixture);
     selectSizes(fixture, 'M', 'XL');
-    setValue(fixture, '#size-price-M', '0');
-    setValue(fixture, '#size-price-XL', '-1');
+    setValue(fixture, '[data-size-price="M"]', '0');
+    setValue(fixture, '[data-size-price="XL"]', '-1');
 
     submit(fixture);
 

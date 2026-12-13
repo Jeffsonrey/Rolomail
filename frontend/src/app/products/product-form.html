@@ -120,6 +120,29 @@
         @if (sizesRequired && submitted) {
           <span class="field-error" role="alert" i18n="@@products.sizesRequired">Add at least one size.</span>
         }
+        <div class="custom-size-row">
+          <input
+            id="custom-size"
+            type="text"
+            maxlength="40"
+            i18n-aria-label="@@products.customSizeLabel"
+            aria-label="Custom size"
+            [value]="customSize"
+            i18n-placeholder="@@products.customSizePlaceholder"
+            placeholder="Example: 10 or One size"
+            (input)="updateCustomSize($event)"
+            (keydown.enter)="$event.preventDefault(); addCustomSize()"
+          />
+          <button
+            class="custom-size-button"
+            type="button"
+            i18n="@@products.addCustomSize"
+            (click)="addCustomSize()"
+          >Add size</button>
+        </div>
+        @if (customSizeError) {
+          <span class="field-error" role="alert" i18n="@@products.customSizeInvalid">Enter a size (40 characters or fewer).</span>
+        }
       </div>
 
       <div class="field">
@@ -171,14 +194,16 @@
           <option value="LEFT_SLEEVE" i18n="@@products.embroideryLeftSleeve">Left sleeve</option>
           <option value="RIGHT_SLEEVE" i18n="@@products.embroideryRightSleeve">Right sleeve</option>
           <option value="BACK" i18n="@@products.embroideryBack">Back</option>
+          <option value="BIG_FRONT" i18n="@@products.embroideryBigFront">Big front</option>
+          <option value="BIG_BACK" i18n="@@products.embroideryBigBack">Big back</option>
         </select>
       </div>
-      @for (size of selectedSizes; track size) {
+      @for (size of selectedSizes; track size; let sizeIndex = $index) {
         <div class="field">
-          <label [for]="'size-price-' + size">
+          <label [for]="'size-price-' + sizeIndex">
             <ng-container i18n="@@products.extraPriceForSize">Extra price for {{ size }} (CAD)</ng-container>
           </label>
-          <input [id]="'size-price-' + size" [attr.data-size-price]="size" type="number" min="0" step="0.01"
+          <input [id]="'size-price-' + sizeIndex" [attr.data-size-price]="size" type="number" min="0" step="0.01"
                  [value]="sizePrice(size)" (input)="updateSizePrice(size, $event)" />
           @if (sizePriceInvalid(size)) {
             <span class="field-error" role="alert" i18n="@@products.extraPriceInvalid">Price cannot be below 0.</span>

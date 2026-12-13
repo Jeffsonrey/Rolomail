@@ -105,6 +105,19 @@ p { color: #716664; margin: 4px 0 0; }
 }
 .size-toggle.selected { background: #201918; border-color: #201918; color: white; }
 .size-toggle:focus-visible { outline: 3px solid rgb(223 59 0 / 30%); outline-offset: 2px; }
+.custom-size-row { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr) auto; margin-top: 8px; }
+.custom-size-row input { min-width: 0; }
+.custom-size-button {
+  background: white;
+  border: 1px solid #9a8d88;
+  border-radius: 12px;
+  color: #201918;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  min-height: 54px;
+  padding: 0 16px;
+}
 .variants-card { grid-column: 1 / -1; }
 .variants-heading { align-items: end; display: flex; justify-content: space-between; margin-bottom: 18px; }
 .variants-heading h2, .variants-card h3 { margin: 0 0 4px; }
