@@ -212,6 +212,37 @@ class ProductServiceTests {
         verify(products, org.mockito.Mockito.times(3)).findActiveCatalogByOrderByNameAsc();
     }
 
+    @Test
+    void ordersOneSizeBeforeStandardSizesAndNumericSizesByValue() {
+        List<String> unorderedNames =
+                List.of("11", "One size", "9", "M", "10.0", "10", "S", "Wide", "boot", "Boot");
+        List<ProductRequest.SizeVariantRequest> variants = unorderedNames.stream()
+                .map(name -> new ProductRequest.SizeVariantRequest(name, BigDecimal.ZERO))
+                .toList();
+        Product product = new Product(new ProductRequest(
+                "Work boot", "BOOT-102", "FOOTWEAR", new BigDecimal("120.00"),
+                "data:image/png;base64,abc", "BIG_BACK", variants, List.of("Black"), BigDecimal.ZERO));
+        List<String> expectedOrder =
+                List.of("One size", "S", "M", "9", "10", "10.0", "11", "Boot", "boot", "Wide");
+
+        assertThat(ProductResponse.from(product).sizes())
+                .extracting(ProductSizeResponse::name)
+                .containsExactlyElementsOf(expectedOrder);
+
+        List<ProductCatalogSize> catalogSizes = unorderedNames.stream()
+                .map(name -> new ProductCatalogSize(1L, name, BigDecimal.ZERO))
+                .toList();
+        assertThat(ProductResponse.from(
+                        new ProductCatalogItem(
+                                1L, "Work boot", "BOOT-102", "FOOTWEAR", new BigDecimal("120.00"),
+                                "version", "BIG_BACK", BigDecimal.ZERO, true),
+                        catalogSizes,
+                        List.of("Black"))
+                .sizes())
+                .extracting(ProductSizeResponse::name)
+                .containsExactlyElementsOf(expectedOrder);
+    }
+
     private ProductCatalogItem catalogProduct(boolean active) {
         return new ProductCatalogItem(
                 3L, "Polo shirt", "PS-101", "TOPS", new BigDecimal("24.00"), "version",

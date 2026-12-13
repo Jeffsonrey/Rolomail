@@ -73,7 +73,7 @@ public class ClientService {
         }
 
         return transaction.execute(status -> {
-            Client client = findClient(id);
+            Client client = repository.findForUpdate(id).orElseThrow(() -> new ClientNotFoundException(id));
             ContactInformation current = client.getContactInformation();
             if (!sameAddress(current, requested) || current.getLatitude() == null) {
                 setAddress(current, requested, requested.getLatitude(), requested.getLongitude());
