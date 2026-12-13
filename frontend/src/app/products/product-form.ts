@@ -8,7 +8,7 @@ import { Product, ProductInput, ProductService } from './product.service';
 
 const MAX_IMAGE_SIZE = 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
-const STANDARD_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
+const STANDARD_SIZES = ['One size', 'XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
 
 @Component({
   selector: 'app-product-form',
@@ -27,6 +27,8 @@ export class ProductForm implements OnInit {
   protected readonly sizeOptions = [...STANDARD_SIZES];
   protected selectedSizes: string[] = [];
   protected sizePrices: Record<string, string> = {};
+  protected customSize = '';
+  protected customSizeError = false;
 
   protected readonly productForm = this.formBuilder.nonNullable.group({
     name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(120)]],
@@ -220,10 +222,39 @@ export class ProductForm implements OnInit {
       this.selectedSizes = this.selectedSizes.filter((selected) => selected !== size);
       const { [size]: _removed, ...remainingPrices } = this.sizePrices;
       this.sizePrices = remainingPrices;
+      if (!STANDARD_SIZES.some((standardSize) => standardSize.toLowerCase() === size.toLowerCase())) {
+        this.sizeOptions.splice(this.sizeOptions.indexOf(size), 1);
+      }
     } else {
       this.selectedSizes = [...this.selectedSizes, size];
       this.sizePrices = { ...this.sizePrices, [size]: '0' };
     }
+    this.sizesRequired = false;
+  }
+
+  protected updateCustomSize(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.customSize = input.value;
+    this.customSizeError = false;
+  }
+
+  protected addCustomSize(): void {
+    const size = this.customSize.trim();
+    if (!size || size.length > 40) {
+      this.customSizeError = true;
+      return;
+    }
+    const existingSize = this.findSizeOption(size);
+    const selectedSize = existingSize ?? size;
+    if (existingSize === undefined) {
+      this.sizeOptions.push(size);
+    }
+    if (!this.isSizeSelected(selectedSize)) {
+      this.selectedSizes = [...this.selectedSizes, selectedSize];
+      this.sizePrices = { ...this.sizePrices, [selectedSize]: '0' };
+    }
+    this.customSize = '';
+    this.customSizeError = false;
     this.sizesRequired = false;
   }
 
@@ -252,10 +283,17 @@ export class ProductForm implements OnInit {
     this.selectedSizes = [];
     this.sizePrices = {};
     for (const size of sizes) {
-      if (!this.sizeOptions.includes(size.name)) this.sizeOptions.push(size.name);
-      this.selectedSizes.push(size.name);
-      this.sizePrices[size.name] = String(size.extraPrice);
+      const existingSize = this.findSizeOption(size.name);
+      const selectedSize = existingSize ?? size.name;
+      if (existingSize === undefined) this.sizeOptions.push(selectedSize);
+      if (this.isSizeSelected(selectedSize)) continue;
+      this.selectedSizes.push(selectedSize);
+      this.sizePrices[selectedSize] = String(size.extraPrice);
     }
+  }
+
+  private findSizeOption(size: string): string | undefined {
+    return this.sizeOptions.find((option) => option.toLowerCase() === size.toLowerCase());
   }
 
   private validSizePrice(value: string): boolean {

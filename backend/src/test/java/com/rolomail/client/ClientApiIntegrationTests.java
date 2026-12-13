@@ -226,6 +226,8 @@ class ClientApiIntegrationTests {
                 .andExpect(jsonPath("$.approvedCredit").value(0.0));
         performAsSales(get("/api/clients/{id}", id))
                 .andExpect(jsonPath("$.approvedCredit").value(0.0));
+        performAsSales(get("/api/clients"))
+                .andExpect(jsonPath("$[0].approvedCredit").value(0.0));
         assertThat(jdbc.queryForObject("SELECT approved_credit FROM client WHERE id = ?", BigDecimal.class, id))
                 .isEqualTo(new BigDecimal("0.00"));
     }
