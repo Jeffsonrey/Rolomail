@@ -102,6 +102,7 @@ describe('EstimatePage', () => {
     ['order_not_reviewed', 'This order has not been reviewed yet.'],
     ['standard_client_only', 'This client has negotiated prices.'],
     ['order_empty', 'This order has no products'],
+    ['size_not_priced', 'has no price for the ordered size.'],
     ['estimate_exists', 'This order already has an open estimate.'],
     ['order_not_found', 'This order does not exist.'],
     ['something_else', 'Could not generate the estimate.'],
@@ -113,6 +114,18 @@ describe('EstimatePage', () => {
     clickGenerate(fixture);
 
     expect(text(fixture)).toContain(message);
+  });
+
+  it('shows the open estimate when someone generated it first', () => {
+    api.latest.mockReturnValueOnce(refused(404, 'estimate_not_found')).mockReturnValueOnce(of(sample));
+    api.generate.mockReturnValue(refused(409, 'estimate_exists'));
+    const fixture = render();
+
+    clickGenerate(fixture);
+
+    expect(api.latest).toHaveBeenCalledTimes(2);
+    expect(text(fixture)).toContain('This order already had an open estimate, so here it is.');
+    expect(fixture.nativeElement.querySelector('[data-testid="estimate-total"]').textContent).toBe('$1,412.47');
   });
 
   it('says when the order does not exist or the estimate could not be loaded', () => {

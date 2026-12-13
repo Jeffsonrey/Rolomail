@@ -316,6 +316,9 @@
     "estimate.statusDraft": "Brouillon",
     "estimate.statusSent": "Envoyée",
     "estimate.statusApproved": "Approuvée",
-    "estimate.statusDeclined": "Refusée"
+    "estimate.statusDeclined": "Refusée",
+    "page.title.estimate": "Soumission",
+    "estimate.alreadyOpenNotice": "Cette commande avait déjà une soumission ouverte, la voici.",
+    "estimate.sizeNotPriced": "Un produit de cette commande n’a pas de prix pour la taille commandée. Corrigez d’abord le produit ou la commande."
   }
 }

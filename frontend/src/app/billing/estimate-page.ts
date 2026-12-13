@@ -10,6 +10,7 @@ type Problem =
   | 'notReviewed'
   | 'standardOnly'
   | 'empty'
+  | 'sizeNotPriced'
   | 'exists'
   | 'generateFailed'
   | null;
@@ -38,6 +39,8 @@ export class EstimatePage implements OnInit {
   protected loading = true;
   protected generating = false;
   protected generated = false;
+  /** Someone else generated it first: the open estimate is shown instead (BR-03). */
+  protected alreadyOpen = false;
   protected problem: Problem = null;
   protected orderId = 0;
   protected readonly gstPercent = this.percent(GST_PERCENT);
@@ -72,8 +75,27 @@ export class EstimatePage implements OnInit {
         this.show(estimate);
       },
       error: (error: HttpErrorResponse) => {
+        if (error.error?.code === 'estimate_exists') {
+          this.showOpenEstimate();
+          return;
+        }
         this.generating = false;
         this.problem = this.refusal(error);
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  private showOpenEstimate(): void {
+    this.estimates.latest(this.orderId).subscribe({
+      next: (estimate) => {
+        this.generating = false;
+        this.alreadyOpen = true;
+        this.show(estimate);
+      },
+      error: () => {
+        this.generating = false;
+        this.problem = 'exists';
         this.changeDetector.markForCheck();
       },
     });
@@ -133,8 +155,8 @@ export class EstimatePage implements OnInit {
         return 'standardOnly';
       case 'order_empty':
         return 'empty';
-      case 'estimate_exists':
-        return 'exists';
+      case 'size_not_priced':
+        return 'sizeNotPriced';
       default:
         return 'generateFailed';
     }

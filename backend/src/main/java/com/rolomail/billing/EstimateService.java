@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class EstimateService {
 
     static final String EMBROIDERY_DESCRIPTION = "Embroidery";
+    static final String OPEN_ESTIMATE_INDEX = "estimate_one_open_per_order";
     private static final List<EstimateStatus> OPEN = List.of(EstimateStatus.DRAFT, EstimateStatus.SENT);
 
     private final EstimateRepository estimates;
@@ -73,8 +74,12 @@ public class EstimateService {
         int pieces = 0;
         for (OrderItem item : items) {
             Product product = byId.get(item.getProductId());
-            BigDecimal unitPrice = product.getBasePrice()
-                    .add(product.getSizePrices().getOrDefault(item.getSize(), BigDecimal.ZERO));
+            BigDecimal extraPrice = product.getSizePrices().get(item.getSize());
+            if (extraPrice == null) {
+                // The size was removed from the product after the order was made: no price, no estimate (BR-03).
+                throw new EstimateRefusedException("size_not_priced");
+            }
+            BigDecimal unitPrice = product.getBasePrice().add(extraPrice);
             estimate.addProductLine(product.getName() + " (" + item.getSize() + ")", item.getQuantity(), unitPrice,
                     product.getStandardDiscount());
             pieces += item.getQuantity();
@@ -83,9 +88,13 @@ public class EstimateService {
 
         try {
             return EstimateResponse.of(estimates.saveAndFlush(estimate), client.getCompanyName());
-        } catch (DataIntegrityViolationException sameTime) {
+        } catch (DataIntegrityViolationException refused) {
             // Two Sales Representatives generated it at the same time: the unique index keeps one open estimate.
-            throw new EstimateRefusedException("estimate_exists");
+            // Any other database error is a real error, not a duplicate.
+            if (String.valueOf(refused.getMessage()).contains(OPEN_ESTIMATE_INDEX)) {
+                throw new EstimateRefusedException("estimate_exists");
+            }
+            throw refused;
         }
     }
 

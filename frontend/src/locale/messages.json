@@ -316,6 +316,9 @@
     "estimate.statusDraft": "Draft",
     "estimate.statusSent": "Sent",
     "estimate.statusApproved": "Approved",
-    "estimate.statusDeclined": "Declined"
+    "estimate.statusDeclined": "Declined",
+    "page.title.estimate": "Estimate",
+    "estimate.alreadyOpenNotice": "This order already had an open estimate, so here it is.",
+    "estimate.sizeNotPriced": "A product of this order has no price for the ordered size. Fix the product or the order first."
   }
 }

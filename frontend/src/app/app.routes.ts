@@ -80,6 +80,7 @@ export const routes: Routes = [
   // Estimates (ROL-75): the Sales Representative generates the estimate of a reviewed order.
   {
     path: 'orders/:orderId/estimate',
+    title: $localize`:@@page.title.estimate:Estimate`,
     canActivate: [roleGuard('SALES_REPRESENTATIVE')],
     loadComponent: () => import('./billing/estimate-page').then((m) => m.EstimatePage),
   },

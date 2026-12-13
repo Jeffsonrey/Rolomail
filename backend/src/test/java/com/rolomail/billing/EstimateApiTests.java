@@ -167,6 +167,19 @@ class EstimateApiTests {
                 .andExpect(jsonPath("$.code").value("standard_client_only"));
     }
 
+    // BR-03: a product without a price for the ordered size gets no estimate.
+    @Test
+    void aSizeThatIsNoLongerPricedIsRefused() throws Exception {
+        var orderId = order(gagne.getId(), "REVIEWED");
+        item(orderId, polo, "L", 30);
+        jdbc.update("DELETE FROM product_size WHERE product_id = ? AND name = 'L'", polo);
+
+        as(SALES, post("/api/orders/{id}/estimate", orderId))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("size_not_priced"));
+        assertThat(estimates.count()).isZero();
+    }
+
     @Test
     void anEmptyOrderIsRefused() throws Exception {
         var orderId = order(gagne.getId(), "REVIEWED");
