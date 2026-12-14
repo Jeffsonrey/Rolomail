@@ -1,6 +1,14 @@
 {
   "locale": "en",
   "translations": {
+    "company.title": "Company information",
+    "company.loading": "Loading company information…",
+    "company.saved": "Company information saved successfully.",
+    "company.contactDetails": "Company contact details",
+    "company.save": "Save company information",
+    "company.loadError": "Company information could not be loaded. Please try again.",
+    "company.saveError": "Company information could not be saved. Please try again.",
+    "company.noCompany": "Contact an administrator to link your account to a company before updating its information.",
     "emb.more": "Show {$count} more",
     "emb.less": "Show less",
     "emb.deleteDemo": "Delete all (demo only)",

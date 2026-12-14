@@ -2,6 +2,7 @@ package com.rolomail.client;
 
 import com.rolomail.account.AppUserRepository;
 import com.rolomail.account.CompanyPerson;
+import com.rolomail.account.SignedInAccount;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
@@ -43,6 +44,36 @@ public class ClientService {
     public ClientResponse get(Long id) {
         Client client = findClient(id);
         return ClientResponse.from(client, client.getContactInformation().getLatitude() == null);
+    }
+
+    @Transactional(readOnly = true)
+    public ClientResponse getOwnContact(SignedInAccount account) {
+        return get(ownCompanyId(account));
+    }
+
+    public ClientResponse updateOwnContact(SignedInAccount account, CompanyContactRequest request) {
+        Long id = ownCompanyId(account);
+        findClient(id);
+        ContactInformation requested = contactInformation(request.email(), request.phoneNumber(), request.street(),
+                request.city(), request.province(), request.postalCode());
+        ensureEmailIsUnique(requested.getEmail(), id);
+        // UC-05 refreshes coordinates on save, including a retry after an earlier lookup failure.
+        // The remote lookup runs before taking the database lock, as in the sales update flow.
+        geocode(requested);
+        return transaction.execute(status -> {
+            Client client = repository.findForUpdate(id).orElseThrow(() -> new ClientNotFoundException(id));
+            ContactInformation current = client.getContactInformation();
+            setAddress(current, requested, requested.getLatitude(), requested.getLongitude());
+            current.updateEmailAndPhone(requested.getEmail(), requested.getPhoneNumber());
+            client.update(client.getCompanyName(), clean(request.contactName()), client.getDescription(),
+                    client.getApprovedCredit(), current);
+            return save(client);
+        });
+    }
+
+    private Long ownCompanyId(SignedInAccount account) {
+        if (!account.hasCompany()) throw new CompanyNotLinkedException();
+        return account.clientId();
     }
 
     @Transactional(readOnly = true)
@@ -137,9 +168,14 @@ public class ClientService {
     }
 
     private ContactInformation contactInformation(ClientRequest request) {
-        return new ContactInformation(normalizeEmail(request.email()), clean(request.phoneNumber()),
-                clean(request.street()), clean(request.city()), request.province().trim().toUpperCase(Locale.ROOT),
-                normalizePostalCode(request.postalCode()), null, null);
+        return contactInformation(request.email(), request.phoneNumber(), request.street(), request.city(),
+                request.province(), request.postalCode());
+    }
+
+    private ContactInformation contactInformation(String email, String phoneNumber, String street, String city,
+                                                  String province, String postalCode) {
+        return new ContactInformation(normalizeEmail(email), clean(phoneNumber), clean(street), clean(city),
+                province.trim().toUpperCase(Locale.ROOT), normalizePostalCode(postalCode), null, null);
     }
 
     private String normalizeEmail(String email) {

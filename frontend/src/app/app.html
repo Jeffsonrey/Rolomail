@@ -8,6 +8,9 @@
         @if (account.role === 'SALES_REPRESENTATIVE') {
           <a routerLink="/clients" routerLinkActive="active" i18n="@@clients.nav">Clients</a>
         }
+        @if (account.role === 'BUSINESS_CLIENT') {
+          <a routerLink="/business-client/company" routerLinkActive="active" i18n="@@company.title">Company information</a>
+        }
         @if (account.role === 'ADMINISTRATOR') {
           <a routerLink="/admin/accounts" routerLinkActive="active" i18n="@@accounts.nav">Accounts</a>
         }

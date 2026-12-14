@@ -11,6 +11,8 @@ import static org.mockito.Mockito.when;
 
 import com.rolomail.account.AppUserRepository;
 import com.rolomail.account.CompanyPerson;
+import com.rolomail.account.Role;
+import com.rolomail.account.SignedInAccount;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -181,6 +183,35 @@ class ClientServiceTests {
         when(repository.findForUpdate(7L)).thenReturn(Optional.of(client));
         when(repository.saveAndFlush(any(Client.class))).thenAnswer(invocation -> invocation.getArgument(0));
         return client;
+    }
+
+    @Test
+    void selfServiceUsesAccountCompanyAndKeepsCommercialTerms() {
+        Client client = existingClient(coordinates().latitude(), coordinates().longitude());
+        client.updatePricing(PriceLevel.NEGOTIATED, new BigDecimal("123.45"));
+        when(geocodingClient.findCoordinates(any())).thenReturn(Optional.of(coordinates()));
+        var account = new SignedInAccount(99L, "Person", "person@example.ca", Role.BUSINESS_CLIENT, 7L);
+        var request = new CompanyContactRequest("New Contact", "CONTACT@example.ca", "450-555-0200",
+                "100 Main Street", "Longueuil", "qc", "j4k2v1");
+
+        var response = service.updateOwnContact(account, request);
+
+        verify(repository).findForUpdate(7L);
+        verify(geocodingClient).findCoordinates(any());
+        assertThat(response.companyName()).isEqualTo("Example Company");
+        assertThat(response.contactName()).isEqualTo("New Contact");
+        assertThat(response.email()).isEqualTo("contact@example.ca");
+        assertThat(response.priceLevel()).isEqualTo(PriceLevel.NEGOTIATED);
+        assertThat(response.approvedCredit()).isEqualByComparingTo("123.45");
+    }
+
+    @Test
+    void unlinkedClientCannotReadOrUpdateContact() {
+        var account = new SignedInAccount(99L, "Person", "person@example.ca", Role.BUSINESS_CLIENT, null);
+        assertThatThrownBy(() -> service.getOwnContact(account)).isInstanceOf(CompanyNotLinkedException.class);
+        assertThatThrownBy(() -> service.updateOwnContact(account, null)).isInstanceOf(CompanyNotLinkedException.class);
+        verify(repository, never()).findById(any());
+        verify(geocodingClient, never()).findCoordinates(any());
     }
 
     private Coordinates coordinates() {

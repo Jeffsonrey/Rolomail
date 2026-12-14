@@ -46,3 +46,6 @@ export interface ClientApiError {
   code: string;
   fieldErrors: Record<string, string>;
 }
+
+export type CompanyContactRequest = Pick<Client,
+  'contactName' | 'email' | 'phoneNumber' | 'street' | 'city' | 'province' | 'postalCode'>;

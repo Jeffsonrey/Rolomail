@@ -1,0 +1,47 @@
+<section class="page-heading">
+  <div>
+    <h1 i18n="@@company.title">Company information</h1>
+    @if (companyName()) { <p>{{ companyName() }}</p> }
+  </div>
+</section>
+@if (loading()) {
+  <p role="status" i18n="@@company.loading">Loading company information…</p>
+} @else if (loadError()) {
+  <p class="notice error" role="alert">{{ loadError() }}</p>
+  <button class="button secondary" type="button" (click)="load()" i18n="@@userMenu.tryAgain">Try again</button>
+} @else {
+  @if (saved()) { <p class="notice success" role="status" i18n="@@company.saved">Company information saved successfully.</p> }
+  @if (warning()) { <p class="notice warning" role="status" i18n="@@clients.geocodingWarning">The client was saved, but we could not find coordinates for this address.</p> }
+  @if (saveError()) { <p class="notice error" role="alert">{{ saveError() }}</p> }
+  <form class="panel client-form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <fieldset [disabled]="saving()">
+      <legend i18n="@@company.contactDetails">Company contact details</legend>
+      <div class="form-grid">
+        @for (field of fields; track field.key) {
+          <div class="field" [class.field-wide]="field.key === 'street'">
+            <label [for]="field.key">{{ field.label }}</label>
+            <input [id]="field.key" [type]="field.type" [formControlName]="field.key" [autocomplete]="field.autocomplete"
+              [attr.maxlength]="field.max" required [attr.aria-invalid]="fieldMessage(field.key) ? true : null"
+              [attr.aria-describedby]="fieldMessage(field.key) ? field.key + '-error' : null" />
+            @if (fieldMessage(field.key); as message) { <small class="field-error" [id]="field.key + '-error'" role="alert">{{ message }}</small> }
+          </div>
+        }
+        <div class="field">
+          <label for="province" i18n="@@clients.province">Province or territory</label>
+          <select id="province" formControlName="province" autocomplete="address-level1" required
+            [attr.aria-invalid]="fieldMessage('province') ? true : null" [attr.aria-describedby]="fieldMessage('province') ? 'province-error' : null">
+            <option value="" i18n="@@clients.selectProvince">Select a province or territory</option>
+            @for (code of provinces; track code) { <option [value]="code">{{ code }}</option> }
+          </select>
+          @if (fieldMessage('province'); as message) { <small class="field-error" id="province-error" role="alert">{{ message }}</small> }
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="button primary" type="submit">
+          @if (saving()) { <span i18n="@@clients.saving">Saving…</span> }
+          @else { <span i18n="@@company.save">Save company information</span> }
+        </button>
+      </div>
+    </fieldset>
+  </form>
+}

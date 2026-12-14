@@ -12,6 +12,12 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice(assignableTypes = ClientController.class)
 public class ClientExceptionHandler {
 
+    @ExceptionHandler(CompanyNotLinkedException.class)
+    ResponseEntity<ClientApiError> companyNotLinked() {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ClientApiError("company_required", Map.of()));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ClientApiError> validationFailed(MethodArgumentNotValidException exception) {
         Map<String, String> errors = new LinkedHashMap<>();
