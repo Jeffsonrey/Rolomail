@@ -21,6 +21,7 @@ import org.springframework.web.client.RestClientException;
 public class NominatimGeocodingClient implements GeocodingClient {
 
     private static final Logger log = LoggerFactory.getLogger(NominatimGeocodingClient.class);
+    private static final List<String> UNIT_LABELS = List.of("local", "suite", "bureau", "app.", "app");
     private final RestClient restClient;
     private final long minimumIntervalMillis;
     private final ConcurrentHashMap<String, Optional<Coordinates>> cache = new ConcurrentHashMap<>();
@@ -50,7 +51,8 @@ public class NominatimGeocodingClient implements GeocodingClient {
 
     @Override
     public Optional<Coordinates> findCoordinates(ContactInformation contactInformation) {
-        String query = String.join(", ", contactInformation.getStreet(), contactInformation.getCity(),
+        String street = streetForLookup(contactInformation.getStreet());
+        String query = String.join(", ", street, contactInformation.getCity(),
                 contactInformation.getProvince(), contactInformation.getPostalCode(), "Canada");
         String cacheKey = query.toLowerCase(Locale.ROOT);
         Optional<Coordinates> cached = cache.get(cacheKey);
@@ -60,6 +62,54 @@ public class NominatimGeocodingClient implements GeocodingClient {
         Optional<Coordinates> result = lookup(query);
         result.ifPresent(coordinates -> cache.putIfAbsent(cacheKey, result));
         return result;
+    }
+
+    // Check a fixed set of labels without regex backtracking; never change the saved address.
+    private String streetForLookup(String street) {
+        for (String label : UNIT_LABELS) {
+            int start = lastUnitLabel(street, label);
+            if (start <= 0 || !isAddressSeparator(street.charAt(start - 1))) {
+                continue;
+            }
+            String unit = street.substring(start + label.length()).trim();
+            if (unit.startsWith("#")) {
+                unit = unit.substring(1).trim();
+            }
+            if (!isUnitNumber(unit)) {
+                continue;
+            }
+            while (start > 0 && isAddressSeparator(street.charAt(start - 1))) {
+                start--;
+            }
+            return street.substring(0, start).trim();
+        }
+        return street.trim();
+    }
+
+    private int lastUnitLabel(String street, String label) {
+        for (int start = street.length() - label.length(); start > 0; start--) {
+            if (street.regionMatches(true, start, label, 0, label.length())) {
+                return start;
+            }
+        }
+        return -1;
+    }
+
+    private boolean isAddressSeparator(char character) {
+        return character == ',' || Character.isWhitespace(character);
+    }
+
+    private boolean isUnitNumber(String unit) {
+        boolean hasDigit = false;
+        for (int index = 0; index < unit.length(); index++) {
+            char character = unit.charAt(index);
+            if (Character.isDigit(character)) {
+                hasDigit = true;
+            } else if (!Character.isLetter(character) && character != '-') {
+                return false;
+            }
+        }
+        return hasDigit || (unit.length() == 1 && Character.isLetter(unit.charAt(0)));
     }
 
     private synchronized Optional<Coordinates> lookup(String query) {
