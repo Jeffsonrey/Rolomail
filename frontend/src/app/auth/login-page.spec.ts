@@ -5,7 +5,7 @@ import { AccountService } from './account.service';
 import { LoginPage } from './login-page';
 
 describe('LoginPage', () => {
-  function render(problem: 'deactivated' | null = null) {
+  function render(problem: 'deactivated' | 'serverDown' | null = null) {
     const accounts = fakeAccounts(null, problem);
     TestBed.configureTestingModule({
       imports: [LoginPage],
@@ -40,6 +40,16 @@ describe('LoginPage', () => {
     expect(banner.getAttribute('role')).toBe('alert');
     expect(banner.textContent).toContain('Account deactivated');
     expect(banner.textContent).toContain('This account cannot sign in. Contact an administrator.');
+  });
+
+  it('asks to try again later when the server did not answer after the sign-in (ROL-86)', () => {
+    const { page } = render('serverDown');
+
+    const banner = page.querySelector('[data-testid="sign-in-problem"]')!;
+    expect(banner.getAttribute('role')).toBe('alert');
+    expect(banner.textContent).toContain('RoloMail is not answering');
+    expect(banner.textContent).toContain('Please try again in a few minutes.');
+    expect(banner.textContent).not.toContain('Account deactivated');
   });
 
   it('links to the account request page', () => {

@@ -97,6 +97,55 @@ describe('AccountService', () => {
     expect(await loading).toBeNull();
     expect(service.signingOut).toBe(false);
     expect(auth0.logoutCalls).toEqual([]);
+    expect(service.signInProblem()).toBe('serverDown');
+  });
+
+  // ROL-86, criterion 1: the login page asks to try again later when the server does not answer.
+  it('remembers that the server did not answer, and forgets it once the server answers again', async () => {
+    const service = createService(true);
+
+    const first = service.current();
+    await vi.waitFor(() => http.expectOne('/api/me').error(new ProgressEvent('error'), { status: 0 }));
+    expect(await first).toBeNull();
+    expect(service.signInProblem()).toBe('serverDown');
+
+    const second = service.current();
+    await vi.waitFor(() => http.expectOne('/api/me').flush(SALES));
+    expect(await second).toEqual(SALES);
+    expect(service.signInProblem()).toBeNull();
+  });
+
+  it('does not call a refused request a server problem', async () => {
+    const service = createService(true);
+
+    const loading = service.current();
+    await vi.waitFor(() => http.expectOne('/api/me').flush(null, { status: 401, statusText: 'Unauthorized' }));
+
+    expect(await loading).toBeNull();
+    expect(service.signInProblem()).toBeNull();
+  });
+
+  it('forgets the server problem when the person signs in again', async () => {
+    const service = createService(true);
+    const loading = service.current();
+    await vi.waitFor(() => http.expectOne('/api/me').flush(null, { status: 503, statusText: 'Unavailable' }));
+    await loading;
+
+    service.signIn();
+
+    expect(service.signInProblem()).toBeNull();
+  });
+
+  // ROL-86, criterion 2: deactivated while working.
+  it('signs out once, with the deactivated reason, when access is lost', () => {
+    const service = createService(true);
+
+    service.accessLost();
+    service.accessLost();
+
+    expect(service.signingOut).toBe(true);
+    expect(service.signInProblem()).toBe('deactivated');
+    expect(auth0.logoutCalls).toEqual([{ logoutParams: { returnTo: `${location.origin}/login` } }]);
   });
 
   it('opens the Auth0 page in English and forgets the last problem', () => {
@@ -139,6 +188,17 @@ describe('AccountService', () => {
     it('clears an old sign-in problem, so the login page shows no warning', async () => {
       const service = await signedInService();
       sessionStorage.setItem(SIGN_IN_PROBLEM_KEY, 'deactivated');
+
+      service.signOut();
+
+      expect(service.signInProblem()).toBeNull();
+    });
+
+    it('clears an old server problem too', async () => {
+      const service = createService(true);
+      const loading = service.current();
+      await vi.waitFor(() => http.expectOne('/api/me').flush(null, { status: 502, statusText: 'Bad Gateway' }));
+      await loading;
 
       service.signOut();
 

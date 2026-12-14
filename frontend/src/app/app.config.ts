@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { authHttpInterceptorFn, provideAuth0 } from '@auth0/auth0-angular';
 import { environment } from '../environments/environment';
 import { routes } from './app.routes';
+import { accessLostInterceptor } from './auth/access-lost.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -23,6 +24,7 @@ export const appConfig: ApplicationConfig = {
       // Adds "Authorization: Bearer <token>" to every call to our API.
       httpInterceptor: { allowedList: [{ uriMatcher: (uri) => uri.startsWith('/api/') && uri !== '/api/auth/password-reset' }] },
     }),
-    provideHttpClient(withInterceptors([authHttpInterceptorFn])),
+    // The account can be deactivated while the person works: any API call can then sign them out (ROL-86).
+    provideHttpClient(withInterceptors([authHttpInterceptorFn, accessLostInterceptor])),
   ],
 };
