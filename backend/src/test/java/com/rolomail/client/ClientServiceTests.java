@@ -5,14 +5,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.rolomail.account.AppUserRepository;
 import com.rolomail.account.CompanyPerson;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.PlatformTransactionManager;
 
@@ -105,8 +109,90 @@ class ClientServiceTests {
         verify(repository, never()).saveAndFlush(any());
     }
 
+    @Test
+    void preservesTheUnitWhenCreatingAClientWithCoordinates() {
+        when(geocodingClient.findCoordinates(any())).thenReturn(Optional.of(coordinates()));
+        when(repository.saveAndFlush(any(Client.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ClientResponse response = service.create(request("825 rue Saint-Laurent Ouest, local 71"));
+
+        assertThat(response.street()).isEqualTo("825 rue Saint-Laurent Ouest, local 71");
+        assertThat(response.latitude()).isEqualTo(coordinates().latitude());
+        assertThat(response.longitude()).isEqualTo(coordinates().longitude());
+        assertThat(response.geocodingWarning()).isFalse();
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {"null, null", "45.5, null", "null, -73.5"}, nullValues = "null")
+    void retriesAnUnchangedAddressWhenEitherCoordinateIsMissing(BigDecimal latitude, BigDecimal longitude) {
+        Client client = existingClient(latitude, longitude);
+        when(geocodingClient.findCoordinates(any())).thenReturn(Optional.of(coordinates()));
+
+        ClientResponse response = service.update(7L, request());
+
+        verify(geocodingClient).findCoordinates(any());
+        assertThat(response.latitude()).isEqualTo(coordinates().latitude());
+        assertThat(response.longitude()).isEqualTo(coordinates().longitude());
+        assertThat(response.geocodingWarning()).isFalse();
+        assertThat(client.getContactInformation().getLatitude()).isEqualTo(coordinates().latitude());
+    }
+
+    @Test
+    void retriesOnEachSaveUntilCoordinatesAreFound() {
+        existingClient(null, null);
+        when(geocodingClient.findCoordinates(any()))
+                .thenReturn(Optional.empty(), Optional.of(coordinates()));
+
+        assertThat(service.update(7L, request()).geocodingWarning()).isTrue();
+        assertThat(service.update(7L, request()).geocodingWarning()).isFalse();
+
+        verify(geocodingClient, times(2)).findCoordinates(any());
+    }
+
+    @Test
+    void reusesCoordinatesForAnUnchangedAddress() {
+        existingClient(coordinates().latitude(), coordinates().longitude());
+
+        ClientResponse response = service.update(7L, request());
+
+        verify(geocodingClient, never()).findCoordinates(any());
+        assertThat(response.latitude()).isEqualTo(coordinates().latitude());
+        assertThat(response.longitude()).isEqualTo(coordinates().longitude());
+    }
+
+    @Test
+    void replacesCoordinatesWhenTheAddressChanges() {
+        existingClient(new BigDecimal("46.0"), new BigDecimal("-74.0"));
+        when(geocodingClient.findCoordinates(any())).thenReturn(Optional.of(coordinates()));
+
+        ClientResponse response = service.update(7L, request("200 Main Street, suite 71"));
+
+        verify(geocodingClient).findCoordinates(any());
+        assertThat(response.street()).isEqualTo("200 Main Street, suite 71");
+        assertThat(response.latitude()).isEqualTo(coordinates().latitude());
+        assertThat(response.longitude()).isEqualTo(coordinates().longitude());
+    }
+
+    private Client existingClient(BigDecimal latitude, BigDecimal longitude) {
+        var contact = new ContactInformation("contact@example.ca", "450-555-0100", "100 Main Street",
+                "Longueuil", "QC", "J4K 2V1", latitude, longitude);
+        var client = new Client("Example Company", "Jordan Lee", null, null, contact);
+        when(repository.findById(7L)).thenReturn(Optional.of(client));
+        when(repository.findForUpdate(7L)).thenReturn(Optional.of(client));
+        when(repository.saveAndFlush(any(Client.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        return client;
+    }
+
+    private Coordinates coordinates() {
+        return new Coordinates(new BigDecimal("45.5"), new BigDecimal("-73.5"));
+    }
+
     private ClientRequest request() {
+        return request("100 Main Street");
+    }
+
+    private ClientRequest request(String street) {
         return new ClientRequest("Example Company", "Jordan Lee", "contact@example.ca", "450-555-0100",
-                "100 Main Street", "Longueuil", "QC", "J4K 2V1", null, null, null);
+                street, "Longueuil", "QC", "J4K 2V1", null, null, null);
     }
 }
