@@ -52,10 +52,28 @@ export async function fakeAuth0(page: Page, account: TestAccount): Promise<void>
   // RoloMail's answer: the account and its role, or 403 for a deactivated account.
   await page.route('**/api/me', async (route) => {
     if (account.active) {
-      const { name, email, role, companyId = null, companyName = null } = account;
-      await route.fulfill({ json: { name, email, role, companyId, companyName } });
+      const { name, email, role, companyId = null, companyName = null, preferredLanguage = null } = account;
+      await route.fulfill({ json: { name, email, role, companyId, companyName, preferredLanguage } });
     } else {
       await route.fulfill({ status: 403, json: { code: 'ACCOUNT_DEACTIVATED' } });
+    }
+  });
+
+  await page.route('**/api/me/language', async (route) => {
+    if (route.request().method() === 'PUT') {
+      account.preferredLanguage = route.request().postDataJSON().language;
+      await route.fulfill({
+        json: {
+          name: account.name,
+          email: account.email,
+          role: account.role,
+          companyId: account.companyId ?? null,
+          companyName: account.companyName ?? null,
+          preferredLanguage: account.preferredLanguage,
+        },
+      });
+    } else {
+      await route.fallback();
     }
   });
 }

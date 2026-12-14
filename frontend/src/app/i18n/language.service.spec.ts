@@ -37,4 +37,22 @@ describe('LanguageService', () => {
 
     expect(reload).not.toHaveBeenCalled();
   });
+
+  it('applies an account preference and reloads when it differs from the browser choice', () => {
+    const service = createService('en');
+
+    service.applyAccountLanguage('FR');
+
+    expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('fr');
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the existing browser choice when the account has no preference', () => {
+    const service = createService('fr');
+
+    service.applyAccountLanguage(null);
+
+    expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('fr');
+    expect(reload).not.toHaveBeenCalled();
+  });
 });

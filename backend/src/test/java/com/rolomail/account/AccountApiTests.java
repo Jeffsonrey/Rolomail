@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -230,6 +231,33 @@ class AccountApiTests {
         mvc.perform(post("/api/accounts").contentType(MediaType.APPLICATION_JSON)
                         .content(account("Someone", "someone@rolomail.test", "ADMINISTRATOR")))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void savesAndReturnsTheSignedInPersonsPreferredLanguage() throws Exception {
+        var token = tokenOf(ADMIN_EMAIL);
+
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.preferredLanguage").doesNotExist());
+
+        mvc.perform(put("/api/me/language").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"language\":\"FR\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.preferredLanguage").value("FR"));
+
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.preferredLanguage").value("FR"));
+    }
+
+    @Test
+    void refusesAPreferredLanguageOutsideENAndFR() throws Exception {
+        mvc.perform(put("/api/me/language").header("Authorization", "Bearer " + tokenOf(ADMIN_EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"language\":\"DE\"}"))
+                .andExpect(status().isBadRequest());
     }
 
     private ResultActions create(String signedInEmail, String body) throws Exception {

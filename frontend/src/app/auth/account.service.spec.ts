@@ -50,6 +50,20 @@ describe('AccountService', () => {
     expect(await service.current()).toEqual(SALES);
   });
 
+  it('saves a signed-in language choice through the account API', async () => {
+    const service = createService(true);
+    const loading = service.current();
+    await vi.waitFor(() => http.expectOne('/api/me').flush(SALES));
+    await loading;
+
+    service.savePreferredLanguage('fr');
+    await vi.waitFor(() =>
+      http.expectOne('/api/me/language').flush({ ...SALES, preferredLanguage: 'FR' }),
+    );
+
+    expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('fr');
+  });
+
   it('asks the server only once when two pages ask at the same time', async () => {
     const service = createService(true);
 
