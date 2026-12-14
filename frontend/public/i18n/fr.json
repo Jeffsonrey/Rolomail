@@ -382,6 +382,6 @@
     "orders.afterPlacing": "Après la commande",
     "orders.afterPlacingText": "Un représentant des ventes la vérifie et vous envoie une estimation. Vous recevez un courriel de confirmation.",
     "login.serverDownTitle": "RoloMail ne répond pas",
-    "login.serverDownText": "Vous êtes connecté, mais le serveur n’a pas répondu. Veuillez réessayer dans quelques minutes."
+    "login.serverDownText": "Votre connexion a fonctionné, mais le serveur n’a pas répondu. Veuillez réessayer dans quelques minutes."
   }
 }

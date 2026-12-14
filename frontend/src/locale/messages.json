@@ -382,6 +382,6 @@
     "orders.afterPlacing": "After you place it",
     "orders.afterPlacingText": "A sales representative reviews it and sends you an estimate. You get a confirmation email.",
     "login.serverDownTitle": "RoloMail is not answering",
-    "login.serverDownText": "You are signed in, but the server did not answer. Please try again in a few minutes."
+    "login.serverDownText": "Your sign-in worked, but the server did not answer. Please try again in a few minutes."
   }
 }
