@@ -257,7 +257,19 @@ class AccountApiTests {
         mvc.perform(put("/api/me/language").header("Authorization", "Bearer " + tokenOf(ADMIN_EMAIL))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"language\":\"DE\"}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid_request"))
+                .andExpect(jsonPath("$.fieldErrors.language").value("Choose EN or FR."));
+    }
+
+    @Test
+    void refusesAMissingPreferredLanguage() throws Exception {
+        mvc.perform(put("/api/me/language").header("Authorization", "Bearer " + tokenOf(ADMIN_EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid_request"))
+                .andExpect(jsonPath("$.fieldErrors.language").value("Choose EN or FR."));
     }
 
     private ResultActions create(String signedInEmail, String body) throws Exception {

@@ -38,7 +38,7 @@ describe('ClientFormPage', () => {
     harness.fixture.detectChanges();
     expect(selector.value).toBe('NEGOTIATED');
     expect(harness.routeNativeElement!.textContent).toContain('Client could not be saved.');
-  }, 15_000);
+  });
 
   function loadPrices(harness: RouterTestingHarness): void {
     harness.fixture.detectChanges();

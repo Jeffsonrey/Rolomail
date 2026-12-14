@@ -28,7 +28,6 @@ spring:
   flyway:
     # docker-compose.yml adds classpath:db/dev-seed (development accounts). Production keeps only the migrations.
     locations: ${FLYWAY_LOCATIONS:classpath:db/migration}
-    out-of-order: ${FLYWAY_OUT_OF_ORDER:false}
   security:
     oauth2:
       resourceserver:

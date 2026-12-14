@@ -71,7 +71,8 @@ export class AccountService {
         this.language.switchTo(language);
       })
       .catch(() => {
-        // Keep the page usable if the API is temporarily unavailable; a later switch can retry.
+        // Still switch locally if the API is temporarily unavailable; the next switch can retry saving.
+        this.language.switchTo(language);
       });
   }
 

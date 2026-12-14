@@ -3,6 +3,7 @@ package com.rolomail.account;
 import com.rolomail.client.Client;
 import com.rolomail.client.ClientRepository;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,11 +31,7 @@ public class MeController {
      */
     @GetMapping("/me")
     public MeResponse me(@AuthenticationPrincipal SignedInAccount account) {
-        var companyName = account.hasCompany()
-                ? clients.findById(account.clientId()).map(Client::getCompanyName).orElse(null)
-                : null;
-        return new MeResponse(account.name(), account.email(), account.role(), account.clientId(), companyName,
-                account.preferredLanguage());
+        return toResponse(account, account.preferredLanguage());
     }
 
     @PutMapping("/me/language")
@@ -43,16 +40,21 @@ public class MeController {
         var user = users.findById(account.id()).orElseThrow(AccountNotFoundException::new);
         user.setPreferredLanguage(PreferredLanguage.valueOf(request.language()));
         users.save(user);
+        return toResponse(account, user.getPreferredLanguage());
+    }
 
+    private MeResponse toResponse(SignedInAccount account, PreferredLanguage preferredLanguage) {
         var companyName = account.hasCompany()
                 ? clients.findById(account.clientId()).map(Client::getCompanyName).orElse(null)
                 : null;
-        var preferred = user.getPreferredLanguage();
         return new MeResponse(account.name(), account.email(), account.role(), account.clientId(), companyName,
-                preferred);
+                preferredLanguage);
     }
 
-    public record LanguageRequest(@Pattern(regexp = "EN|FR", message = "Choose EN or FR.") String language) {}
+    public record LanguageRequest(
+            @NotNull(message = "Choose EN or FR.")
+            @Pattern(regexp = "EN|FR", message = "Choose EN or FR.")
+            String language) {}
 
     public record MeResponse(String name, String email, Role role, Long companyId, String companyName,
             PreferredLanguage preferredLanguage) {}

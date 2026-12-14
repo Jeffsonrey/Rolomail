@@ -12,6 +12,15 @@ const CLIENT_ID = 'oLLc1DRVEmuhexOzrq92dDBWZyxCnLn8';
 
 export async function fakeAuth0(page: Page, account: TestAccount): Promise<void> {
   let nonce = '';
+  let preferredLanguage = account.preferredLanguage ?? null;
+  const mePayload = () => ({
+    name: account.name,
+    email: account.email,
+    role: account.role,
+    companyId: account.companyId ?? null,
+    companyName: account.companyName ?? null,
+    preferredLanguage,
+  });
 
   // Registered first, so it only catches what the routes below do not: nothing reaches the real tenant.
   await page.route(`${AUTH0}/**`, (route) => route.abort());
@@ -52,8 +61,7 @@ export async function fakeAuth0(page: Page, account: TestAccount): Promise<void>
   // RoloMail's answer: the account and its role, or 403 for a deactivated account.
   await page.route('**/api/me', async (route) => {
     if (account.active) {
-      const { name, email, role, companyId = null, companyName = null, preferredLanguage = null } = account;
-      await route.fulfill({ json: { name, email, role, companyId, companyName, preferredLanguage } });
+      await route.fulfill({ json: mePayload() });
     } else {
       await route.fulfill({ status: 403, json: { code: 'ACCOUNT_DEACTIVATED' } });
     }
@@ -61,17 +69,8 @@ export async function fakeAuth0(page: Page, account: TestAccount): Promise<void>
 
   await page.route('**/api/me/language', async (route) => {
     if (route.request().method() === 'PUT') {
-      account.preferredLanguage = route.request().postDataJSON().language;
-      await route.fulfill({
-        json: {
-          name: account.name,
-          email: account.email,
-          role: account.role,
-          companyId: account.companyId ?? null,
-          companyName: account.companyName ?? null,
-          preferredLanguage: account.preferredLanguage,
-        },
-      });
+      preferredLanguage = route.request().postDataJSON().language ?? null;
+      await route.fulfill({ json: mePayload() });
     } else {
       await route.fallback();
     }
