@@ -143,6 +143,48 @@ class EmbroideryJobTests {
     }
 
     @Test
+    void missingJobCannotBeViewedOrUpdated() throws Exception {
+        var employee = user("worker").roles("EMBROIDERY_EMPLOYEE");
+        mvc.perform(get("/api/embroidery/jobs/{id}", Long.MAX_VALUE).with(employee))
+                .andExpect(status().isNotFound());
+        mvc.perform(change(Long.MAX_VALUE, "IN_PROGRESS").with(employee))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void jobWithoutAStitchFileHasNoDownload(@Autowired JdbcTemplate jdbc) throws Exception {
+        Long id = jdbc.queryForObject("SELECT min(id) FROM embroidery_job WHERE dst_content IS NULL", Long.class);
+        mvc.perform(get("/api/embroidery/jobs/{id}/logo", id).with(user("sales").roles("SALES_REPRESENTATIVE")))
+                .andExpect(status().isNotFound());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"BUSINESS_CLIENT", "ADMINISTRATOR"})
+    void protectsJobDetailsAndStitchFiles(String role) throws Exception {
+        var other = user("other").roles(role);
+        mvc.perform(get("/api/embroidery/jobs/1044").with(other)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/embroidery/jobs/1044/logo").with(other)).andExpect(status().isForbidden());
+        mvc.perform(change(1044, "IN_PROGRESS").with(other)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rejectsOversizedNotesWithoutChangingTheJobAndAcceptsTheLimit() throws Exception {
+        var employee = user("worker").roles("EMBROIDERY_EMPLOYEE");
+        String endpoint = "/api/embroidery/jobs/1044/status";
+        String body = "{\"status\":\"IN_PROGRESS\",\"note\":\"%s\"}";
+        mvc.perform(patch(endpoint).with(employee).contentType("application/json")
+                        .content(body.formatted("a".repeat(301))))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/embroidery/jobs/1044").with(employee))
+                .andExpect(jsonPath("$.job.status").value("PENDING"))
+                .andExpect(jsonPath("$.history").isEmpty());
+        mvc.perform(patch(endpoint).with(employee).contentType("application/json")
+                        .content(body.formatted("a".repeat(300))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.history[0].note").value("a".repeat(300)));
+    }
+
+    @Test
     void emptyList(@Autowired JdbcTemplate jdbc) throws Exception {
         jdbc.update("DELETE FROM embroidery_job_status_history");
         jdbc.update("DELETE FROM embroidery_job");

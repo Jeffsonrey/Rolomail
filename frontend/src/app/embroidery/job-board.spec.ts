@@ -13,6 +13,18 @@ describe('JobBoard', () => {
     return fixture;
   }
 
+  it('distinguishes a pending request and a failed load from an empty board', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    const fixture = TestBed.createComponent(JobBoard);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role=status]').textContent).toContain('Loading');
+    TestBed.inject(HttpTestingController).expectOne('/api/embroidery/jobs')
+      .flush(null, { status: 503, statusText: 'Unavailable' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role=alert]').textContent).toContain('Unable to load');
+    expect(fixture.nativeElement.querySelector('.empty')).toBeNull();
+  });
+
   it('expands and collapses each status independently without changing totals', () => {
     const fixture = board(Array.from({ length: 29 }, (_, id) => ({
       id, status: id < 7 ? 'PENDING' : id < 11 ? 'IN_PROGRESS' : 'COMPLETED',
