@@ -1,0 +1,95 @@
+<h1 i18n="@@emb.title">Job board</h1>
+<p><span i18n="@@emb.help">Jobs move forward one step at a time.</span>
+  @for (column of columns(); track column.key) { {{ column.label }} @if (!$last) { → } }
+</p>
+@if (jobs(); as all) {
+  <div class="layout">
+    <div>
+      @if (all.length) {
+        <div class="status-filter">
+          <label for="job-status" i18n="@@emb.filter">Filter by status</label>
+          <select id="job-status" #status (change)="filter.set(status.value)">
+            <option value="" i18n="@@emb.all">All statuses</option>
+            @for (column of columns(); track column.key) {
+              <option [value]="column.key">{{ column.label }}</option>
+            }
+          </select>
+          <span role="status">{{ count() }} {{ unit(count()) }}</span>
+        </div>
+      }
+      @if (count()) {
+        <div class="lanes">
+          @for (column of visible(); track column.key) {
+            <section [style.--tone]="column.color">
+              <h2 [id]="column.key">{{ column.label }} <b>{{ column.items.length }}</b></h2>
+              @for (job of column.shown; track job.id) {
+                <article>
+                  <h3>{{ job.client }}</h3>
+                  <p>{{ job.quantity }} × {{ job.product }} · {{ job.size }}</p>
+                  <strong>{{ places[job.place] }}</strong>
+                  <div class="stitch">
+                    @if (job.logoPreview) {
+                      <img [src]="job.logoPreview" width="56" height="48" [alt]="logoAlt(job)">
+                    }
+                    @if (job.stitchText) { <span>{{ job.stitchText }}</span> }
+                  </div>
+                  <footer>EMB-{{ job.id }} <span><span i18n="@@emb.received">Received</span> {{ received(job.receivedAt) }}</span></footer>
+                </article>
+              }
+              @if (column.remaining > 0) {
+                <button type="button" (click)="toggle(column.key)" [attr.aria-expanded]="column.expanded"
+                        [attr.aria-describedby]="column.key">
+                  @if (column.expanded) {
+                    <span i18n="@@emb.less">Show less</span>
+                  } @else {
+                    {{ showMore(column.remaining) }}
+                  }
+                </button>
+              }
+            </section>
+          }
+        </div>
+      } @else {
+        <div class="empty" [class.full]="!all.length">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="10" cy="10" r="7"/><path d="M15 15L21 21"/>
+          </svg>
+          @if (all.length) {
+            <h2 i18n="@@emb.filtered">No embroidery job found</h2>
+            <p i18n="@@emb.change">Choose another status to see the jobs.</p>
+          } @else {
+            <h2 i18n="@@emb.none">No embroidery job</h2>
+            <p i18n="@@emb.hint">New jobs appear here when a client approves an estimate.</p>
+          }
+        </div>
+      }
+    </div>
+    @if (all.length) {
+      <aside>
+        <h2 i18n="@@emb.summary">Jobs by status</h2>
+        <strong>{{ all.length }}</strong> {{ unit(all.length) }}
+        <div class="bar">
+          @for (column of columns(); track column.key) {
+            <i [style.background]="column.color" [style.flex]="column.items.length"></i>
+          }
+        </div>
+        @for (column of columns(); track column.key) {
+          <div class="row" [style.--tone]="column.color">{{ column.label }} <strong>{{ column.items.length }}</strong></div>
+        }
+      </aside>
+    }
+  </div>
+  @if (demoEnabled && loadedJobs()?.length) {
+    <button class="demo" type="button" (click)="toggleDemo()">
+      @if (demoEmpty()) {
+        <span i18n="@@emb.restoreDemo">Restore jobs</span>
+      } @else {
+        <span i18n="@@emb.deleteDemo">Delete all (demo only)</span>
+      }
+    </button>
+  }
+} @else if (jobs() === null) {
+  <p role="alert" i18n="@@emb.error">Unable to load embroidery jobs.</p>
+} @else {
+  <p role="status" i18n="@@emb.loading">Loading jobs…</p>
+}

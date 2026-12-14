@@ -30,6 +30,13 @@ export const routes: Routes = [
   { path: 'embroidery', title: $localize`:@@page.title.home:Home`, canActivate: [roleGuard('EMBROIDERY_EMPLOYEE')], loadComponent: roleHome },
   { path: 'admin', title: $localize`:@@page.title.home:Home`, canActivate: [roleGuard('ADMINISTRATOR')], loadComponent: roleHome },
 
+  {
+    path: 'embroidery/jobs',
+    title: $localize`:@@emb.title:Job board`,
+    canActivate: [roleGuard('EMBROIDERY_EMPLOYEE', 'SALES_REPRESENTATIVE')],
+    loadComponent: () => import('./embroidery/job-board').then((m) => m.JobBoard),
+  },
+
   // Accounts (ROL-15, ROL-16): only the Administrator creates, updates and deactivates accounts.
   {
     path: 'admin/accounts',
