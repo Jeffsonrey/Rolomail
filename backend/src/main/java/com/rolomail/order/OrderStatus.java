@@ -6,5 +6,8 @@ package com.rolomail.order;
  */
 public enum OrderStatus {
     DRAFT,
-    REVIEWED
+    REVIEWED,
+    APPROVED,
+    IN_PRODUCTION,
+    READY
 }

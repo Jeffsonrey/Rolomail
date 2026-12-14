@@ -21,3 +21,55 @@ test('an embroidery employee can read the stitch instructions for each item', as
   await expect(polo.getByRole('img', { name: 'Logo preview' })).toHaveJSProperty('naturalWidth', 32);
   await expect(page.getByRole('article').filter({ hasText: 'Jacket' })).toContainText('Team');
 });
+
+test('an employee completes a pending job and sees a reversal refused', async ({ page, loginPage }) => {
+  await startIn(page, 'en');
+  const job = {
+    id: 1042, client: 'ABC Construction', product: 'Polo', quantity: 30, size: 'L',
+    status: 'PENDING', place: 'BACK', stitchText: 'ABC', receivedAt: '2026-11-03T15:00:00Z',
+  };
+  await page.route('**/api/embroidery/jobs', route => route.fulfill({ json: [job] }));
+  const details = () => ({
+    job: { ...job, orderId: 12, category: 'TOPS', colour: 'Navy', orderStatus: job.status === 'COMPLETED' ? 'READY' : 'REVIEWED' },
+    history: job.status === 'COMPLETED' ? [{ status: job.status, changedAt: job.receivedAt, note: 'Checked' }] : [],
+  });
+  await page.route('**/api/embroidery/jobs/1042', route => route.fulfill({ json: details() }));
+  let conflict = true;
+  await page.route('**/api/embroidery/jobs/1042/status', route => {
+    const request = route.request();
+    expect(request.method()).toBe('PATCH');
+    const { status } = request.postDataJSON();
+    if (conflict) {
+      conflict = false;
+      return route.fulfill({ status: 409 });
+    }
+    expect(status).toBe('COMPLETED');
+    job.status = status;
+    return route.fulfill({ json: details() });
+  });
+  await loginPage.signInAs(accounts.embroidery);
+  await loginPage.assertSignedInAs(accounts.embroidery);
+  await page.getByRole('link', { name: 'Job board' }).click();
+  await expect(page.getByRole('button', { name: 'Change status' })).toHaveCount(0);
+  await page.getByRole('link', { name: /EMB-1042/ }).click();
+  await expect(page.getByRole('heading', { name: 'ABC Construction' })).toBeVisible();
+  async function change(status: string) {
+    await page.getByRole('button', { name: 'Change status' }).click();
+    await page.getByLabel('New status').selectOption(status);
+    if (status === 'COMPLETED') await page.getByLabel('Note (optional)').fill('Checked');
+    await page.getByRole('button', { name: 'Save status' }).click();
+  }
+  await change('COMPLETED');
+  await expect(page.getByRole('alert')).toHaveText('Status can only move forward.');
+  await expect(page.getByLabel('New status')).toBeFocused();
+  await page.getByRole('button', { name: 'Save status' }).click();
+  await page.getByRole('button', { name: 'Stay on the job' }).click();
+  await expect(page.locator('.order')).toContainText('Ready');
+  await expect(page.locator('.history')).toContainText('Checked');
+  await expect(page.locator('.success')).toContainText('EMB-1042 · Completed');
+  await page.reload();
+  await expect(page.locator('[aria-current="step"]')).toContainText('Completed');
+  await expect(page.getByRole('button', { name: 'Change status' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Back to job board' }).click();
+  await expect(page.locator('#COMPLETED ~ article')).toContainText('EMB-1042');
+});

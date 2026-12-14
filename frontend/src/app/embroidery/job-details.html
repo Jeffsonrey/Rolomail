@@ -1,0 +1,163 @@
+<a routerLink="/embroidery/jobs"><span aria-hidden="true">← </span><span i18n="@@emb.backBoard">Back to job board</span></a>
+@if (details(); as data) {
+  @let job = data.job;
+  <h1>{{ job.client }}</h1>
+  <p class="sub">EMB-{{ job.id }} · <span i18n="@@emb.received">Received</span> {{ day.format(toDate(job.receivedAt)) }}
+    · <span i18n="@@emb.ordered">Ordered by</span> {{ job.client }} · <span i18n="@@emb.rep">Sales representative</span>: {{ job.salesRep || '—' }}</p>
+  <div aria-live="polite" aria-atomic="true">
+    @if (saved()) { <div class="success" tabindex="-1"><strong i18n="@@emb.saved">Status saved.</strong>
+        <div>EMB-{{ job.id }} · {{ label(job.status) }}. <span i18n="@@emb.updated">History updated.</span>
+          @if (job.orderStatus === 'READY') { <span i18n="@@emb.readyInfo">All jobs are done. The order is ready.</span> }
+          @if (job.orderStatus === 'IN_PRODUCTION') { <span i18n="@@emb.productionInfo">The order is in production.</span> }
+        </div></div> }
+  </div>
+  <div class="layout">
+    <div>
+      <section>
+        <h2><span i18n="@@emb.item">Item to embroider</span></h2>
+        <dl class="fields">
+          <div><dt><span i18n="@@emb.product">Product</span></dt><dd>{{ job.product }}</dd></div>
+          <div><dt><span i18n="@@emb.size">Size</span></dt><dd>{{ job.size }}</dd></div>
+          <div><dt><span i18n="@@emb.colour">Colour</span></dt><dd>{{ job.colour || '—' }}</dd></div>
+          <div><dt><span i18n="@@emb.quantity">Quantity</span></dt><dd>{{ job.quantity }}</dd></div>
+        </dl>
+      </section>
+      <section>
+        <h2><span i18n="@@emb.places">Embroidery places (1)</span></h2>
+        <div class="place">
+          <div class="diagram" aria-hidden="true">
+            <div [class.cap]="isCap(job)" [attr.data-place]="job.place"></div>
+            @if (job.place === 'BACK' || job.place === 'BIG_BACK') { <span i18n="@@emb.backView">Back view</span> }
+            @else { <span i18n="@@emb.frontView">Front view</span> }
+          </div>
+          <div>
+            <dl>
+              <dt><span i18n="@@emb.place">Place</span></dt><dd>{{ places[job.place] }} <span i18n="@@emb.setBy">(set by the product)</span></dd>
+              <dt><span i18n="@@emb.textLabel">Text</span></dt>
+              <dd class="note">@if (job.stitchText) {
+                “{{ job.stitchText }}”@if (job.logoPreview || job.dstFilename) { <span i18n="@@emb.below">, below the logo</span> } @else { <span i18n="@@emb.textOnly">(text only)</span> }
+              } @else { <span i18n="@@emb.logoOnly">No text, logo only</span> }</dd>
+            </dl>
+            @if (job.logoPreview || job.dstFilename) {
+              <div class="logo">
+                @if (job.logoPreview) { <img [src]="job.logoPreview" width="52" height="52" [alt]="logoAlt(job)"> }
+                @if (job.dstFilename) {
+                  <div><strong>{{ job.dstFilename }}</strong>
+                    <div class="meta">@switch (job.dstSource) {
+                      @case ('DEMO') { <span i18n="@@emb.demoDst">Demo DST file · sample lettering</span> }
+                      @case ('CLIENT') { <span i18n="@@emb.clientDst">DST file sent by the client</span> }
+                      @case ('SALES') { <span i18n="@@emb.salesDst">DST file uploaded by the sales representative</span> }
+                    }</div>
+                  </div>
+                  <button type="button" (click)="download(job)"><span i18n="@@emb.download">Download</span></button>
+                } @else { <span i18n="@@emb.logoTitle">Logo preview</span> }
+              </div>
+              @if (downloadError()) { <p role="alert"><span i18n="@@emb.downloadError">Unable to download the file.</span></p> }
+            }
+          </div>
+        </div>
+      </section>
+    </div>
+    <div>
+      <section>
+        <h2><span i18n="@@emb.statusTitle">Status</span></h2>
+        <ol class="steps">
+          @for (step of steps; track step.key) {
+            <li [class.past]="$index < currentIndex(job)" [attr.aria-current]="job.status === step.key ? 'step' : null">
+              <b aria-hidden="true">{{ $index < currentIndex(job) ? '✓' : '' }}</b>{{ step.label }}
+            </li>
+          }
+        </ol>
+        @if (job.status === 'COMPLETED') {
+          <p><span i18n="@@emb.finalHelp">This job is completed. No status comes after Completed.</span></p>
+        } @else {
+          <p i18n="@@emb.help">Jobs can move directly from pending to completed.</p>
+        }
+        @if (account()?.role === 'EMBROIDERY_EMPLOYEE' && job.status !== 'COMPLETED') {
+          <button class="primary" type="button" aria-haspopup="dialog" (click)="open(job, dialog)" i18n="@@emb.changeTitle">Change status</button>
+        }
+        <p class="order"><span i18n="@@emb.order">Order status</span> <strong [attr.data-status]="job.orderStatus">{{ orders[job.orderStatus] }}</strong></p>
+      </section>
+      <section>
+        <h2><span i18n="@@emb.history">History</span></h2>
+        <ol class="history">
+          <li><strong><span i18n="@@emb.created">Job created</span> · <span i18n="@@emb.pending">Pending</span></strong>
+            <div class="meta">{{ date.format(toDate(job.receivedAt)) }}
+              @if (job.needsSheet) { · <span i18n="@@emb.fromSheet">from needs sheet</span> {{ job.needsSheet }} }
+            </div>
+          </li>
+          @for (entry of data.history.slice().reverse(); track $index) {
+            <li [attr.data-status]="entry.status">
+              <strong><span i18n="@@emb.moved">Moved to</span> {{ label(entry.status) }}</strong>
+              <div class="meta">{{ date.format(toDate(entry.changedAt)) }}
+                @if (entry.employee) { · {{ entry.employee }} }
+                @if (entry.note) { · <span class="note">“{{ entry.note }}”</span> }
+              </div>
+            </li>
+          }
+        </ol>
+      </section>
+    </div>
+  </div>
+} @else if (details() === null) {
+  @if (missing()) {
+    <h1 i18n="@@emb.missing">Job not found</h1><p class="sub"><span i18n="@@emb.missingSub">The job you opened could not be found.</span></p>
+    <div class="missing">
+      <section aria-labelledby="missing-title">
+        <span class="warning" aria-hidden="true">⚠</span>
+        <div role="status">
+          <h2 id="missing-title"><span i18n="@@emb.missingHead">This job was not found.</span></h2>
+          <p><span i18n="@@emb.missingBody">It may have been removed. Go back to the job board and choose a job.</span></p>
+        </div>
+        <a routerLink="/embroidery/jobs" i18n="@@emb.backBoard">Back to job board</a>
+      </section>
+    </div>
+  } @else {
+    <p role="alert" i18n="@@emb.loadFailed">Unable to load job details.</p>
+  }
+} @else {
+  <p role="status"><span i18n="@@emb.loadingDetails">Loading job details…</span></p>
+}
+
+<dialog #dialog aria-labelledby="change-title" aria-describedby="job-context" (cancel)="saving() === null" (close)="editing.set(null)">
+  @if (editing(); as job) {
+    <h2 id="change-title" i18n="@@emb.changeTitle">Change status</h2>
+    <p id="job-context">EMB-{{ job.id }} · {{ job.client }} · <span i18n="@@emb.now">now</span> {{ label(job.status) }}</p>
+    @if (error()) { <p role="alert" id="change-error">{{ error() }}</p> }
+    <label for="next-status" i18n="@@emb.newStatus">New status</label>
+    <select id="next-status" autofocus [attr.aria-describedby]="error() ? 'change-error' : null" #next (change)="error.set('')" [disabled]="saving() !== null">
+      <option value="" disabled selected i18n="@@emb.choose">Choose the next status</option>
+      @for (option of steps; track option.key) {
+        @if (option.key !== job.status && option.key !== 'PENDING') {
+          <option [value]="option.key">{{ option.label }}</option>
+        }
+      }
+    </select>
+    <label for="job-note" i18n="@@emb.note">Note (optional)</label>
+    <textarea id="job-note" #note placeholder="Add a note for the history" i18n-placeholder="@@emb.notePlaceholder"
+              (input)="noteLength.set(note.value.length)" aria-describedby="note-help" [attr.aria-invalid]="noteLength() > 300" [disabled]="saving() !== null"></textarea>
+    <div id="note-help" class="meta" [class.invalid]="noteLength() > 300">
+      @if (noteLength() > 300) { <span role="alert"><span i18n="@@emb.limit">Maximum 300 characters.</span></span> } @else { <span i18n="@@emb.noteHelp">Saved in the history of the job.</span> }
+      <span>{{ noteLength() }} / 300</span>
+    </div>
+    <div class="actions">
+      <button type="button" (click)="dialog.close()" [disabled]="saving() !== null" i18n="@@emb.cancel">Cancel</button>
+      <button type="button" class="primary" (click)="save(job, next.value, note.value, dialog, confirmation)" [disabled]="saving() !== null || !next.value || noteLength() > 300" i18n="@@emb.save">Save status</button>
+    </div>
+  }
+</dialog>
+
+<dialog #confirmation (close)="focusResult()" aria-label="Status saved." i18n-aria-label="@@emb.saved">
+  @if (details(); as data) {
+    @let job = data.job;
+    <strong i18n="@@emb.saved">Status saved.</strong>
+        <div>EMB-{{ job.id }} · {{ label(job.status) }}. <span i18n="@@emb.updated">History updated.</span>
+          @if (job.orderStatus === 'READY') { <span i18n="@@emb.readyInfo">All jobs are done. The order is ready.</span> }
+          @if (job.orderStatus === 'IN_PRODUCTION') { <span i18n="@@emb.productionInfo">The order is in production.</span> }
+        </div>
+    <div class="actions">
+      <button type="button" (click)="confirmation.close()"><span i18n="@@emb.stay">Stay on the job</span></button>
+      <a class="primary" routerLink="/embroidery/jobs"><span i18n="@@emb.list">Back to the list</span></a>
+    </div>
+  }
+</dialog>
