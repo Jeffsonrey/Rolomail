@@ -4,7 +4,7 @@ import { TestAccount, accounts } from '../fixtures/accounts';
 /**
  * The pages the accessibility audit checks (ROL-95). To audit a new page, add one line here,
  * and if the page calls a new API, add its sample answer to fakeApi below.
- * Not built yet: the needs sheet (UC-04) and the other order steps.
+ * Not built yet: the other order steps (place order, ROL-29).
  */
 export type AuditedPage = { name: string; path: string; account?: TestAccount };
 
@@ -25,6 +25,8 @@ export const auditedPages: AuditedPage[] = [
   { name: 'Account detail', path: '/admin/accounts/1', account: accounts.admin },
   { name: 'Estimate', path: '/orders/1/estimate', account: accounts.sales },
   { name: 'Pick-up store', path: '/orders/1/pickup', account: accounts.client },
+  { name: 'New order', path: '/orders/new', account: accounts.client },
+  { name: 'Needs sheet', path: '/orders/draft', account: accounts.client },
 ];
 
 const product = {
@@ -63,6 +65,15 @@ const estimate = {
   createdAt: '2026-12-13T15:00:00Z',
 };
 
+const draft = {
+  id: 1, status: 'DRAFT', companyId: 1, pickUpStoreId: null, itemCount: 1,
+  items: [{
+    id: 1, productId: 1, productName: 'Work jacket', category: 'OUTERWEAR', imageUrl: '/api/products/1/image',
+    size: 'M', colour: 'Navy', quantity: 10, notes: 'Logo 8 cm wide', embroideryPlace: 'FRONT_TOP_LEFT',
+  }],
+  createdAt: '2026-12-12T10:00:00Z', updatedAt: '2026-12-12T10:00:00Z',
+};
+
 /** One sample answer per API the audited pages call, so each page shows real content. */
 const answers: [RegExp, unknown][] = [
   [/^\/api\/embroidery\/jobs$/, embroideryJobs],
@@ -80,7 +91,7 @@ const answers: [RegExp, unknown][] = [
     { id: 1, name: 'L\'Équipeur Brossard', street: '9700 boulevard Leduc, local 5', city: 'Brossard', postalCode: 'J4Y 0B3', phoneNumber: '450-926-1030' },
     { id: 2, name: 'L\'Équipeur Longueuil', street: '825 rue Saint-Laurent Ouest, local 71', city: 'Longueuil', postalCode: 'J4K 2V1', phoneNumber: '450-679-3840' },
   ]],
-  [/^\/api\/orders\/\d+$/, { id: 1, status: 'DRAFT', companyId: 1, pickUpStoreId: null, itemCount: 0, createdAt: '2026-12-12T10:00:00Z', updatedAt: '2026-12-12T10:00:00Z' }],
+  [/^\/api\/orders\/(\d+|drafts\/current)$/, draft],
 ];
 
 const onePixelPng = Buffer.from(
