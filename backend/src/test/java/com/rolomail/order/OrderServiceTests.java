@@ -10,7 +10,13 @@ import static org.mockito.Mockito.when;
 
 import com.rolomail.account.Role;
 import com.rolomail.account.SignedInAccount;
+import com.rolomail.product.Product;
+import com.rolomail.product.ProductRepository;
 import com.rolomail.store.StoreService;
+import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -18,12 +24,31 @@ import org.mockito.ArgumentCaptor;
 /**
  * ROL-26 rules: a draft belongs to the company of the signed-in account, and only that company reads it.
  * ROL-28 rules: the company keeps a pick-up store on its draft, and only an active franchise store.
+ * ROL-74 rules: the company reopens its draft and adds only existing, active products to it.
  */
 class OrderServiceTests {
 
     private final OrderRepository orders = mock(OrderRepository.class);
     private final StoreService stores = mock(StoreService.class);
-    private final OrderService service = new OrderService(orders, stores);
+    private final ProductRepository products = mock(ProductRepository.class);
+    private final OrderService service = new OrderService(orders, stores, products);
+
+    private static Product product(Long id, boolean active) {
+        var product = mock(Product.class);
+        when(product.getId()).thenReturn(id);
+        when(product.getName()).thenReturn("Polo shirt");
+        when(product.getCategory()).thenReturn("TOPS");
+        when(product.isActive()).thenReturn(active);
+        when(product.getSizePrices()).thenReturn(new LinkedHashMap<>(Map.of("L", BigDecimal.ZERO)));
+        when(product.getColours()).thenReturn(List.of("Navy"));
+        when(product.getEmbroideryPlace()).thenReturn("FRONT_TOP_LEFT");
+        when(product.getImageVersion()).thenReturn("v1");
+        return product;
+    }
+
+    private static AddItemRequest polo(Long productId) {
+        return new AddItemRequest(productId, "L", "Navy", BigDecimal.valueOf(15), "Logo 8 cm wide");
+    }
 
     private static SignedInAccount client(Long companyId) {
         return new SignedInAccount(3L, "Julie Tremblay", "client@rolomail.test", Role.BUSINESS_CLIENT, companyId);
@@ -131,5 +156,96 @@ class OrderServiceTests {
         assertThatThrownBy(() -> service.choosePickUpStore(5L, 2L, client(null)))
                 .isInstanceOf(NoCompanyException.class);
         verify(orders, never()).findById(any());
+    }
+
+    // ROL-74, criterion 1: the line is added to the draft of the company, with the product's place.
+    @Test
+    void addsAnActiveProductToADraftOfItsOwnCompany() {
+        var draft = Order.draftFor(7L, 3L);
+        var polo = product(4L, true);
+        when(orders.findById(5L)).thenReturn(Optional.of(draft));
+        when(orders.save(draft)).thenReturn(draft);
+        when(products.findById(4L)).thenReturn(Optional.of(polo));
+        when(products.findAllById(List.of(4L))).thenReturn(List.of(polo));
+
+        var answer = service.addItem(5L, polo(4L), client(7L));
+
+        assertThat(draft.getItems()).hasSize(1);
+        assertThat(answer.itemCount()).isEqualTo(1);
+        var line = answer.items().getFirst();
+        assertThat(line.productName()).isEqualTo("Polo shirt");
+        assertThat(line.colour()).isEqualTo("Navy");
+        assertThat(line.notes()).isEqualTo("Logo 8 cm wide");
+        assertThat(line.embroideryPlace()).isEqualTo("FRONT_TOP_LEFT");
+    }
+
+    // ROL-74, criterion 3 (BR-13): an inactive product is refused.
+    @Test
+    void refusesAnInactiveProduct() {
+        var draft = Order.draftFor(7L, 3L);
+        var retired = product(4L, false);
+        when(orders.findById(5L)).thenReturn(Optional.of(draft));
+        when(products.findById(4L)).thenReturn(Optional.of(retired));
+
+        assertThatThrownBy(() -> service.addItem(5L, polo(4L), client(7L)))
+                .isInstanceOf(ProductInactiveException.class);
+        assertThat(draft.getItems()).isEmpty();
+        verify(orders, never()).save(any());
+    }
+
+    @Test
+    void refusesAProductThatDoesNotExistOrIsMissing() {
+        when(orders.findById(5L)).thenReturn(Optional.of(Order.draftFor(7L, 3L)));
+        when(products.findById(4L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.addItem(5L, polo(4L), client(7L)))
+                .isInstanceOf(ProductNotFoundException.class);
+        assertThatThrownBy(() -> service.addItem(5L, polo(null), client(7L)))
+                .isInstanceOf(ProductNotFoundException.class);
+        verify(products, never()).findById(null);
+        verify(orders, never()).save(any());
+    }
+
+    @Test
+    void refusesToAddToADraftOfAnotherCompany() {
+        when(orders.findById(5L)).thenReturn(Optional.of(Order.draftFor(8L, 4L)));
+
+        assertThatThrownBy(() -> service.addItem(5L, polo(4L), client(7L)))
+                .isInstanceOf(OrderNotFoundException.class);
+        verify(products, never()).findById(any());
+    }
+
+    @Test
+    void refusesToAddWithoutACompany() {
+        assertThatThrownBy(() -> service.addItem(5L, polo(4L), client(null)))
+                .isInstanceOf(NoCompanyException.class);
+        verify(orders, never()).findById(any());
+    }
+
+    // ROL-74, criterion 1: the client reopens the draft of the company.
+    @Test
+    void reopensTheCurrentDraftOfTheCompany() {
+        when(orders.findFirstByClientIdAndStatusOrderByUpdatedAtDescIdDesc(7L, OrderStatus.DRAFT))
+                .thenReturn(Optional.of(Order.draftFor(7L, 3L)));
+
+        var answer = service.currentDraft(client(7L));
+
+        assertThat(answer.companyId()).isEqualTo(7L);
+        assertThat(answer.items()).isEmpty();
+        verify(products, never()).findAllById(any());
+    }
+
+    @Test
+    void answersNotFoundWhenTheCompanyHasNoDraftYet() {
+        when(orders.findFirstByClientIdAndStatusOrderByUpdatedAtDescIdDesc(7L, OrderStatus.DRAFT))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.currentDraft(client(7L))).isInstanceOf(OrderNotFoundException.class);
+    }
+
+    @Test
+    void refusesToReopenWithoutACompany() {
+        assertThatThrownBy(() -> service.currentDraft(client(null))).isInstanceOf(NoCompanyException.class);
+        verify(orders, never()).findFirstByClientIdAndStatusOrderByUpdatedAtDescIdDesc(any(), any());
     }
 }

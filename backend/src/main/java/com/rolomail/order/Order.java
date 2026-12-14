@@ -10,6 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -82,6 +83,24 @@ public class Order {
         }
         this.pickUpStoreId = storeId;
         this.updatedAt = Instant.now();
+    }
+
+    /**
+     * Adds a product to the needs sheet (ROL-74). Only a DRAFT takes new lines, an inactive product is refused
+     * (BR-13), and the size, colour, quantity and notes are checked against the product. The embroidery place is
+     * not a parameter: it stays the one of the product (BR-20).
+     */
+    OrderItem addItem(OrderableProduct product, String size, String colour, BigDecimal quantity, String notes) {
+        if (status != OrderStatus.DRAFT) {
+            throw new OrderNotDraftException();
+        }
+        if (!product.active()) {
+            throw new ProductInactiveException();
+        }
+        var item = new OrderItem(this, product.id(), NeedItem.checked(product, size, colour, quantity, notes));
+        items.add(item);
+        this.updatedAt = Instant.now();
+        return item;
     }
 
     /**

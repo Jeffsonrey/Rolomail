@@ -11,8 +11,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /**
- * One line of the needs sheet (System Document: NeedItem): a product, a size and how many.
- * The table exists from ROL-26; adding lines comes with the next ordering tickets.
+ * One line of the needs sheet (System Document: NeedItem): a product, a size, a colour, how many and the client's
+ * notes (ROL-74). The embroidery place is not kept here: it is read from the product (BR-20).
  */
 @Entity
 @Table(name = "order_item")
@@ -32,11 +32,30 @@ public class OrderItem {
     @Column(nullable = false)
     private String size;
 
+    @Column(length = 40)
+    private String colour;
+
     @Column(nullable = false)
     private int quantity;
 
+    @Column(length = 500)
+    private String notes;
+
     protected OrderItem() {
         // for JPA
+    }
+
+    OrderItem(Order order, Long productId, NeedItem item) {
+        this.order = order;
+        this.productId = productId;
+        this.size = item.size();
+        this.colour = item.colour();
+        this.quantity = item.quantity();
+        this.notes = item.notes();
+    }
+
+    public Long getId() {
+        return id;
     }
 
     public Long getProductId() {
@@ -47,7 +66,15 @@ public class OrderItem {
         return size;
     }
 
+    public String getColour() {
+        return colour;
+    }
+
     public int getQuantity() {
         return quantity;
+    }
+
+    public String getNotes() {
+        return notes;
     }
 }

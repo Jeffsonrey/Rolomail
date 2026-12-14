@@ -14,8 +14,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Order Controller (System Document, UC-17): a Business Client starts a draft for their company, reads it
- * again and chooses where to pick it up. No company id is accepted from the request. Other roles get 403, a request without a token 401.
+ * Order Controller (System Document, UC-17 with UC-04): a Business Client starts a draft for their company,
+ * reopens it, adds products to it and chooses where to pick it up. No company id is accepted from the request. Other roles get 403, a request without a token 401.
  */
 @RestController
 @RequestMapping("/api/orders")
@@ -34,6 +34,12 @@ class OrderController {
         return ResponseEntity.created(URI.create("/api/orders/" + draft.id())).body(draft);
     }
 
+    /** The draft the company is preparing, to reopen the needs sheet (ROL-74); 404 when there is none yet. */
+    @GetMapping("/drafts/current")
+    OrderResponse currentDraft(@AuthenticationPrincipal SignedInAccount account) {
+        return orders.currentDraft(account);
+    }
+
     @GetMapping("/{id}")
     OrderResponse find(@PathVariable Long id, @AuthenticationPrincipal SignedInAccount account) {
         return orders.find(id, account);
@@ -43,5 +49,13 @@ class OrderController {
     OrderResponse choosePickUpStore(@PathVariable Long id, @RequestBody PickUpStoreRequest request,
             @AuthenticationPrincipal SignedInAccount account) {
         return orders.choosePickUpStore(id, request.storeId(), account);
+    }
+
+    /** Adds a product to the needs sheet (ROL-74). The answer is the whole draft with its lines. */
+    @PostMapping("/{id}/items")
+    ResponseEntity<OrderResponse> addItem(@PathVariable Long id, @RequestBody AddItemRequest request,
+            @AuthenticationPrincipal SignedInAccount account) {
+        var order = orders.addItem(id, request, account);
+        return ResponseEntity.created(URI.create("/api/orders/" + order.id())).body(order);
     }
 }
