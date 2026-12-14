@@ -1,6 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, isDevMode, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { catchError, of } from 'rxjs';
 import { Job, logoAlt, places, steps } from './job';
 import { LanguageService } from '../i18n/language.service';
 
@@ -15,15 +17,9 @@ export class JobBoard {
   readonly date = new Intl.DateTimeFormat(inject(LanguageService).current, {
     month: 'short', day: 'numeric', year: 'numeric',
   });
-  private readonly http = inject(HttpClient);
-  readonly loadedJobs = signal<Job[] | null | undefined>(undefined);
-
-  constructor() {
-    this.http.get<Job[]>('/api/embroidery/jobs').subscribe({
-      next: jobs => this.loadedJobs.set(jobs),
-      error: () => this.loadedJobs.set(null),
-    });
-  }
+  readonly loadedJobs = toSignal(
+    inject(HttpClient).get<Job[]>('/api/embroidery/jobs').pipe(catchError(() => of(null))),
+  );
 
   readonly demoEnabled = isDevMode();
   readonly demoEmpty = signal(false);
