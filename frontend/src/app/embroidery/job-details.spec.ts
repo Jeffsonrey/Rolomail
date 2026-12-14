@@ -198,7 +198,30 @@ describe('JobDetails', () => {
     expect(document.activeElement).toBe(page.querySelector('.success'));
   });
 
-  it('shows conflicts and refreshes the order and history after saving', () => {
+  it('reloads the job when another employee completes it before our save', () => {
+    const { fixture, page, dialog, confirmation } = openEditor();
+    const editor = fixture.componentInstance;
+    const http = TestBed.inject(HttpTestingController);
+    editor.save(editor.details()!.job, 'COMPLETED', 'My note', dialog, confirmation);
+    http.expectOne('/api/embroidery/jobs/4/status').flush(null, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+    expect(dialog.open).toBe(false);
+    expect(page.querySelector('[aria-haspopup]')).toBeNull();
+    http.expectOne({ method: 'GET', url: '/api/embroidery/jobs/4' }).flush({
+      job: { ...job, status: 'COMPLETED', orderStatus: 'READY' },
+      history: [{ status: 'COMPLETED', changedAt: job.receivedAt, note: 'Done', employee: 'Alex Gagnon' }],
+    });
+    fixture.detectChanges();
+    expect(page.querySelector('[role=alert]').textContent).toContain('Your update was not saved');
+    expect(page.querySelector('[aria-current]').textContent).toContain('Completed');
+    expect(page.querySelector('.history').textContent).toContain('Alex Gagnon');
+    expect(page.querySelector('.order').textContent).toContain('Ready');
+    expect(page.querySelector('[aria-haspopup]')).toBeNull();
+    expect(page.querySelector('.success')).toBeNull();
+    http.verify();
+  });
+
+  it('refreshes the order and history after saving', () => {
     const { fixture, page, select } = openEditor();
     function submit(status: string) {
       select.value = status;
@@ -218,10 +241,6 @@ describe('JobDetails', () => {
     expect(page.querySelector('[role=alert]').textContent).toContain('Maximum 300 characters.');
     note.value = '';
     note.dispatchEvent(new Event('input'));
-    submit('COMPLETED').flush(null, { status: 409, statusText: 'Conflict' });
-    fixture.detectChanges();
-    expect(page.querySelector('[role=alert]').textContent).toBe('Status can only move forward.');
-    expect(page.querySelector('[aria-current]').textContent).toContain('In progress');
     submit('COMPLETED').flush({
       job: { ...job, status: 'COMPLETED', orderStatus: 'READY' },
       history: [{ status: 'COMPLETED', changedAt: job.receivedAt, note: '<b>Checked</b>', employee: 'Alex Gagnon' }],

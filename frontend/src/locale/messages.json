@@ -53,7 +53,7 @@
     "emb.loadFailed": "Unable to load job details.",
     "emb.loadingDetails": "Loading job details…",
     "emb.help": "Jobs can move directly from pending to completed.",
-    "emb.forward": "Status can only move forward.",
+    "emb.conflict": "Another employee changed this job. Your update was not saved. The latest details are shown.",
     "emb.saveError": "Unable to save job status. Please try again.",
     "emb.changeTitle": "Change status",
     "emb.now": "now",

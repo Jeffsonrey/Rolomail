@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, ElementRef, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, of, switchMap } from 'rxjs';
+import { catchError, of, startWith, Subject, switchMap } from 'rxjs';
 import { AccountService } from '../auth/account.service';
 import { LanguageService } from '../i18n/language.service';
 import { Job, logoAlt, places, steps } from './job';
@@ -52,20 +52,29 @@ export class JobDetails {
   readonly details = signal<Details | null | undefined>(undefined);
   readonly missing = signal(false);
 
+  readonly conflict = signal(false);
+  private readonly reload = new Subject<void>();
+
   constructor() {
     inject(ActivatedRoute).paramMap.pipe(
       switchMap(params => {
-        this.details.set(undefined);
+        this.conflict.set(false);
         this.saved.set(false);
         const id = params.get('id');
         if (!id || !/^\d+$/.test(id)) {
           this.missing.set(true);
           return of(null);
         }
-        return this.http.get<Details>(`/api/embroidery/jobs/${id}`).pipe(
-          catchError(response => {
-            this.missing.set(response.status === 404);
-            return of(null);
+        return this.reload.pipe(
+          startWith(undefined),
+          switchMap(() => {
+            this.details.set(undefined);
+            return this.http.get<Details>(`/api/embroidery/jobs/${id}`).pipe(
+              catchError(response => {
+                this.missing.set(response.status === 404);
+                return of(null);
+              }),
+            );
           }),
         );
       }),
@@ -108,6 +117,7 @@ export class JobDetails {
   open(job: Job, dialog: HTMLDialogElement) {
     this.saved.set(false);
     this.error.set('');
+    this.conflict.set(false);
     this.noteLength.set(0);
     this.editing.set(job);
     // Render the title, description and autofocus field before native dialog focus runs.
@@ -140,7 +150,11 @@ export class JobDetails {
         if (response.status === 422) {
           this.error.set(this.ineligible);
         } else if (response.status === 409) {
-          this.error.set($localize`:@@emb.forward:Status can only move forward.`);
+          dialog.close();
+          this.editing.set(null);
+          this.conflict.set(true);
+          this.reload.next();
+          return;
         } else {
           this.error.set($localize`:@@emb.saveError:Unable to save job status. Please try again.`);
         }

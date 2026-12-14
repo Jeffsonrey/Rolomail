@@ -53,7 +53,7 @@
     "emb.loadFailed": "Impossible de charger les détails du travail.",
     "emb.loadingDetails": "Chargement des détails du travail…",
     "emb.help": "Un travail en attente peut passer directement au statut terminé.",
-    "emb.forward": "Le statut ne peut qu’avancer.",
+    "emb.conflict": "Un autre employé a modifié ce travail. Votre modification n’a pas été enregistrée. Les dernières données sont affichées.",
     "emb.saveError": "Impossible d’enregistrer le statut du travail. Veuillez réessayer.",
     "emb.changeTitle": "Changer le statut",
     "emb.now": "actuellement",

@@ -13,8 +13,8 @@ for (const lang of ['en', 'fr'] as const) {
     const cap = lang === 'fr';
     const id = cap ? 1044 : 1042;
     const item = cap
-      ? { category: 'ACCESSORIES', product: 'Baseball cap', colour: 'Black', size: 'One size', place: 'BIG_FRONT' }
-      : { category: 'TOPS', colour: 'Navy' };
+      ? { category: 'ACCESSORIES', product: 'Baseball cap', size: 'One size', place: 'BIG_FRONT' }
+      : { category: 'TOPS' };
     if (cap) Object.assign(jobs[2], item);
     await page.route(`**/api/embroidery/jobs/${id}`, route => route.fulfill({
       json: { job: { ...jobs[0], ...item, id, orderId: 12, orderStatus: 'APPROVED' }, history: [] },
@@ -85,7 +85,7 @@ for (const lang of ['en', 'fr'] as const) {
     await expect(page).toHaveURL(`/embroidery/jobs/${id}`);
     if (cap) {
       await expect(page.locator('.diagram .cap')).toBeVisible();
-      await expect(page.locator('.fields')).toContainText('Black');
+      await expect(page.locator('.fields')).toContainText('One size');
     }
     const change = page.getByRole('button', { name: lang === 'en' ? 'Change status' : 'Changer le statut' });
     await expect(change).toBeVisible();

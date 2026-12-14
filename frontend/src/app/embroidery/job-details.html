@@ -4,6 +4,7 @@
   <h1>{{ job.client }}</h1>
   <p class="sub">EMB-{{ job.id }} · <span i18n="@@emb.received">Received</span> {{ day.format(toDate(job.receivedAt)) }}</p>
   <div aria-live="polite" aria-atomic="true">
+    @if (conflict()) { <p role="alert" i18n="@@emb.conflict">Another employee changed this job. Your update was not saved. The latest details are shown.</p> }
     @if (saved()) { <div class="success" tabindex="-1"><strong i18n="@@emb.saved">Status saved.</strong>
         <div>EMB-{{ job.id }} · {{ label(job.status) }}. <span i18n="@@emb.updated">History updated.</span>
           @if (job.orderStatus === 'READY') { <span i18n="@@emb.readyInfo">All jobs are done. The order is ready.</span> }

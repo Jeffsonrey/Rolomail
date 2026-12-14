@@ -1,5 +1,63 @@
 import { accounts } from '../../fixtures/accounts';
 import { test, expect, startIn } from '../../fixtures/pages';
+import LoginPage from '../../page-objects/login.page';
+
+test('a stale editor refreshes when another employee completes the job', async ({ browser, page, loginPage }) => {
+  const colleague = await browser.newPage();
+  const sam = { ...accounts.embroidery, name: 'Sam Roy', firstName: 'Sam', email: 'sam@rolomail.test' };
+  const job = {
+    id: 1044, client: 'Transport Bouchard', product: 'Cap', quantity: 15, size: 'One size',
+    status: 'IN_PROGRESS', orderStatus: 'IN_PRODUCTION', category: 'ACCESSORIES', place: 'BIG_FRONT',
+    receivedAt: '2026-11-02T15:00:00Z',
+  };
+  const history: { status: string; changedAt: string; employee: string; note: string }[] = [];
+  try {
+    // Both sessions read the same job. Only the first completion can succeed.
+    for (const [tab, login, employee] of [
+      [page, loginPage, accounts.embroidery], [colleague, new LoginPage(colleague), sam],
+    ] as const) {
+      await startIn(tab, 'en');
+      await tab.route('**/api/embroidery/jobs/1044', route => route.fulfill({ json: { job, history } }));
+      await tab.route('**/api/embroidery/jobs/1044/status', route => {
+        const request = route.request();
+        expect(request.method()).toBe('PATCH');
+        const { status, note } = request.postDataJSON();
+        expect(status).toBe('COMPLETED');
+        if (job.status === 'COMPLETED') return route.fulfill({ status: 409 });
+        job.status = status;
+        job.orderStatus = 'READY';
+        history.push({ status, changedAt: new Date().toISOString(), employee: employee.name, note });
+        return route.fulfill({ json: { job, history } });
+      });
+      await login.signInAs(employee);
+      await login.assertSignedInAs(employee);
+      await tab.goto('/embroidery/jobs/1044');
+      await expect(tab.locator('[aria-current="step"]')).toContainText('In progress');
+      await tab.getByRole('button', { name: 'Change status' }).click();
+      await tab.getByLabel('New status').selectOption('COMPLETED');
+      await tab.getByLabel('Note (optional)').fill('Checked by ' + employee.firstName);
+    }
+
+    await colleague.getByRole('button', { name: 'Save status' }).click();
+    await colleague.getByRole('button', { name: 'Stay on the job' }).click();
+    await expect(colleague.locator('.success')).toContainText('Completed');
+    const conflict = page.waitForResponse(response => response.url().endsWith('/jobs/1044/status'));
+    await page.getByRole('button', { name: 'Save status' }).click();
+    expect((await conflict).status()).toBe(409);
+    await expect(page.locator('[aria-current="step"]')).toContainText('Completed');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Change status' })).toHaveCount(0);
+    await expect(page.getByRole('alert')).toContainText('Your update was not saved');
+    await expect(page.locator('.order')).toContainText('Ready');
+    const event = page.locator('.history li[data-status="COMPLETED"]');
+    await expect(event).toHaveCount(1);
+    await expect(event).toContainText(sam.name);
+    await expect(event).toContainText('Checked by Sam');
+    await expect(page.locator('.success')).toHaveCount(0);
+  } finally {
+    await colleague.close();
+  }
+});
 
 test('an embroidery employee can read the stitch instructions for each item', async ({ page, loginPage }) => {
   await startIn(page, 'en');
@@ -22,7 +80,7 @@ test('an embroidery employee can read the stitch instructions for each item', as
   await expect(page.getByRole('article').filter({ hasText: 'Jacket' })).toContainText('Team');
 });
 
-test('an employee retries a conflicting save and completes a pending job directly', async ({ page, loginPage }) => {
+test('an employee can finish a job another employee started during editing', async ({ page, loginPage }) => {
   await startIn(page, 'en');
   const job = {
     id: 1042, client: 'ABC Construction', product: 'Polo', quantity: 30, size: 'L',
@@ -30,17 +88,18 @@ test('an employee retries a conflicting save and completes a pending job directl
   };
   await page.route('**/api/embroidery/jobs', route => route.fulfill({ json: [job] }));
   const details = () => ({
-    job: { ...job, orderId: 12, category: 'TOPS', orderStatus: job.status === 'COMPLETED' ? 'READY' : 'APPROVED' },
+    job: { ...job, orderId: 12, category: 'TOPS',
+      orderStatus: job.status === 'COMPLETED' ? 'READY' : job.status === 'IN_PROGRESS' ? 'IN_PRODUCTION' : 'APPROVED' },
     history: job.status === 'COMPLETED' ? [{ status: job.status, changedAt: job.receivedAt, note: 'Checked' }] : [],
   });
   await page.route('**/api/embroidery/jobs/1042', route => route.fulfill({ json: details() }));
-  let conflict = true;
   await page.route('**/api/embroidery/jobs/1042/status', route => {
     const request = route.request();
     expect(request.method()).toBe('PATCH');
     const { status } = request.postDataJSON();
-    if (conflict) {
-      conflict = false;
+    if (job.status === 'PENDING') {
+      expect(status).toBe('IN_PROGRESS');
+      job.status = 'IN_PROGRESS';
       return route.fulfill({ status: 409 });
     }
     expect(status).toBe('COMPLETED');
@@ -59,10 +118,11 @@ test('an employee retries a conflicting save and completes a pending job directl
     if (status === 'COMPLETED') await page.getByLabel('Note (optional)').fill('Checked');
     await page.getByRole('button', { name: 'Save status' }).click();
   }
+  await change('IN_PROGRESS');
+  await expect(page.getByRole('alert')).toContainText('Your update was not saved');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('[aria-current="step"]')).toContainText('In progress');
   await change('COMPLETED');
-  await expect(page.getByRole('alert')).toHaveText('Status can only move forward.');
-  await expect(page.getByLabel('New status')).toBeFocused();
-  await page.getByRole('button', { name: 'Save status' }).click();
   await page.getByRole('button', { name: 'Stay on the job' }).click();
   await expect(page.locator('.order')).toContainText('Ready');
   await expect(page.locator('.history')).toContainText('Checked');
