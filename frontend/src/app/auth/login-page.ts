@@ -4,7 +4,8 @@ import { AccountService } from './account.service';
 
 /**
  * Figma "Login" (381:2). The email and password are typed on the Auth0 page, which also shows
- * "Wrong password". This page shows the "Account deactivated" banner when RoloMail refused the account.
+ * "Wrong password". This page shows the "Account deactivated" banner when RoloMail refused the account, and asks
+ * to try again later when the server did not answer after the sign-in (ROL-86).
  */
 @Component({
   selector: 'app-login-page',

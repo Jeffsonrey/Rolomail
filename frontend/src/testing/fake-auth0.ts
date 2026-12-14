@@ -32,7 +32,7 @@ export class FakeAuth0 {
 }
 
 /** Stands in for AccountService in page and guard tests. */
-export function fakeAccounts(account: Account | null, signInProblem: 'deactivated' | null = null) {
+export function fakeAccounts(account: Account | null, signInProblem: 'deactivated' | 'serverDown' | null = null) {
   return {
     account: signal(account).asReadonly(),
     current: () => Promise.resolve(account),
