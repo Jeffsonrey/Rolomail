@@ -26,8 +26,10 @@ test.describe('Language switch', () => {
 
     await loginPage.signInAs(frenchSales);
 
-    await loginPage.assertSignedInAs(frenchSales);
     await shellPage.assertLanguage('fr');
+    await expect(loginPage.roleHome()).toBeVisible();
+    await expect(shellPage.heading()).toHaveText('Bienvenue, Marc');
+    await expect(loginPage.signedInPerson()).toContainText(frenchSales.name);
   });
 
   test('shows the not-found page for an unknown address', async ({ shellPage }) => {

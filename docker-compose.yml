@@ -46,6 +46,8 @@ services:
       AUTH0_MGMT_CLIENT_SECRET: ${AUTH0_MGMT_CLIENT_SECRET:-}
       # Development accounts (one per role + one deactivated), matching the Auth0 dev tenant users.
       FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/dev-seed
+      # Existing developer databases may have applied later migrations before a branch added an older migration.
+      FLYWAY_OUT_OF_ORDER: "true"
     ports:
       - "8080:8080"
     volumes:
