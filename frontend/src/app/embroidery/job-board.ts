@@ -34,7 +34,9 @@ interface Job {
 })
 export class JobBoard {
   readonly places = places;
-  readonly date = new Intl.DateTimeFormat(inject(LanguageService).current, { month: 'short', day: 'numeric' });
+  readonly date = new Intl.DateTimeFormat(inject(LanguageService).current, {
+    month: 'short', day: 'numeric', year: 'numeric',
+  });
   readonly loadedJobs = toSignal(inject(HttpClient).get<Job[]>('/api/embroidery/jobs').pipe(catchError(() => of(null))));
   readonly demoEnabled = isDevMode();
   readonly demoEmpty = signal(false);

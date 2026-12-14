@@ -16,7 +16,7 @@
     "emb.jobs": "travaux",
     "emb.job": "travail",
     "emb.none": "Aucun travail de broderie",
-    "emb.hint": "Les nouveaux travaux apparaissent ici quand un client approuve un devis.",
+    "emb.hint": "Les nouveaux travaux apparaissent ici quand un client approuve une soumission.",
     "emb.filtered": "Aucun travail de broderie trouvé",
     "emb.change": "Choisissez un autre statut pour voir les travaux.",
     "emb.logo": "Aperçu du logo de {$client} sur {$product}",

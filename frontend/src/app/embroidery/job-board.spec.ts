@@ -47,6 +47,15 @@ describe('JobBoard', () => {
     TestBed.inject(HttpTestingController).verify();
   });
 
+  it('distinguishes jobs received on the same date in different years', () => {
+    const page = board([2025, 2026].map(year => ({
+      id: year, status: 'PENDING', receivedAt: `${year}-12-10T12:00:00Z`,
+    }))).nativeElement;
+    const dates = page.querySelectorAll('article footer > span');
+    expect(dates[0].textContent).toContain('2025');
+    expect(dates[1].textContent).toContain('2026');
+  });
+
   it('shows the empty message without a filter', () => {
     const page = board([]).nativeElement;
     expect(page.textContent).toContain('No embroidery job');

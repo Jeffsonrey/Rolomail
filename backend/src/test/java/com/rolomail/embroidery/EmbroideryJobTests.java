@@ -3,6 +3,7 @@ package com.rolomail.embroidery;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -49,6 +50,15 @@ class EmbroideryJobTests {
     void refusesOtherRoles(String role) throws Exception {
         mvc.perform(get("/api/embroidery/jobs").with(user("other").roles(role)))
                 .andExpect(status().isForbidden());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"DEV-EMB-1", "DEV-EMB-2", "DEV-EMB-3"})
+    void salesCanLoadSampleThumbnails(String style, @Autowired JdbcTemplate jdbc) throws Exception {
+        Long id = jdbc.queryForObject("SELECT id FROM product WHERE style_number = ?", Long.class, style);
+        mvc.perform(get("/api/products/{id}/image", id).with(user("sales").roles("SALES_REPRESENTATIVE")))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("image/png"));
     }
 
     @Test

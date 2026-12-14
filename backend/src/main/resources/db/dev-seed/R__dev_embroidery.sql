@@ -4,13 +4,19 @@ DECLARE
     sample_order BIGINT;
     sample_item BIGINT;
     sample RECORD;
+    -- 64x64 shirt thumbnail for the sales catalog, separate from the client's stitch logo.
+    thumbnail CONSTANT TEXT := 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAABlBMVEX49vQeKUi4L96FAAAAYUlEQVR4nO3TMQ7AIAxD0eT+l+4CohUkbulAhu/VzhMLZqRYfORjOU1yIBDcs03ezgsBiBcuJqJeDBQg++dip79NRB0OZP7ed2H/vgkAADWAF98yPwIAAAAAAACoDJAjuQAGlAhn4D0KMgAAAABJRU5ErkJggg==';
     logo TEXT := 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60"%3E%3Cpath fill="%231e2948" d="M0 25L50 0L100 25V60H0Z"/%3E%3Ctext x="50" y="49" text-anchor="middle" fill="white" font-size="30"%3EABC%3C/text%3E%3C/svg%3E';
 BEGIN
+    -- Repair previous seed runs without replacing any manually edited images.
+    UPDATE product SET image_data_url = thumbnail, image_version = 'demo-shirt-v2'
+    WHERE style_number IN ('DEV-EMB-1', 'DEV-EMB-2', 'DEV-EMB-3') AND image_data_url = logo;
+
     FOR sample IN
         INSERT INTO product(name, style_number, category, base_price, image_data_url, image_version, embroidery_place, active)
-        VALUES ('Polo', 'DEV-EMB-1', 'TOPS', 20, logo, 'demo1', 'FRONT_TOP_LEFT', false),
-               ('Softshell', 'DEV-EMB-2', 'OUTERWEAR', 50, logo, 'demo2', 'RIGHT_SLEEVE', false),
-               ('T-shirt', 'DEV-EMB-3', 'TOPS', 15, logo, 'demo3', 'BACK', false)
+        VALUES ('Polo', 'DEV-EMB-1', 'TOPS', 20, thumbnail, 'demo-shirt-v2', 'FRONT_TOP_LEFT', false),
+               ('Softshell', 'DEV-EMB-2', 'OUTERWEAR', 50, thumbnail, 'demo-shirt-v2', 'RIGHT_SLEEVE', false),
+               ('T-shirt', 'DEV-EMB-3', 'TOPS', 15, thumbnail, 'demo-shirt-v2', 'BACK', false)
         ON CONFLICT DO NOTHING RETURNING *
     LOOP
         IF sample_order IS NULL THEN
