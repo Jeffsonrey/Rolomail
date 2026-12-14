@@ -27,6 +27,7 @@ export class JobDetails {
     this.host.nativeElement.querySelector('.success')?.focus();
   }
 
+  readonly ineligible = $localize`:@@emb.ineligible:Only approved orders and orders in production can be updated.`;
   readonly downloadError = signal(false);
   readonly noteLength = signal(0);
   readonly orders = {
@@ -88,6 +89,10 @@ export class JobDetails {
     });
   }
 
+  eligible(job: Job) {
+    return job.orderStatus === 'APPROVED' || job.orderStatus === 'IN_PRODUCTION';
+  }
+
   currentIndex(job: Job) {
     return steps.findIndex(step => step.key === job.status);
   }
@@ -132,9 +137,13 @@ export class JobDetails {
           this.details.set(null);
           return;
         }
-        this.error.set(response.status === 409
-          ? $localize`:@@emb.forward:Status can only move forward.`
-          : $localize`:@@emb.saveError:Unable to save job status. Please try again.`);
+        if (response.status === 422) {
+          this.error.set(this.ineligible);
+        } else if (response.status === 409) {
+          this.error.set($localize`:@@emb.forward:Status can only move forward.`);
+        } else {
+          this.error.set($localize`:@@emb.saveError:Unable to save job status. Please try again.`);
+        }
         this.view.detectChanges();
         dialog.querySelector('select')?.focus();
       },

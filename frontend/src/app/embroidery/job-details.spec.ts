@@ -8,7 +8,7 @@ import { vi } from 'vitest';
 import { JobDetails } from './job-details';
 
 describe('JobDetails', () => {
-  const job = { id: 4, status: 'IN_PROGRESS', orderStatus: 'REVIEWED', receivedAt: '2026-11-05' };
+  const job = { id: 4, status: 'IN_PROGRESS', orderStatus: 'IN_PRODUCTION', receivedAt: '2026-11-05' };
   function create(role: string, id = '4') {
     TestBed.configureTestingModule({ providers: [
       provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
@@ -98,6 +98,21 @@ describe('JobDetails', () => {
     expect(page.textContent).toContain('bouchard-logo.dst');
   });
 
+  it.each(['DRAFT', 'REVIEWED', 'READY'])('keeps a job on a %s order read-only', orderStatus => {
+    const page = details('EMBROIDERY_EMPLOYEE', undefined, { ...job, orderStatus }).nativeElement;
+    expect(page.querySelector('button[aria-haspopup]')).toBeNull();
+    expect(page.textContent).toContain('Only approved orders');
+  });
+
+  it('does not infer historical statuses or stitch instructions from a logo', () => {
+    const item = { ...job, status: 'COMPLETED', orderStatus: 'READY', stitchText: 'ABC', logoPreview: '/abc.png' };
+    const page = details('EMBROIDERY_EMPLOYEE', undefined, item).nativeElement;
+    expect(page.querySelector('.history').textContent).toContain('Received');
+    expect(page.querySelector('.history').textContent).not.toContain('Pending');
+    expect(page.querySelector('.place dd.note').textContent.trim()).toBe('“ABC”');
+    expect(page.querySelector('button[aria-haspopup]')).toBeNull();
+  });
+
   it('keeps sales access read-only', () => {
     const page = details('SALES_REPRESENTATIVE').nativeElement;
     expect(page.querySelector('section button')).toBeNull();
@@ -137,6 +152,18 @@ describe('JobDetails', () => {
     expect(dialog.open).toBe(true);
     expect(page.querySelector('[role=alert]').textContent).toContain('Unable to save');
     expect(editor.saving()).toBeNull();
+    expect(editor.details()!.job.status).toBe('IN_PROGRESS');
+  });
+
+  it('distinguishes an order that became ineligible from a backwards transition', () => {
+    const { fixture, page, dialog, confirmation } = openEditor();
+    const editor = fixture.componentInstance;
+    editor.save(editor.details()!.job, 'COMPLETED', '', dialog, confirmation);
+    TestBed.inject(HttpTestingController).expectOne('/api/embroidery/jobs/4/status')
+      .flush(null, { status: 422, statusText: 'Unprocessable Content' });
+    fixture.detectChanges();
+    expect(page.querySelector('[role=alert]').textContent).toContain('Only approved orders');
+    expect(dialog.open).toBe(true);
     expect(editor.details()!.job.status).toBe('IN_PROGRESS');
   });
 
@@ -198,11 +225,12 @@ describe('JobDetails', () => {
     expect(page.querySelector('[aria-current]').textContent).toContain('In progress');
     submit('COMPLETED').flush({
       job: { ...job, status: 'COMPLETED', orderStatus: 'READY' },
-      history: [{ status: 'COMPLETED', changedAt: job.receivedAt, note: 'Checked', employee: 'Alex Gagnon' }],
+      history: [{ status: 'COMPLETED', changedAt: job.receivedAt, note: '<b>Checked</b>', employee: 'Alex Gagnon' }],
     });
     fixture.detectChanges();
     expect(page.querySelector('.order').textContent).toContain('Ready');
-    expect(page.querySelector('.history').textContent).toContain('Checked');
+    expect(page.querySelector('.history .note').textContent).toContain('<b>Checked</b>');
+    expect(page.querySelector('.history .note b')).toBeNull();
     expect(page.querySelector('.history').textContent).toContain('Alex Gagnon');
     expect(page.querySelector('[role=alert]')).toBeNull();
   });

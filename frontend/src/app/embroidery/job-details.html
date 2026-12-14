@@ -35,7 +35,7 @@
               <dt><span i18n="@@emb.place">Place</span></dt><dd>{{ places[job.place] }} <span i18n="@@emb.setBy">(set by the product)</span></dd>
               <dt><span i18n="@@emb.textLabel">Text</span></dt>
               <dd class="note">@if (job.stitchText) {
-                “{{ job.stitchText }}”@if (job.logoPreview || job.dstFilename) { <span i18n="@@emb.below">, below the logo</span> } @else { <span i18n="@@emb.textOnly">(text only)</span> }
+                “{{ job.stitchText }}”@if (!job.logoPreview && !job.dstFilename) { <span i18n="@@emb.textOnly">(text only)</span> }
               } @else { <span i18n="@@emb.logoOnly">No text, logo only</span> }</dd>
             </dl>
             @if (job.logoPreview || job.dstFilename) {
@@ -70,18 +70,22 @@
         </ol>
         @if (job.status === 'COMPLETED') {
           <p><span i18n="@@emb.finalHelp">This job is completed. No status comes after Completed.</span></p>
+        } @else if (!eligible(job)) {
+          <p>{{ ineligible }}</p>
         } @else {
-          <p i18n="@@emb.help">Jobs can move directly from pending to completed.</p>
-        }
-        @if (account()?.role === 'EMBROIDERY_EMPLOYEE' && job.status !== 'COMPLETED') {
-          <button class="primary" type="button" aria-haspopup="dialog" (click)="open(job, dialog)" i18n="@@emb.changeTitle">Change status</button>
+          @if (job.status === 'PENDING') {
+            <p i18n="@@emb.help">Jobs can move directly from pending to completed.</p>
+          }
+          @if (account()?.role === 'EMBROIDERY_EMPLOYEE') {
+            <button class="primary" type="button" aria-haspopup="dialog" (click)="open(job, dialog)" i18n="@@emb.changeTitle">Change status</button>
+          }
         }
         <p class="order"><span i18n="@@emb.order">Order status</span> <strong [attr.data-status]="job.orderStatus">{{ orders[job.orderStatus] }}</strong></p>
       </section>
       <section>
         <h2><span i18n="@@emb.history">History</span></h2>
         <ol class="history">
-          <li><strong><span i18n="@@emb.created">Job created</span> · <span i18n="@@emb.pending">Pending</span></strong>
+          <li><strong><span i18n="@@emb.received">Received</span></strong>
             <div class="meta">{{ date.format(toDate(job.receivedAt)) }}
               @if (job.needsSheet) { · <span i18n="@@emb.fromSheet">from needs sheet</span> {{ job.needsSheet }} }
             </div>

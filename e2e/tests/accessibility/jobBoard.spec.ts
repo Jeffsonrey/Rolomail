@@ -17,7 +17,7 @@ for (const lang of ['en', 'fr'] as const) {
       : { category: 'TOPS', colour: 'Navy' };
     if (cap) Object.assign(jobs[2], item);
     await page.route(`**/api/embroidery/jobs/${id}`, route => route.fulfill({
-      json: { job: { ...jobs[0], ...item, id, orderId: 12, orderStatus: 'REVIEWED' }, history: [] },
+      json: { job: { ...jobs[0], ...item, id, orderId: 12, orderStatus: 'APPROVED' }, history: [] },
     }));
     await loginPage.signInAs(accounts.embroidery);
     await expect(page).toHaveURL(accounts.embroidery.home, { timeout: 20000 });

@@ -1,6 +1,7 @@
 package com.rolomail.embroidery;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -18,6 +19,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -48,6 +50,8 @@ class EmbroideryJobTests {
                 SELECT min(i.order_id) FROM order_item i JOIN embroidery_job j ON j.order_item_id = i.id
                 WHERE j.status = 'IN_PROGRESS'
                 """, Long.class);
+        // Prepare an eligible multi-item order inside this rolled-back test only.
+        jdbc.update("UPDATE customer_order SET status = 'IN_PRODUCTION' WHERE id = ?", order);
         var jobs = jdbc.queryForList("""
                 SELECT j.id FROM embroidery_job j JOIN order_item i ON j.order_item_id = i.id
                 WHERE i.order_id = ? AND j.status <> 'COMPLETED' ORDER BY j.status DESC
@@ -75,7 +79,7 @@ class EmbroideryJobTests {
     @Test
     void skipsInProgressAndRejectsReversal(@Autowired JdbcTemplate jdbc) throws Exception {
         var worker = user("worker").roles("EMBROIDERY_EMPLOYEE");
-        long id = jdbc.queryForObject("SELECT min(id) FROM embroidery_job WHERE status = 'PENDING'", Long.class);
+        long id = 1044;
         mvc.perform(change(id, "COMPLETED").with(worker)).andExpect(status().isOk());
         mvc.perform(change(id, "PENDING").with(worker)).andExpect(status().isConflict());
         assertEquals("COMPLETED", jdbc.queryForObject("SELECT status FROM embroidery_job WHERE id = ?", String.class, id));
@@ -168,6 +172,23 @@ class EmbroideryJobTests {
     }
 
     @Test
+    void validatesStatusAndStoresNoteAsLiteralText() throws Exception {
+        var employee = user("worker").roles("EMBROIDERY_EMPLOYEE");
+        String endpoint = "/api/embroidery/jobs/1044/status";
+        for (String invalid : new String[] {
+                "{\"status\":\"UNKNOWN\"}",
+                "{\"status\":\"IN_PROGRESS\",\"note\":\"bad\\u0000note\"}"}) {
+            mvc.perform(patch(endpoint).with(employee).contentType("application/json").content(invalid))
+                    .andExpect(status().isBadRequest());
+        }
+        String note = "L'équipe; 'blue' -- <b>Checked</b>";
+        mvc.perform(patch(endpoint).with(employee).contentType("application/json")
+                        .content("{\"status\":\"IN_PROGRESS\",\"note\":\"" + note + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.history[0].note").value(note));
+    }
+
+    @Test
     void rejectsOversizedNotesWithoutChangingTheJobAndAcceptsTheLimit() throws Exception {
         var employee = user("worker").roles("EMBROIDERY_EMPLOYEE");
         String endpoint = "/api/embroidery/jobs/1044/status";
@@ -182,6 +203,66 @@ class EmbroideryJobTests {
                         .content(body.formatted("a".repeat(300))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.history[0].note").value("a".repeat(300)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"DRAFT", "REVIEWED", "READY"})
+    void ineligibleOrderCannotBeStartedOrCompleted(String state, @Autowired JdbcTemplate jdbc) throws Exception {
+        long order = jdbc.queryForObject("""
+                SELECT order_id FROM order_item i JOIN embroidery_job j ON j.order_item_id = i.id WHERE j.id = 1044
+                """, Long.class);
+        jdbc.update("UPDATE customer_order SET status = ? WHERE id = ?", state, order);
+        var employee = user("worker").roles("EMBROIDERY_EMPLOYEE");
+        for (String target : java.util.List.of("IN_PROGRESS", "COMPLETED")) {
+            mvc.perform(change(1044, target).with(employee)).andExpect(status().is(422));
+        }
+        mvc.perform(get("/api/embroidery/jobs/1044").with(employee))
+                .andExpect(jsonPath("$.job.status").value("PENDING"))
+                .andExpect(jsonPath("$.job.orderStatus").value(state))
+                .andExpect(jsonPath("$.history").isEmpty());
+    }
+
+    @Test
+    void rejectsActualBackwardTransitionsAndKeepsHistory() throws Exception {
+        var employee = user("worker").roles("EMBROIDERY_EMPLOYEE");
+        mvc.perform(change(1044, "IN_PROGRESS").with(employee)).andExpect(status().isOk());
+        mvc.perform(change(1044, "PENDING").with(employee)).andExpect(status().isConflict());
+        mvc.perform(change(1044, "COMPLETED").with(employee)).andExpect(status().isOk());
+        mvc.perform(change(1044, "IN_PROGRESS").with(employee)).andExpect(status().isConflict());
+        mvc.perform(get("/api/embroidery/jobs/1044").with(employee))
+                .andExpect(jsonPath("$.job.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.job.orderStatus").value("READY"))
+                .andExpect(jsonPath("$.history.length()").value(2));
+    }
+
+    @Test
+    void snapshotsEmployeeNameAtEachChange(@Autowired JdbcTemplate jdbc) throws Exception {
+        jdbc.update("UPDATE app_user SET auth0_id = 'worker', name = 'Alex' WHERE email = 'embroidery@rolomail.test'");
+        var employee = user("worker").roles("EMBROIDERY_EMPLOYEE");
+        mvc.perform(change(1044, "IN_PROGRESS").with(employee)).andExpect(status().isOk());
+        jdbc.update("UPDATE app_user SET name = 'Alex Gagnon' WHERE auth0_id = 'worker'");
+        mvc.perform(change(1044, "COMPLETED").with(employee))
+                .andExpect(jsonPath("$.history[0].employee").value("Alex Gagnon"))
+                .andExpect(jsonPath("$.history[1].employee").value("Alex"));
+    }
+
+    @Test
+    void databaseRejectsLongNotesEvenOutsideTheApi(@Autowired JdbcTemplate jdbc) {
+        var error = assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
+                INSERT INTO embroidery_job_status_history(job_id, previous_status, new_status, changed_by, note)
+                VALUES (1044, 'PENDING', 'COMPLETED', 'worker', ?)
+                """, "x".repeat(301)));
+        org.junit.jupiter.api.Assertions.assertTrue(error.getMessage().contains("embroidery_note_length"));
+    }
+
+    @Test
+    void progressedDemoJobsHaveHistory(@Autowired JdbcTemplate jdbc) {
+        assertEquals(0, jdbc.queryForObject("""
+                SELECT count(*) FROM embroidery_job j
+                WHERE j.status <> 'PENDING' AND NOT EXISTS (
+                    SELECT 1 FROM embroidery_job_status_history h WHERE h.job_id = j.id AND h.new_status = j.status
+                )
+                """, Integer.class));
     }
 
     @Test
