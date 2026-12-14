@@ -17,8 +17,7 @@ class EmbroideryJobRepository {
 
     record Job(long id, String status, String client, String product, String size, int quantity,
                String place, String stitchText, String logoPreview, Instant receivedAt,
-               long orderId, String orderStatus, String category, String colour, String salesRep,
-               String needsSheet, String dstFilename, String dstSource) {}
+               long orderId, String orderStatus, String category, String dstFilename, String dstSource) {}
 
     record Entry(String status, Instant changedAt, String note, String employee) {}
     record Details(Job job, List<Entry> history) {}
@@ -26,14 +25,12 @@ class EmbroideryJobRepository {
     private static final String JOBS = """
                 SELECT j.id, j.status, c.company_name AS client, p.name AS product, i.size, i.quantity,
                        j.place, j.stitch_text, j.logo_preview, j.received_at,
-                       o.id AS order_id, o.status AS order_status, p.category, i.colour,
-                       rep.name AS sales_rep, o.needs_sheet_ref AS needs_sheet, j.dst_filename, j.dst_source
+                       o.id AS order_id, o.status AS order_status, p.category, j.dst_filename, j.dst_source
                 FROM embroidery_job j
                 JOIN order_item i ON i.id = j.order_item_id
                 JOIN product p ON p.id = i.product_id
                 JOIN customer_order o ON o.id = i.order_id
                 JOIN client c ON c.id = o.client_id
-                LEFT JOIN app_user rep ON rep.id = o.sales_rep_id
                 """;
 
     List<Job> list() {

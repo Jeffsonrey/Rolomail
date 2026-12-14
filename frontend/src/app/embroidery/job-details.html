@@ -2,8 +2,7 @@
 @if (details(); as data) {
   @let job = data.job;
   <h1>{{ job.client }}</h1>
-  <p class="sub">EMB-{{ job.id }} · <span i18n="@@emb.received">Received</span> {{ day.format(toDate(job.receivedAt)) }}
-    · <span i18n="@@emb.ordered">Ordered by</span> {{ job.client }} · <span i18n="@@emb.rep">Sales representative</span>: {{ job.salesRep || '—' }}</p>
+  <p class="sub">EMB-{{ job.id }} · <span i18n="@@emb.received">Received</span> {{ day.format(toDate(job.receivedAt)) }}</p>
   <div aria-live="polite" aria-atomic="true">
     @if (saved()) { <div class="success" tabindex="-1"><strong i18n="@@emb.saved">Status saved.</strong>
         <div>EMB-{{ job.id }} · {{ label(job.status) }}. <span i18n="@@emb.updated">History updated.</span>
@@ -18,7 +17,6 @@
         <dl class="fields">
           <div><dt><span i18n="@@emb.product">Product</span></dt><dd>{{ job.product }}</dd></div>
           <div><dt><span i18n="@@emb.size">Size</span></dt><dd>{{ job.size }}</dd></div>
-          <div><dt><span i18n="@@emb.colour">Colour</span></dt><dd>{{ job.colour || '—' }}</dd></div>
           <div><dt><span i18n="@@emb.quantity">Quantity</span></dt><dd>{{ job.quantity }}</dd></div>
         </dl>
       </section>
@@ -86,9 +84,7 @@
         <h2><span i18n="@@emb.history">History</span></h2>
         <ol class="history">
           <li><strong><span i18n="@@emb.received">Received</span></strong>
-            <div class="meta">{{ date.format(toDate(job.receivedAt)) }}
-              @if (job.needsSheet) { · <span i18n="@@emb.fromSheet">from needs sheet</span> {{ job.needsSheet }} }
-            </div>
+            <div class="meta">{{ date.format(toDate(job.receivedAt)) }}</div>
           </li>
           @for (entry of data.history.slice().reverse(); track $index) {
             <li [attr.data-status]="entry.status">

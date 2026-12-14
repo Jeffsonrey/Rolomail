@@ -127,10 +127,8 @@ class EmbroideryJobTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.job.orderId").isNumber())
                 .andExpect(jsonPath("$.job.category").value("ACCESSORIES"))
-                .andExpect(jsonPath("$.job.colour").value("Black"))
                 .andExpect(jsonPath("$.job.client").value("Transport Bouchard"))
                 .andExpect(jsonPath("$.job.quantity").value(15))
-                .andExpect(jsonPath("$.job.salesRep").value("Marc Tremblay"))
                 .andExpect(jsonPath("$.job.dstFilename").value("bouchard-logo.dst"))
                 .andExpect(jsonPath("$.job.size").value("One size"))
                 .andExpect(jsonPath("$.job.logoPreview").isNotEmpty());

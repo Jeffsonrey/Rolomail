@@ -12,9 +12,6 @@ export interface Job {
   id: number;
   client: string;
   orderId: number;
-  colour: string | null;
-  salesRep: string | null;
-  needsSheet: string | null;
   dstFilename: string | null;
   dstSource: 'CLIENT' | 'SALES' | 'DEMO' | null;
   category: string;

@@ -30,7 +30,7 @@ test('an employee retries a conflicting save and completes a pending job directl
   };
   await page.route('**/api/embroidery/jobs', route => route.fulfill({ json: [job] }));
   const details = () => ({
-    job: { ...job, orderId: 12, category: 'TOPS', colour: 'Navy', orderStatus: job.status === 'COMPLETED' ? 'READY' : 'APPROVED' },
+    job: { ...job, orderId: 12, category: 'TOPS', orderStatus: job.status === 'COMPLETED' ? 'READY' : 'APPROVED' },
     history: job.status === 'COMPLETED' ? [{ status: job.status, changedAt: job.receivedAt, note: 'Checked' }] : [],
   });
   await page.route('**/api/embroidery/jobs/1042', route => route.fulfill({ json: details() }));

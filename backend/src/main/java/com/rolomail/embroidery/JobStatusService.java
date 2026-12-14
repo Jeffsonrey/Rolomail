@@ -1,6 +1,7 @@
 package com.rolomail.embroidery;
 
 import com.rolomail.embroidery.EmbroideryJobRepository.Details;
+import com.rolomail.order.OrderProductionService;
 import com.rolomail.order.OrderStatus;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
@@ -14,9 +15,12 @@ class JobStatusService {
     private static final Set<OrderStatus> ELIGIBLE = Set.of(OrderStatus.APPROVED, OrderStatus.IN_PRODUCTION);
     private final JdbcClient jdbc;
     private final EmbroideryJobRepository jobs;
+    private final OrderProductionService orders;
+
     private record LockedOrder(long id, OrderStatus status) {}
 
-    JobStatusService(JdbcClient jdbc, EmbroideryJobRepository jobs) {
+    JobStatusService(JdbcClient jdbc, EmbroideryJobRepository jobs, OrderProductionService orders) {
+        this.orders = orders;
         this.jobs = jobs;
         this.jdbc = jdbc;
     }
@@ -46,19 +50,19 @@ class JobStatusService {
                 VALUES (?, ?, ?, ?, ?, (SELECT name FROM app_user WHERE auth0_id = ?))
                 """).params(id, current.name(), next.name(), actor, note, actor).update();
         if (next == JobStatus.IN_PROGRESS) {
-            jdbc.sql("""
-                    UPDATE customer_order SET status = 'IN_PRODUCTION', updated_at = now()
-                    WHERE id = ? AND status = 'APPROVED'
-                    """).param(order.id()).update();
-        } else {
-            jdbc.sql("""
-                    UPDATE customer_order o SET status = 'READY', updated_at = now()
-                    WHERE o.id = ? AND NOT EXISTS (
-                        SELECT 1 FROM order_item i JOIN embroidery_job j ON j.order_item_id = i.id
-                        WHERE i.order_id = o.id AND j.status <> 'COMPLETED'
-                    )
-                    """).param(order.id()).update();
+            orders.markInProduction(order.id());
+        } else if (allJobsCompleted(order.id())) {
+            orders.markReady(order.id());
         }
         return jobs.details(id);
+    }
+
+    private boolean allJobsCompleted(long orderId) {
+        return jdbc.sql("""
+                SELECT NOT EXISTS (
+                    SELECT 1 FROM order_item i JOIN embroidery_job j ON j.order_item_id = i.id
+                    WHERE i.order_id = ? AND j.status <> 'COMPLETED'
+                )
+                """).param(orderId).query(Boolean.class).single();
     }
 }

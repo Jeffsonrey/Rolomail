@@ -87,13 +87,12 @@ describe('JobDetails', () => {
     expect(page.querySelector('.missing')).toBeNull();
   });
 
-  it('identifies caps and shows the sales representative and colour without inventing stitch instructions', () => {
+  it('identifies caps without inventing stitch instructions', () => {
     const cap = { ...job, category: 'ACCESSORIES', product: 'Baseball cap', place: 'BIG_FRONT',
-      salesRep: 'Marc Tremblay', colour: 'Black', size: 'One size', quantity: 15, dstFilename: 'bouchard-logo.dst' };
+      client: 'Transport Bouchard', size: 'One size', quantity: 15, dstFilename: 'bouchard-logo.dst' };
     const page = details('EMBROIDERY_EMPLOYEE', undefined, cap).nativeElement;
     expect(page.querySelector('.diagram .cap').dataset.place).toBe('BIG_FRONT');
-    expect(page.querySelector('.sub').textContent).toContain('Marc Tremblay');
-    expect(page.querySelector('.fields').textContent).toContain('Black');
+    expect(page.querySelector('.sub').textContent).not.toContain(cap.client);
     expect(page.textContent).toContain('No text');
     expect(page.textContent).toContain('bouchard-logo.dst');
   });
