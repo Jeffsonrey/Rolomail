@@ -1,0 +1,131 @@
+<dialog #dialog class="dialog" aria-labelledby="add-product-title" (cancel)="$event.preventDefault(); close()">
+  <form class="form" novalidate (submit)="$event.preventDefault(); submit()">
+    <h2 id="add-product-title">
+      <ng-container i18n="@@orders.addProductTitle">Add {{ product().name }}</ng-container>
+      @if (price() !== null) {
+        <span class="price"> · {{ price() | cadCurrency }}</span>
+      }
+    </h2>
+
+    @if (saveError()) {
+      <div class="banner" role="alert" data-testid="add-error">
+        @if (saveError() === 'product_inactive') {
+          <p i18n="@@orders.productInactive">This product is no longer available. Choose another product.</p>
+        } @else {
+          <p i18n="@@orders.addError">Could not add the product. Please try again.</p>
+        }
+      </div>
+    }
+
+    <div class="choices">
+      <div class="field">
+        <label for="item-size" i18n="@@orders.size">Size</label>
+        <select
+          id="item-size"
+          class="pill"
+          [value]="size()"
+          (change)="update('size', $any($event.target).value)"
+          [attr.aria-invalid]="errors().size ? true : null"
+          [attr.aria-describedby]="errors().size ? 'item-size-error' : null"
+        >
+          <option value="" disabled i18n="@@orders.chooseSize">Choose a size</option>
+          @for (option of product().sizes; track option.name) {
+            <option [value]="option.name">
+              {{ option.name }}@if (option.extraPrice > 0) { + {{ option.extraPrice | cadCurrency }}}
+            </option>
+          }
+        </select>
+        @if (errors().size; as reason) {
+          <p id="item-size-error" class="field-error">
+            @if (reason === 'required') {
+              <ng-container i18n="@@orders.sizeRequired">Choose a size.</ng-container>
+            } @else {
+              <ng-container i18n="@@orders.sizeNotAvailable">This size is not available for this product.</ng-container>
+            }
+          </p>
+        }
+      </div>
+
+      @if (product().colours.length > 0) {
+        <div class="field">
+          <label for="item-colour" i18n="@@orders.colour">Colour</label>
+          <select
+            id="item-colour"
+            class="pill"
+            [value]="colour()"
+            (change)="update('colour', $any($event.target).value)"
+            [attr.aria-invalid]="errors().colour ? true : null"
+            [attr.aria-describedby]="errors().colour ? 'item-colour-error' : null"
+          >
+            <option value="" disabled i18n="@@orders.chooseColour">Choose a colour</option>
+            @for (option of product().colours; track option) {
+              <option [value]="option">{{ option }}</option>
+            }
+          </select>
+          @if (errors().colour; as reason) {
+            <p id="item-colour-error" class="field-error">
+              @if (reason === 'required') {
+                <ng-container i18n="@@orders.colourRequired">Choose a colour.</ng-container>
+              } @else {
+                <ng-container i18n="@@orders.colourNotAvailable">This colour is not available for this product.</ng-container>
+              }
+            </p>
+          }
+        </div>
+      }
+
+      <div class="field">
+        <label for="item-quantity" i18n="@@orders.quantity">Quantity</label>
+        <input
+          id="item-quantity"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          [max]="maxQuantity"
+          step="1"
+          [value]="quantity()"
+          (input)="update('quantity', $any($event.target).value)"
+          [attr.aria-invalid]="errors().quantity ? true : null"
+          [attr.aria-describedby]="errors().quantity ? 'item-quantity-error' : null"
+        />
+        @if (errors().quantity) {
+          <p id="item-quantity-error" class="field-error" i18n="@@orders.quantityRange">Enter a whole number from 1 to 9999.</p>
+        }
+      </div>
+    </div>
+
+    <div class="placement">
+      <app-placement-diagram [place]="product().embroideryPlace" [category]="product().category" />
+      <div>
+        <p class="label" i18n="@@orders.embroideryPlace">Embroidery place</p>
+        <p class="value" data-testid="embroidery-place">{{ place() }}</p>
+        @if (embroidered()) {
+          <p class="hint" i18n="@@orders.placeFixed">L'Équipeur sets the place for this product. It cannot be changed.</p>
+        }
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="item-notes" i18n="@@orders.notesOptional">Notes (optional)</label>
+      <input
+        id="item-notes"
+        type="text"
+        [maxLength]="maxNotes"
+        [value]="notes()"
+        (input)="update('notes', $any($event.target).value)"
+        i18n-placeholder="@@orders.notesPlaceholder"
+        placeholder="For example: logo 8 cm wide"
+        [attr.aria-invalid]="errors().notes ? true : null"
+        [attr.aria-describedby]="errors().notes ? 'item-notes-error' : null"
+      />
+      @if (errors().notes) {
+        <p id="item-notes-error" class="field-error" i18n="@@orders.notesTooLong">Notes must be 500 characters or fewer.</p>
+      }
+    </div>
+
+    <div class="actions">
+      <button class="button button-secondary" type="button" (click)="close()" i18n="@@orders.cancel">Cancel</button>
+      <button class="button button-primary" type="submit" [disabled]="saving()" i18n="@@orders.addToNeedsSheet">Add to needs sheet</button>
+    </div>
+  </form>
+</dialog>

@@ -1,0 +1,63 @@
+/* Step 1 of an order: choose products (Figma NS-S1). Shares the look of the pickup page (ROL-28). */
+:host { color: var(--text-primary); display: block; margin: 10px auto 60px; max-width: 1520px; padding: 0 40px; }
+
+h1 { font-size: clamp(32px, 4vw, 44px); letter-spacing: -1.5px; margin: 0 0 4px; }
+p { color: var(--text-muted); margin: 4px 0 0; }
+.page-heading { align-items: center; display: flex; gap: 24px; justify-content: space-between; margin: 22px 0 20px; }
+.button {
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 32px;
+  cursor: pointer;
+  display: inline-flex;
+  flex: none;
+  font: inherit;
+  font-weight: 700;
+  justify-content: center;
+  min-height: 50px;
+  padding: 0 28px;
+  text-decoration: none;
+}
+.button-primary { background: var(--bg-inverse); color: var(--text-on-accent); }
+.button:focus-visible, .text-button:focus-visible, .tab:focus-visible, .add:focus-visible { outline: 3px solid rgb(223 59 0 / 35%); outline-offset: 3px; }
+
+.toolbar { align-items: center; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; margin-bottom: 20px; }
+.steps { align-items: center; display: flex; flex-wrap: wrap; gap: 12px; list-style: none; margin: 0; padding: 0; }
+.steps li { align-items: center; color: var(--text-muted); display: inline-flex; font-size: 14px; gap: 8px; }
+.steps li + li::before { background: var(--border-default); content: ''; height: 2px; margin-right: 4px; width: 28px; }
+.step-mark { align-items: center; background: var(--bg-subtle); border-radius: 50%; display: inline-flex; font-size: 12px; height: 26px; justify-content: center; width: 26px; }
+.step-current { color: var(--text-primary) !important; font-weight: 700; }
+.step-current .step-mark { background: var(--bg-accent); color: var(--text-on-accent); }
+
+.tabs { background: var(--bg-surface); border-radius: 32px; display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; }
+.tab { background: none; border: 0; border-radius: 32px; color: var(--text-primary); cursor: pointer; font: inherit; font-size: 14px; min-height: 40px; padding: 0 16px; }
+.tab[aria-pressed='true'] { background: var(--bg-inverse); color: var(--text-on-accent); font-weight: 700; }
+
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); list-style: none; margin: 0; padding: 0; }
+.card { background: var(--bg-surface); border-radius: var(--radius-xl); box-shadow: var(--shadow-card); padding: 12px; }
+.product { display: flex; flex-direction: column; }
+.picture { align-items: center; aspect-ratio: 16 / 9; background: var(--bg-subtle); border-radius: var(--radius-md); display: flex; justify-content: center; overflow: hidden; }
+.picture img { height: 100%; object-fit: contain; width: 100%; }
+.product-line { align-items: baseline; display: flex; gap: 8px; justify-content: space-between; margin-top: 12px; }
+.product-line h2 { font-size: 15px; margin: 0; }
+.product-price { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.label { font-size: 12px; margin-top: 8px; }
+.value { color: var(--text-secondary); font-size: 13px; margin-top: 2px; }
+.add { background: var(--bg-subtle); border: 0; border-radius: var(--radius-md); color: var(--text-primary); cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; margin-top: 12px; min-height: 40px; }
+.add:hover { background: var(--border-default); }
+
+.empty-state { padding: 48px 24px; text-align: center; }
+.empty-state h2 { font-size: 17px; margin: 0; }
+.banner { background: var(--bg-danger); border-radius: var(--radius-md); color: var(--text-danger); font-size: 13px; padding: 16px 20px; }
+.banner p { color: inherit; margin: 0; }
+.banner-title { font-weight: 600; }
+.saved-message { background: var(--bg-surface); border-left: 4px solid var(--bg-accent); border-radius: var(--radius-md); color: var(--text-primary); margin: 0 0 16px; padding: 14px 18px; }
+.status-message { padding: 28px 8px; }
+.error-message { color: var(--text-danger); }
+.text-button { background: none; border: 0; color: #a72c00; cursor: pointer; font: inherit; font-weight: 700; padding: 4px; }
+.visually-hidden { clip: rect(0 0 0 0); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
+
+@media (max-width: 760px) {
+  :host { margin-top: 8px; padding: 0 16px; }
+  .page-heading { align-items: flex-start; flex-direction: column; gap: 18px; }
+}

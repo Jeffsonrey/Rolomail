@@ -17,6 +17,7 @@ const draft: Order = {
   companyId: 7,
   pickUpStoreId: null,
   itemCount: 0,
+  items: [],
   createdAt: '2026-12-12T10:00:00Z',
   updatedAt: '2026-12-12T10:00:00Z',
 };

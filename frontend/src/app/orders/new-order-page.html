@@ -1,0 +1,88 @@
+<section class="page-heading">
+  <div>
+    <h1 i18n="@@orders.newOrderTitle">New order</h1>
+    <p i18n="@@orders.newOrderDescription">Your needs sheet is the list of products you want embroidered. When you place it (step 3), it becomes an order and we send you an estimate.</p>
+  </div>
+  @if (!hasNoCompany) {
+    <a class="button button-primary" routerLink="/orders/draft" data-testid="review-needs-sheet">
+      <ng-container i18n="@@orders.reviewNeedsSheet">Review needs sheet ({{ itemCount() }})</ng-container>
+    </a>
+  }
+</section>
+
+@if (hasNoCompany) {
+  <div class="banner" role="alert" data-testid="no-company">
+    <div>
+      <p class="banner-title" i18n="@@products.noCompanyTitle">No company linked to your account</p>
+      <p i18n="@@products.noCompanyText">Contact an administrator to link your account to a company before you order.</p>
+    </div>
+  </div>
+} @else {
+  <div class="toolbar">
+    <ol class="steps" aria-label="Order steps" i18n-aria-label="@@orders.steps">
+      <li class="step-current" aria-current="step"><span class="step-mark" aria-hidden="true">1</span><span i18n="@@orders.stepProducts">Choose products</span></li>
+      <li><span class="step-mark" aria-hidden="true">2</span><span i18n="@@orders.stepNeedsSheet">Check your needs sheet</span></li>
+      <li><span class="step-mark" aria-hidden="true">3</span><span i18n="@@orders.stepPickup">Pickup and place order</span></li>
+    </ol>
+    <div class="tabs" role="group" aria-label="Category" i18n-aria-label="@@products.filterCategory">
+      @for (option of categories; track option.value) {
+        <button type="button" class="tab" [attr.aria-pressed]="category() === option.value" (click)="category.set(option.value)">
+          {{ option.label }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (lastAdded(); as name) {
+    <p class="saved-message" role="status" data-testid="item-added">
+      <ng-container i18n="@@orders.itemAdded">{{ name }} was added to your needs sheet.</ng-container>
+    </p>
+  }
+
+  @if (loading()) {
+    <p class="status-message" role="status" i18n="@@products.loading">Loading products...</p>
+  } @else if (loadError()) {
+    <div class="status-message error-message" role="alert">
+      <span i18n="@@products.loadError">Could not load products.</span>
+      <button class="text-button" type="button" (click)="load()" i18n="@@products.retry">Try again</button>
+    </div>
+  } @else if (shown().length === 0) {
+    <div class="card empty-state" role="status">
+      <h2 i18n="@@products.emptyClientTitle">No products available yet</h2>
+      <p i18n="@@products.emptyClientDescription">Products will appear here when they are available.</p>
+    </div>
+  } @else {
+    <ul class="grid" aria-label="Products" i18n-aria-label="@@orders.products">
+      @for (product of shown(); track product.id) {
+        <li class="card product" data-testid="product-card">
+          <div class="picture">
+            @if (imageSources()[product.id]; as source) {
+              <img [src]="source" alt="" />
+            }
+          </div>
+          <div class="product-line">
+            <h2>{{ product.name }}</h2>
+            @if (fromPrice(product); as price) {
+              <span class="product-price">{{ price | cadCurrency }}</span>
+            }
+          </div>
+          <p class="label" i18n="@@orders.embroideryPlace">Embroidery place</p>
+          <p class="value">{{ place(product) }}</p>
+          <button type="button" class="add" (click)="choose(product)">
+            <span i18n="@@orders.addToNeedsSheet">Add to needs sheet</span>
+            <span class="visually-hidden">: {{ product.name }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (choosing(); as product) {
+    <app-add-product-dialog
+      [product]="product"
+      [orderId]="draft()?.id ?? null"
+      (added)="added($event)"
+      (closed)="choosing.set(null)"
+    />
+  }
+}

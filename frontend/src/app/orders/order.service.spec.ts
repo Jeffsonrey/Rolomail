@@ -34,4 +34,51 @@ describe('OrderService', () => {
     service.choosePickUpStore(12, null).subscribe();
     expect(http.expectOne('/api/orders/12/pick-up-store').request.body).toEqual({ storeId: null });
   });
+
+  it('reopens the current draft', () => {
+    service.currentDraft().subscribe();
+    expect(http.expectOne('/api/orders/drafts/current').request.method).toBe('GET');
+  });
+
+  it('opens the current draft without starting a new one', () => {
+    let opened: unknown;
+    service.openDraft().subscribe((order) => (opened = order));
+
+    http.expectOne('/api/orders/drafts/current').flush({ id: 12 });
+
+    expect(opened).toEqual({ id: 12 });
+    http.expectNone('/api/orders/drafts');
+  });
+
+  it('starts a draft when the company has none yet', () => {
+    let opened: unknown;
+    service.openDraft().subscribe((order) => (opened = order));
+
+    http.expectOne('/api/orders/drafts/current').flush({ code: 'order_not_found' }, { status: 404, statusText: 'Not Found' });
+    const create = http.expectOne('/api/orders/drafts');
+    expect(create.request.method).toBe('POST');
+    create.flush({ id: 13 });
+
+    expect(opened).toEqual({ id: 13 });
+  });
+
+  it('passes on other errors without starting a draft', () => {
+    let failed: number | undefined;
+    service.openDraft().subscribe({ error: (error) => (failed = error.status) });
+
+    http.expectOne('/api/orders/drafts/current').flush({ code: 'company_required' }, { status: 409, statusText: 'Conflict' });
+
+    expect(failed).toBe(409);
+    http.expectNone('/api/orders/drafts');
+  });
+
+  it('adds a product without any embroidery place', () => {
+    const item = { productId: 4, size: 'L', colour: 'Navy', quantity: 15, notes: null };
+    service.addItem(12, item).subscribe();
+
+    const request = http.expectOne('/api/orders/12/items');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual(item);
+    expect(request.request.body).not.toHaveProperty('embroideryPlace');
+  });
 });

@@ -83,6 +83,15 @@ describe('App shell', () => {
       expect(embroidery.querySelector('nav a[href="/products"]')).toBeNull();
     });
 
+    it('links a new order for business clients only (ROL-74)', async () => {
+      const client = await renderShell(CLIENT);
+      expect(client.querySelector('nav a[href="/orders/new"]')?.textContent).toBe('New order');
+
+      TestBed.resetTestingModule();
+      const sales = await renderShell(SALES);
+      expect(sales.querySelector('nav a[href="/orders/new"]')).toBeNull();
+    });
+
     it('links the accounts for the administrator only', async () => {
       const admin = await renderShell(ADMIN);
       expect(admin.querySelector('nav a[href="/admin/accounts"]')?.textContent).toBe('Accounts');

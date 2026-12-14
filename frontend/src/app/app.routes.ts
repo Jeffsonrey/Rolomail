@@ -77,6 +77,19 @@ export const routes: Routes = [
     loadComponent: () => import('./products/product-catalog-page').then((m) => m.ProductCatalogPage),
   },
 
+  // Placing an order (UC-17 with UC-04): step 1, choose products, and step 2, the needs sheet (ROL-74).
+  {
+    path: 'orders/new',
+    title: $localize`:@@page.title.newOrder:New order`,
+    canActivate: [roleGuard('BUSINESS_CLIENT')],
+    loadComponent: () => import('./orders/new-order-page').then((m) => m.NewOrderPage),
+  },
+  {
+    path: 'orders/draft',
+    title: $localize`:@@page.title.needsSheet:Your needs sheet`,
+    canActivate: [roleGuard('BUSINESS_CLIENT')],
+    loadComponent: () => import('./orders/needs-sheet-page').then((m) => m.NeedsSheetPage),
+  },
   // Placing an order (UC-17): step 3, the pick-up store of a draft (ROL-28).
   {
     path: 'orders/:id/pickup',
