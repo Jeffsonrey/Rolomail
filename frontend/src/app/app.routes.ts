@@ -31,10 +31,24 @@ export const routes: Routes = [
   { path: 'admin', title: $localize`:@@page.title.home:Home`, canActivate: [roleGuard('ADMINISTRATOR')], loadComponent: roleHome },
 
   {
+    path: 'embroidery/jobs/:id',
+    title: $localize`:@@emb.details:Job details`,
+    canActivate: [roleGuard('EMBROIDERY_EMPLOYEE', 'SALES_REPRESENTATIVE')],
+    loadComponent: () => import('./embroidery/job-details').then((m) => m.JobDetails),
+  },
+  {
     path: 'embroidery/jobs',
     title: $localize`:@@emb.title:Job board`,
     canActivate: [roleGuard('EMBROIDERY_EMPLOYEE', 'SALES_REPRESENTATIVE')],
     loadComponent: () => import('./embroidery/job-board').then((m) => m.JobBoard),
+  },
+
+  // UC-05: a Business Client edits the contact details of their own company.
+  {
+    path: 'business-client/company',
+    title: $localize`:@@company.title:Company information`,
+    canActivate: [roleGuard('BUSINESS_CLIENT')],
+    loadComponent: () => import('./client/company-information-page').then((m) => m.CompanyInformationPage),
   },
 
   // Accounts (ROL-15, ROL-16): only the Administrator creates, updates and deactivates accounts.

@@ -3,6 +3,7 @@ package com.rolomail.client;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -11,6 +12,18 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice(assignableTypes = ClientController.class)
 public class ClientExceptionHandler {
+
+    @ExceptionHandler({CompanyContactConflictException.class, OptimisticLockingFailureException.class})
+    ResponseEntity<ClientApiError> contactChanged() {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ClientApiError("companyContactChanged", Map.of()));
+    }
+
+    @ExceptionHandler(CompanyNotLinkedException.class)
+    ResponseEntity<ClientApiError> companyNotLinked() {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ClientApiError("company_required", Map.of()));
+    }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ClientApiError> validationFailed(MethodArgumentNotValidException exception) {

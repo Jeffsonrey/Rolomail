@@ -8,6 +8,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.MapsId;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.math.BigDecimal;
 
 @Entity
@@ -17,6 +18,9 @@ public class ContactInformation {
     @Id
     @Column(name = "client_id")
     private Long clientId;
+
+    @Version
+    private long version;
 
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     @MapsId
@@ -86,4 +90,5 @@ public class ContactInformation {
     public String getPostalCode() { return postalCode; }
     public BigDecimal getLatitude() { return latitude; }
     public BigDecimal getLongitude() { return longitude; }
+    public long getVersion() { return version; }
 }

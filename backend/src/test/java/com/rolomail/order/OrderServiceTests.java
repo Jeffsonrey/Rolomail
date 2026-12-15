@@ -53,7 +53,7 @@ class OrderServiceTests {
     }
 
     private static SignedInAccount client(Long companyId) {
-        return new SignedInAccount(3L, "Julie Tremblay", "client@rolomail.test", Role.BUSINESS_CLIENT, companyId);
+        return new SignedInAccount(3L, "Julie Tremblay", "client@rolomail.test", Role.BUSINESS_CLIENT, companyId, null);
     }
 
     @Test

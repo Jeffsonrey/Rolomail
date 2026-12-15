@@ -10,6 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.math.BigDecimal;
 
 @Entity
@@ -19,6 +20,9 @@ public class Client {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Version
+    private long version;
 
     @Column(name = "company_name", nullable = false, length = 150)
     private String companyName;
@@ -81,4 +85,6 @@ public class Client {
     public PriceLevel getPriceLevel() { return priceLevel; }
     public BigDecimal getApprovedCredit() { return approvedCredit; }
     public ContactInformation getContactInformation() { return contactInformation; }
+
+    public String getContactVersion() { return version + ":" + contactInformation.getVersion(); }
 }

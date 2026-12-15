@@ -3,6 +3,7 @@ import { DOCUMENT, Injectable, inject, signal } from '@angular/core';
 import { AuthService } from '@auth0/auth0-angular';
 import { filter, firstValueFrom, switchMap, take } from 'rxjs';
 import { LanguageService } from '../i18n/language.service';
+import { Language } from '../i18n/language';
 import { Account } from './account';
 
 /** Why the last sign-in was refused. Kept in the tab's storage because the Auth0 logout leaves the app. */
@@ -61,6 +62,20 @@ export class AccountService {
     this.auth0.loginWithRedirect({ authorizationParams: { ui_locales: uiLocales } }).subscribe();
   }
 
+  /** Saves a signed-in person's language choice, then reloads the app in that language. */
+  savePreferredLanguage(language: Language): void {
+    const preferredLanguage = language === 'fr' ? 'FR' : 'EN';
+    firstValueFrom(this.http.put<Account>('/api/me/language', { language: preferredLanguage }))
+      .then((account) => {
+        this.signedIn.set(account);
+        this.language.switchTo(language);
+      })
+      .catch(() => {
+        // Still switch locally if the API is temporarily unavailable; the next switch can retry saving.
+        this.language.switchTo(language);
+      });
+  }
+
   /** The reason the last sign-in was refused, if any. */
   signInProblem(): SignInProblem | null {
     if (this.window.sessionStorage.getItem(SIGN_IN_PROBLEM_KEY) === 'deactivated') {
@@ -94,6 +109,7 @@ export class AccountService {
       const account = await firstValueFrom(this.http.get<Account>('/api/me'));
       this.serverDown = false;
       this.signedIn.set(account);
+      this.language.applyAccountLanguage(account.preferredLanguage);
       return account;
     } catch (error) {
       // 403 = deactivated, or no RoloMail account for this Auth0 user. Both get the same message.

@@ -38,7 +38,7 @@ RoloMail gives staff and clients a common platform where:
 - **Needs and orders.** Clients submit the products and customizations they need and track the order through its stages.
 - **Product catalog.** Add, edit, activate, and deactivate products, with sizes, colours, and discounts.
 - **Estimates and billing.** Totals are calculated from requested items and catalog prices. Payment is handled outside the application; invoices are tracked by status.
-- **Embroidery tracking.** Jobs move forward through `PENDING`, `IN_PROGRESS`, and `COMPLETED`, so sales staff always know where a request stands.
+- **Embroidery tracking.** A `PENDING` job can move to `IN_PROGRESS` or directly to `COMPLETED`. An `IN_PROGRESS` job can only move to `COMPLETED`. Completed jobs cannot be reopened.
 - **Reviews.** Clients leave feedback, and administrators moderate it.
 - **Account and role management.** Administrators create accounts, assign roles, and deactivate accounts.
 - **English and French.** The interface can be switched between both languages on every page.
@@ -134,6 +134,8 @@ cd e2e && npm install && npx playwright install && npx playwright test
 ```
 
 Backend and frontend builds fail under 80% line coverage. The backend tests need Docker running (Testcontainers starts a PostgreSQL).
+
+For the company-information browser test against the real API and database, run `npx playwright test --config=playwright.company.config.ts` from `e2e/` with JDK 21 and Docker running. It starts an isolated backend on 8181, Angular on 4300, and a disposable PostgreSQL database. Only external Auth0 and geocoding services are replaced; contact GET/PUT requests reach the real backend.
 
 ### Quality reports
 

@@ -1,0 +1,75 @@
+:host { display:block; padding:12px 8px; font-size:14px; overflow-wrap:anywhere; }
+a { color:inherit; font-weight:600; text-underline-offset:3px; }
+h1 { font-size:34px; margin:12px 0 4px; letter-spacing:-.04em; }
+h2 { font-size:17px; margin:0 0 16px; }
+p,dt,time { color:var(--text-muted); line-height:1.45; }
+.sub { margin:0 0 22px; font-size:16px; }
+.layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(330px,31.56%); gap:22px; }
+section { padding:20px; border-radius:var(--radius-xl); background:white; margin-bottom:16px; }
+dl,ol,dd { margin:0; padding:0; }
+dt,.meta { font-size:13px; color:var(--text-muted); line-height:1.5; }
+.fields div { padding:16px; }
+dd { margin-top:5px; font-weight:650; }
+.fields { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+.diagram,.order strong { background:var(--bg-input); border-radius:12px; padding:12px; }
+.place { display:grid; grid-template-columns:220px 1fr; gap:24px; align-items:center; }
+
+dd + dt { margin-top:14px; }
+img { object-fit:contain; background:var(--bg-input); border-radius:10px; }
+ol { list-style:none; }
+.steps { display:flex; text-align:center; font-size:13px; position:relative; justify-content:space-between; gap:4px; }
+.steps::before { content:''; position:absolute; left:12px; right:12px; top:12px; height:3px; background:var(--border-default); }
+.steps li { position:relative; min-width:0; }
+.steps b { display:grid; place-items:center; margin:0 auto 10px; background:var(--bg-subtle); border-radius:50%; border:1px solid var(--text-muted); width:25px; height:25px; box-shadow:0 0 0 6px white; }
+.steps li:first-child b { margin-left:0; }
+.steps li:last-child b { margin-right:0; }
+[aria-current] { font-weight:750; }
+[aria-current] b { background:#c93b00; border-color:#9e3100; }
+.past b { background:#401414; color:white; }
+.order { margin:18px 0 0; }
+.order strong { padding:5px 10px; color:var(--text-primary); }
+.history li { position:relative; padding:0 0 20px 20px; }
+
+time { display:block; margin-top:5px; }
+span.note { white-space:pre-wrap; }
+.success { color:#175b32; background:#e1f5e8; border-radius:12px; padding:12px; }
+@media(max-width:1050px) {
+  .fields { grid-template-columns:repeat(2,1fr); }
+  .place { grid-template-columns:1fr; }
+}
+@media(max-width:800px) { .layout { grid-template-columns:100%; } }
+@media(max-width:480px) {
+  :host { padding:8px 0; }
+  section { padding:14px; }
+  .fields { grid-template-columns:100%; }
+  .diagram div { max-width:100%; }
+}
+
+.logo { display:flex; align-items:center; padding:12px; gap:12px; flex-wrap:wrap; margin-top:16px; border:1px dashed var(--border-default); border-radius:12px; }
+
+section { box-shadow:0 6px 24px #20191809; border-radius:28px; }
+
+.logo button,.actions button,.actions a { width:auto; border:0; padding:12px 18px; font-weight:650; text-decoration:none; }
+.logo button { margin-left:auto; }
+button,.actions a,.missing a,dialog select { border-radius:999px; }
+.logo button,.actions button:not(.primary) { background:var(--bg-subtle); }
+.logo img { background:var(--bg-subtle); }
+.history li:not(:last-child)::before { content:''; position:absolute; top:8px; bottom:-8px; left:5px; width:2px; background:var(--border-default); }
+.history li::after { content:''; position:absolute; top:4px; left:0; width:12px; height:12px; border-radius:50%; background:#8a807d; }
+.history [data-status=IN_PROGRESS]::after { background:var(--bg-accent); }
+.history [data-status=COMPLETED]::after { background:#288c4b; }
+.order strong { font-size:12px; border-radius:999px; margin-left:6px; }
+.order [data-status=APPROVED] { background:#b93700; color:white; }
+.order [data-status=IN_PRODUCTION] { background:#fff0c6; color:#784200; }
+.order [data-status=READY] { background:#e1f5e8; color:#175b32; }
+.success { margin-bottom:16px; }
+@media(max-width:540px) {
+  .fields { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .fields div { padding:6px; }
+  .order strong { display:inline-block; }
+}
+
+.steps:has(li:nth-child(2)[aria-current])::before { background:linear-gradient(to right,#401414 50%,var(--border-default) 50%); }
+.steps:has(li:last-child[aria-current])::before { background:#401414; }
+.logo button { min-height:44px; }
+.logo > div { flex:1 1 140px; }

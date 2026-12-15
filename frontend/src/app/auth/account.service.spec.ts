@@ -11,7 +11,11 @@ describe('AccountService', () => {
   let auth0: FakeAuth0;
   let http: HttpTestingController;
 
-  function createService(authenticated: boolean, language: 'en' | 'fr' = 'en'): AccountService {
+  function createService(
+    authenticated: boolean,
+    language: 'en' | 'fr' = 'en',
+    reload: () => void = () => {},
+  ): AccountService {
     localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
     auth0 = new FakeAuth0(authenticated);
     TestBed.configureTestingModule({
@@ -19,7 +23,7 @@ describe('AccountService', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: auth0 },
-        { provide: RELOAD_PAGE, useValue: () => {} },
+        { provide: RELOAD_PAGE, useValue: reload },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -48,6 +52,41 @@ describe('AccountService', () => {
     expect(await loading).toEqual(SALES);
     expect(service.account()).toEqual(SALES);
     expect(await service.current()).toEqual(SALES);
+  });
+
+  it('saves a signed-in language choice through the account API', async () => {
+    const reload = vi.fn();
+    const service = createService(true, 'en', reload);
+    const loading = service.current();
+    await vi.waitFor(() => http.expectOne('/api/me').flush(SALES));
+    await loading;
+
+    service.savePreferredLanguage('fr');
+    await vi.waitFor(() =>
+      http.expectOne('/api/me/language').flush({ ...SALES, preferredLanguage: 'FR' }),
+    );
+    await Promise.resolve();
+
+    expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('fr');
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('still switches the app language when saving to the account API fails', async () => {
+    const reload = vi.fn();
+    const service = createService(true, 'en', reload);
+    const loading = service.current();
+    await vi.waitFor(() => http.expectOne('/api/me').flush(SALES));
+    await loading;
+
+    service.savePreferredLanguage('fr');
+    await vi.waitFor(() =>
+      http.expectOne('/api/me/language').flush(null, { status: 503, statusText: 'Unavailable' }),
+    );
+    await Promise.resolve();
+
+    expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('fr');
+    expect(reload).toHaveBeenCalledOnce();
+    expect(service.account()).toEqual(SALES);
   });
 
   it('asks the server only once when two pages ask at the same time', async () => {

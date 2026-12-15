@@ -40,6 +40,14 @@ class AppUserTableTests {
                 .hasMessageContaining("app_user_email_unique");
     }
 
+    @Test
+    void refusesAPreferredLanguageOutsideENAndFR() {
+        assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO app_user (name, email, role, preferred_language) VALUES ('Test', 'lang@rolomail.test', 'ADMINISTRATOR', 'DE')"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("app_user_preferred_language_check");
+    }
+
     private void insert(String email, String role) {
         jdbc.update("INSERT INTO app_user (name, email, role) VALUES ('Test', ?, ?)", email, role);
     }

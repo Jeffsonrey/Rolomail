@@ -30,6 +30,10 @@ public class AppUser {
 
     private boolean active;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "preferred_language")
+    private PreferredLanguage preferredLanguage;
+
     /** The company of a Business Client account (ROL-15); empty for every other role. */
     @Column(name = "client_id")
     private Long clientId;
@@ -89,6 +93,14 @@ public class AppUser {
 
     public boolean isActive() {
         return active;
+    }
+
+    public PreferredLanguage getPreferredLanguage() {
+        return preferredLanguage;
+    }
+
+    void setPreferredLanguage(PreferredLanguage preferredLanguage) {
+        this.preferredLanguage = preferredLanguage;
     }
 
     public Long getClientId() {
