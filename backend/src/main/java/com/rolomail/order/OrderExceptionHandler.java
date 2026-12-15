@@ -50,10 +50,24 @@ class OrderExceptionHandler {
         return ResponseEntity.badRequest().body(new ApiError("invalid_item", exception.fieldErrors()));
     }
 
-    /** ROL-74: only a DRAFT takes new products. */
+    /** ROL-74, ROL-29: only a DRAFT can be changed; a placed order is locked. */
     @ExceptionHandler(OrderNotDraftException.class)
     ResponseEntity<ApiError> notDraft() {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError("order_not_draft", Map.of()));
+    }
+
+    /** BR-01: an order without items is refused (ROL-29, second criterion). */
+    @ExceptionHandler(EmptyOrderException.class)
+    ResponseEntity<ApiError> empty() {
+        return ResponseEntity.badRequest().body(new ApiError("order_empty", Map.of("items", "required")));
+    }
+
+    /** ROL-29: placing twice is refused; the answer gives the number the order already has. */
+    @ExceptionHandler(OrderAlreadyPlacedException.class)
+    ResponseEntity<ApiError> alreadyPlaced(OrderAlreadyPlacedException exception) {
+        var number = exception.orderNumber();
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError("order_already_placed",
+                number == null ? Map.of() : Map.of("orderNumber", number)));
     }
 
     record ApiError(String code, Map<String, String> fieldErrors) {}
