@@ -41,6 +41,14 @@ describe('PlacementDiagram', () => {
     expect(diagram.position).toEqual(['97px', '73px']);
   });
 
+  it('draws outerwear as a shirt too', () => {
+    expect(render('BACK', 'OUTERWEAR').garment).toBe('/placement/shirt-back.svg');
+  });
+
+  it.each(['BOTTOMS', 'FOOTWEAR', 'ACCESSORIES'])('draws no shirt for %s, which keep the place as text', (category) => {
+    expect(render('FRONT_TOP_LEFT', category).element.querySelector('figure')).toBeNull();
+  });
+
   it('names the place for screen readers', () => {
     expect(render('FRONT_TOP_LEFT').label).toBe('Embroidery place: Front top left');
   });

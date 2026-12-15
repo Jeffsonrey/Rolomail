@@ -19,6 +19,8 @@ const shirtMarkers: Record<string, Marker> = {
   BIG_BACK: { garment: 'shirt-back', left: 97, top: 97 },
 };
 const capMarker: Marker = { garment: 'cap-front', left: 97, top: 73 };
+/** Only tops and outerwear are drawn as a shirt; pants and footwear keep the place as text only. */
+const shirtCategories = new Set(['TOPS', 'OUTERWEAR']);
 
 /**
  * Shows where L'Équipeur embroiders the product (BR-20). It is a picture only: the client cannot move the place.
@@ -67,13 +69,16 @@ const capMarker: Marker = { garment: 'cap-front', left: 97, top: 73 };
 export class PlacementDiagram {
   /** The product's embroidery place, for example FRONT_TOP_LEFT. */
   readonly place = input.required<string>();
-  /** The product's category: Accessories are drawn as a cap. */
+  /** The product's category: Accessories are drawn as a cap, Tops and Outerwear as a shirt, others not at all. */
   readonly category = input<string>('');
 
   protected readonly marker = computed<Marker | null>(() => {
     const place = this.place();
     if (this.category() === 'ACCESSORIES' && place === 'BIG_FRONT') {
       return capMarker;
+    }
+    if (!shirtCategories.has(this.category())) {
+      return null;
     }
     return shirtMarkers[place] ?? null;
   });
