@@ -12,8 +12,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     Optional<Order> findFirstByClientIdAndStatusOrderByUpdatedAtDescIdDesc(Long clientId, OrderStatus status);
 
     /**
-     * The order, locked until the transaction ends (ROL-29): when the same order is placed twice at the same time,
-     * the second call waits, then finds it SUBMITTED and is refused with the first number.
+     * The order, locked until the transaction ends (ROL-29), for every change to it: when the same order is placed
+     * twice at the same time, or changed while it is placed, the second call waits, then finds it SUBMITTED.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from Order o where o.id = :id")

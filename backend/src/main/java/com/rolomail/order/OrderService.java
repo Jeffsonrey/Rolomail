@@ -75,7 +75,7 @@ public class OrderService {
      */
     @Transactional
     public OrderResponse addItem(Long id, AddItemRequest request, SignedInAccount account) {
-        var order = ownOrder(id, account);
+        var order = ownOrderForUpdate(id, account);
         var product = request.productId() == null ? null : products.findById(request.productId())
                 .map(OrderableProduct::of)
                 .orElse(null);
@@ -92,7 +92,7 @@ public class OrderService {
      */
     @Transactional
     public OrderResponse choosePickUpStore(Long id, Long storeId, SignedInAccount account) {
-        var order = ownOrder(id, account);
+        var order = ownOrderForUpdate(id, account);
         if (storeId != null && !stores.isActive(storeId)) {
             throw new StoreNotFoundException();
         }
@@ -108,10 +108,7 @@ public class OrderService {
      */
     @Transactional
     public OrderResponse place(Long id, SignedInAccount account) {
-        requireCompany(account);
-        var order = orders.findForUpdate(id)
-                .filter(found -> found.belongsTo(account.clientId()))
-                .orElseThrow(OrderNotFoundException::new);
+        var order = ownOrderForUpdate(id, account);
         order.ensureReadyToPlace();
         var now = Instant.now();
         order.place(numbers.next(now), now);
@@ -124,6 +121,18 @@ public class OrderService {
                 .map(OrderableProduct::of)
                 .collect(Collectors.toMap(OrderableProduct::id, Function.identity()));
         return OrderResponse.of(order, byId);
+    }
+
+    /**
+     * The order, locked until the transaction ends, for every change (ROL-29 review). Adding an item, choosing the
+     * store and placing the order wait for each other: a change that starts while the order is being placed sees it
+     * SUBMITTED and is refused, instead of slipping in on a placed order.
+     */
+    private Order ownOrderForUpdate(Long id, SignedInAccount account) {
+        requireCompany(account);
+        return orders.findForUpdate(id)
+                .filter(order -> order.belongsTo(account.clientId()))
+                .orElseThrow(OrderNotFoundException::new);
     }
 
     private Order ownOrder(Long id, SignedInAccount account) {

@@ -22,6 +22,9 @@ import java.util.ArrayList;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,6 +64,9 @@ class OrderPlaceApiTests {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private PlatformTransactionManager transactions;
 
     private final JsonMapper json = JsonMapper.builder().build();
 
@@ -197,6 +203,45 @@ class OrderPlaceApiTests {
                 .isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT pick_up_store_id FROM customer_order WHERE id = ?", Long.class, id))
                 .isEqualTo(store);
+    }
+
+    // ROL-29 review: a change that arrives while the order is being placed waits for it, then is refused.
+    @Test
+    void aChangeMadeWhileTheOrderIsPlacedWaitsAndIsRefused() throws Exception {
+        var id = readyDraft("julie@abc.test");
+        var locked = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            // Stands for place(): holds the order row, then submits it.
+            var placing = pool.submit(() -> new TransactionTemplate(transactions).executeWithoutResult(status -> {
+                jdbc.queryForObject("SELECT id FROM customer_order WHERE id = ? FOR UPDATE", Long.class, id);
+                locked.countDown();
+                await(release);
+                jdbc.update("UPDATE customer_order SET status = 'SUBMITTED', order_number = 'ORD-2026-999' WHERE id = ?",
+                        id);
+            }));
+            assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+
+            var adding = pool.submit(() -> addItem("julie@abc.test", id).andReturn().getResponse());
+            Thread.sleep(300);
+            assertThat(adding.isDone()).as("adding an item waits for the order lock").isFalse();
+            release.countDown();
+            placing.get(10, TimeUnit.SECONDS);
+
+            var answer = adding.get(10, TimeUnit.SECONDS);
+            assertThat(answer.getStatus()).isEqualTo(409);
+            assertThat(answer.getContentAsString()).contains("order_not_draft");
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM order_item WHERE order_id = ?", Integer.class, id))
+                .isEqualTo(1);
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            latch.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     // Only the company that owns the draft places it; other roles and anonymous calls are refused.
