@@ -28,6 +28,7 @@ export const auditedPages: AuditedPage[] = [
   { name: 'Pick-up store', path: '/orders/1/pickup', account: accounts.client },
   { name: 'New order', path: '/orders/new', account: accounts.client },
   { name: 'Needs sheet', path: '/orders/draft', account: accounts.client },
+  { name: 'Order placed', path: '/orders/2/placed', account: accounts.client },
 ];
 
 const product = {
@@ -75,6 +76,11 @@ const draft = {
   createdAt: '2026-12-12T10:00:00Z', updatedAt: '2026-12-12T10:00:00Z',
 };
 
+const placedOrder = {
+  ...draft, id: 2, status: 'SUBMITTED', orderNumber: 'ORD-2026-037', pickUpStoreId: 2,
+  submittedAt: '2026-12-15T15:00:00Z',
+};
+
 /** One sample answer per API the audited pages call, so each page shows real content. */
 const answers: [RegExp, unknown][] = [
   [/^\/api\/embroidery\/jobs$/, embroideryJobs],
@@ -97,6 +103,7 @@ const answers: [RegExp, unknown][] = [
     { id: 1, name: 'L\'Équipeur Brossard', street: '9700 boulevard Leduc, local 5', city: 'Brossard', postalCode: 'J4Y 0B3', phoneNumber: '450-926-1030' },
     { id: 2, name: 'L\'Équipeur Longueuil', street: '825 rue Saint-Laurent Ouest, local 71', city: 'Longueuil', postalCode: 'J4K 2V1', phoneNumber: '450-679-3840' },
   ]],
+  [/^\/api\/orders\/2$/, placedOrder],
   [/^\/api\/orders\/(\d+|drafts\/current)$/, draft],
 ];
 

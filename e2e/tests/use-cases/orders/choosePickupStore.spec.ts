@@ -4,7 +4,7 @@ import { expect, startIn, test } from '../../fixtures/pages';
 
 // ROL-28: a Business Client chooses where to pick up the order (BR-19). The API is mocked with the six
 // seeded stores; the server rules (own company, one of the six stores, no store refused) are covered by
-// OrderApiTests and StoreApiTests.
+// OrderApiTests and StoreApiTests. Since ROL-29 the button also places the order (see placeOrder.spec.ts).
 
 const stores = [
   ['L\'Équipeur Beloeil', '600 boulevard Sir-Wilfrid-Laurier', 'Beloeil'],
@@ -19,13 +19,17 @@ const stores = [
 
 const draftId = 12;
 
-/** Answers like the server: it keeps a store of the list, refuses no store. Returns the stores it was sent. */
+/**
+ * Answers like the server: it keeps a store of the list, refuses no store, and places the draft (ROL-29). Returns the
+ * stores it was sent.
+ */
 async function fakeOrderApi(page: Page) {
   const sent: (number | null)[] = [];
   let pickUpStoreId: number | null = null;
+  let orderNumber: string | null = null;
   const draft = () => ({
-    id: draftId, status: 'DRAFT', companyId: 1, pickUpStoreId, itemCount: 0,
-    createdAt: '2026-12-12T10:00:00Z', updatedAt: '2026-12-12T10:00:00Z',
+    id: draftId, status: orderNumber ? 'SUBMITTED' : 'DRAFT', orderNumber, companyId: 1, pickUpStoreId, itemCount: 1,
+    items: [], createdAt: '2026-12-12T10:00:00Z', updatedAt: '2026-12-12T10:00:00Z', submittedAt: null,
   });
   await page.route('**/api/stores', (route) => route.fulfill({ json: stores }));
   await page.route(`**/api/orders/${draftId}`, (route) => route.fulfill({ json: draft() }));
@@ -37,6 +41,10 @@ async function fakeOrderApi(page: Page) {
       return;
     }
     pickUpStoreId = storeId;
+    await route.fulfill({ json: draft() });
+  });
+  await page.route(`**/api/orders/${draftId}/place`, async (route) => {
+    orderNumber = 'ORD-2026-001';
     await route.fulfill({ json: draft() });
   });
   return sent;
@@ -56,12 +64,9 @@ test('the client chooses one of the six stores and the order keeps it', async ({
   await pickupStorePage.choose('L\'Équipeur Brossard');
   await pickupStorePage.placeOrder();
 
-  await expect(pickupStorePage.savedMessage()).toContainText('Pick-up store saved: L\'Équipeur Brossard.');
+  await expect(page).toHaveURL(`/orders/${draftId}/placed`);
+  await expect(page.getByTestId('placed-store')).toHaveText('L\'Équipeur Brossard');
   expect(sent).toEqual([3]);
-
-  // The draft still has the store when the client comes back.
-  await page.reload();
-  await expect(pickupStorePage.store('L\'Équipeur Brossard')).toBeChecked();
 });
 
 test('without a store, the order is refused with a message', async ({ page, loginPage, pickupStorePage }) => {
@@ -77,7 +82,6 @@ test('without a store, the order is refused with a message', async ({ page, logi
   await expect(pickupStorePage.errorBanner()).toContainText('Order not placed');
   await expect(pickupStorePage.errorBanner()).toContainText('Choose a store');
   await expect(pickupStorePage.storeChoice()).toHaveAttribute('aria-invalid', 'true');
-  await expect(pickupStorePage.savedMessage()).toHaveCount(0);
   expect(sent).toEqual([]);
 
   await pickupStorePage.choose('L\'Équipeur Longueuil');
@@ -100,5 +104,5 @@ test('the store choice and its message are in French too', async ({ page, loginP
 
   await pickupStorePage.choose('L\'Équipeur Beloeil');
   await pickupStorePage.placeOrder('Passer la commande');
-  await expect(pickupStorePage.savedMessage()).toContainText('Magasin de ramassage enregistré : L\'Équipeur Beloeil.');
+  await expect(page.getByTestId('placed-store')).toHaveText('L\'Équipeur Beloeil');
 });

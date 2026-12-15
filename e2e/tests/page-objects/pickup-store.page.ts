@@ -1,6 +1,6 @@
 import { Page, expect } from '@playwright/test';
 
-/** Step 3 of placing an order: the pick-up store (ROL-28, Figma NS-S5b and NS-E2). */
+/** Step 3 of placing an order: the pick-up store (ROL-28, Figma NS-S5b and NS-E2), then Place order (ROL-29). */
 export default class PickupStorePage {
   constructor(private readonly page: Page) {}
 
@@ -11,7 +11,6 @@ export default class PickupStorePage {
   stores = () => this.storeChoice().getByRole('radio');
   placeOrderButton = (label = 'Place order') => this.page.getByRole('button', { name: label });
   errorBanner = () => this.page.getByTestId('order-error');
-  savedMessage = () => this.page.getByTestId('store-saved');
 
   // Actions
   async goto(orderId: number) {
