@@ -14,6 +14,9 @@
         @if (account.role === 'ADMINISTRATOR') {
           <a routerLink="/admin/accounts" routerLinkActive="active" i18n="@@accounts.nav">Accounts</a>
         }
+        @if (account.role === 'BUSINESS_CLIENT') {
+          <a routerLink="/orders/new" routerLinkActive="active" i18n="@@nav.newOrder">New order</a>
+        }
         @if (seesCatalog(account)) {
           <a routerLink="/products" routerLinkActive="active" i18n="@@nav.catalog">Catalog</a>
         }

@@ -1,0 +1,95 @@
+<a class="back" routerLink="/orders/new" i18n="@@orders.backToProducts">← Products</a>
+
+<section class="page-heading">
+  <div>
+    <h1 i18n="@@orders.needsSheetTitle">Your needs sheet</h1>
+    <p i18n="@@orders.needsSheetDescription">Check the items, sizes and colours. The draft is saved until you place the order.</p>
+  </div>
+  @if (!hasNoCompany && !loading() && !loadError()) {
+    <div class="heading-actions">
+      <a class="button button-secondary" routerLink="/orders/new" i18n="@@orders.addAProduct">Add a product</a>
+      @if (draft(); as order) {
+        @if (order.itemCount > 0) {
+          <a class="button button-primary" [routerLink]="['/orders', order.id, 'pickup']" i18n="@@orders.continueToPickup">Continue to pickup</a>
+        }
+      }
+    </div>
+  }
+</section>
+
+@if (hasNoCompany) {
+  <div class="banner" role="alert" data-testid="no-company">
+    <p class="banner-title" i18n="@@products.noCompanyTitle">No company linked to your account</p>
+    <p i18n="@@products.noCompanyText">Contact an administrator to link your account to a company before you order.</p>
+  </div>
+} @else {
+  <ol class="steps" aria-label="Order steps" i18n-aria-label="@@orders.steps">
+    <li class="step-done"><span class="step-mark" aria-hidden="true">✓</span><span i18n="@@orders.stepProducts">Choose products</span></li>
+    <li class="step-current" aria-current="step"><span class="step-mark" aria-hidden="true">2</span><span i18n="@@orders.stepNeedsSheet">Check your needs sheet</span></li>
+    <li><span class="step-mark" aria-hidden="true">3</span><span i18n="@@orders.stepPickup">Pickup and place order</span></li>
+  </ol>
+
+  @if (loading()) {
+    <p class="status-message" role="status" i18n="@@orders.loadingNeedsSheet">Loading your needs sheet...</p>
+  } @else if (loadError()) {
+    <div class="status-message error-message" role="alert">
+      <span i18n="@@orders.loadNeedsSheetError">Could not load your needs sheet.</span>
+      <button class="text-button" type="button" (click)="load()" i18n="@@orders.retry">Try again</button>
+    </div>
+  } @else if (draft()?.items?.length) {
+    <section class="card" aria-labelledby="items-title">
+      <h2 id="items-title" i18n="@@orders.itemsTitle">Items ({{ draft()!.itemCount }})</h2>
+      <ul class="items">
+        @for (item of draft()!.items; track item.id) {
+          <li class="item" data-testid="needs-sheet-item">
+            <div class="item-picture">
+              @if (embroidered(item)) {
+                <app-placement-diagram [place]="item.embroideryPlace" [category]="item.category" />
+              }
+            </div>
+            <dl class="item-facts">
+              <div>
+                <dt i18n="@@orders.product">Product</dt>
+                <dd>{{ item.productName }}</dd>
+              </div>
+              <div>
+                <dt i18n="@@orders.colour">Colour</dt>
+                <dd>{{ item.colour ?? '—' }}</dd>
+              </div>
+              <div>
+                <dt i18n="@@orders.size">Size</dt>
+                <dd>{{ item.size }}</dd>
+              </div>
+              <div>
+                <dt i18n="@@orders.quantity">Quantity</dt>
+                <dd>{{ item.quantity }}</dd>
+              </div>
+              <div class="wide">
+                <dt i18n="@@orders.embroideryPlace">Embroidery place</dt>
+                <dd class="small" data-testid="item-place">{{ place(item) }}</dd>
+              </div>
+              @if (item.notes) {
+                <div class="wide">
+                  <dt i18n="@@orders.notes">Notes</dt>
+                  <dd class="small">{{ item.notes }}</dd>
+                </div>
+              }
+            </dl>
+          </li>
+        }
+      </ul>
+    </section>
+  } @else {
+    <section class="card empty-state" data-testid="empty-needs-sheet">
+      <span class="empty-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="6"></circle>
+          <path d="m16 16 4 4"></path>
+        </svg>
+      </span>
+      <h2 i18n="@@orders.emptyTitle">Your needs sheet is empty.</h2>
+      <p i18n="@@orders.emptyText">Choose products in the catalog to add them here.</p>
+      <a class="button button-primary" routerLink="/orders/new" i18n="@@orders.browseProducts">Browse products</a>
+    </section>
+  }
+}

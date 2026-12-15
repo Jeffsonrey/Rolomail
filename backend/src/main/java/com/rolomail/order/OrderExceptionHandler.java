@@ -32,5 +32,29 @@ class OrderExceptionHandler {
         return ResponseEntity.badRequest().body(new ApiError("store_not_found", Map.of("storeId", "not_found")));
     }
 
+    /** ROL-74: no product id, or no product with this id. */
+    @ExceptionHandler(ProductNotFoundException.class)
+    ResponseEntity<ApiError> productNotFound() {
+        return ResponseEntity.badRequest().body(new ApiError("product_not_found", Map.of("productId", "not_found")));
+    }
+
+    /** BR-13: an inactive product is refused (ROL-74, third criterion). */
+    @ExceptionHandler(ProductInactiveException.class)
+    ResponseEntity<ApiError> productInactive() {
+        return ResponseEntity.badRequest().body(new ApiError("product_inactive", Map.of("productId", "inactive")));
+    }
+
+    /** ROL-74: wrong size, colour, quantity or notes, one reason per field. */
+    @ExceptionHandler(InvalidItemException.class)
+    ResponseEntity<ApiError> invalidItem(InvalidItemException exception) {
+        return ResponseEntity.badRequest().body(new ApiError("invalid_item", exception.fieldErrors()));
+    }
+
+    /** ROL-74: only a DRAFT takes new products. */
+    @ExceptionHandler(OrderNotDraftException.class)
+    ResponseEntity<ApiError> notDraft() {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError("order_not_draft", Map.of()));
+    }
+
     record ApiError(String code, Map<String, String> fieldErrors) {}
 }
