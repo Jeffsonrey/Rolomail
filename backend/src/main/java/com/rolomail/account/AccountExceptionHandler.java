@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /** Error codes the Angular form turns into messages, same shape as the product API. */
-@RestControllerAdvice(assignableTypes = {AccountController.class, MeController.class})
+@RestControllerAdvice(assignableTypes = {AccountController.class, MeController.class, AccountRequestController.class})
 class AccountExceptionHandler {
 
     @ExceptionHandler(DuplicateEmailException.class)

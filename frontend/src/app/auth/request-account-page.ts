@@ -1,16 +1,107 @@
-import { Component } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AuthHero } from './auth-hero';
 
-/** Figma "Request account" (381:267). Only the address for now; the form is a later ticket. */
+const messages = {
+  companyName: $localize`:@@requestAccount.companyName:Company name`,
+  contactName: $localize`:@@requestAccount.contactName:Contact name`,
+  email: $localize`:@@requestAccount.email:Email`,
+  phone: $localize`:@@requestAccount.phone:Phone`,
+  address: $localize`:@@requestAccount.address:Address`,
+  companyNameRequired: $localize`:@@requestAccount.companyNameRequired:Company name is required.`,
+  contactNameRequired: $localize`:@@requestAccount.contactNameRequired:Contact name is required.`,
+  emailRequired: $localize`:@@requestAccount.emailRequired:Email is required.`,
+  phoneRequired: $localize`:@@requestAccount.phoneRequired:Phone is required.`,
+  addressRequired: $localize`:@@requestAccount.addressRequired:Address is required.`,
+  invalidEmail: $localize`:@@requestAccount.invalidEmail:Enter a valid email.`,
+  invalidPhone: $localize`:@@requestAccount.invalidPhone:Enter 10 digits.`,
+  used: $localize`:@@requestAccount.used:This email is already used.`,
+  emailHint: $localize`:@@requestAccount.emailHint:name@company.ca`,
+  addressHint: $localize`:@@requestAccount.addressHint:Street, city, postal code`,
+  intro: $localize`:@@requestAccount.intro:For business clients of L’Équipeur. An administrator reviews every request and emails you the answer.`,
+  check: $localize`:@@requestAccount.check:Check the highlighted fields`,
+  fix: $localize`:@@requestAccount.fix:Fix the fields below, then send the request again.`,
+  failed: $localize`:@@requestAccount.failed:Request not sent`,
+  duplicate: $localize`:@@requestAccount.duplicate:This email already has an account or a pending request.`,
+  retry: $localize`:@@requestAccount.retry:Please try again later.`,
+  send: $localize`:@@requestAccount.send:Send request`,
+  sent: $localize`:@@requestAccount.sent:Request sent`,
+  thanks: $localize`:@@requestAccount.thanks:Thank you. An administrator reviews your request and emails you the answer.`,
+  received: $localize`:@@requestAccount.received:We received your request`,
+  decision: $localize`:@@requestAccount.decision:You will get an email when your account is approved or declined.`,
+};
+
+const fields = [
+  { key: 'companyName', type: 'text', hint: 'ABC Construction', autocomplete: 'organization', max: 150 },
+  { key: 'contactName', type: 'text', hint: 'Julie Tremblay', autocomplete: 'name', max: 100 },
+  { key: 'email', type: 'email', hint: messages.emailHint, autocomplete: 'email', max: 254 },
+  { key: 'phone', type: 'tel', hint: '450 555 0123', autocomplete: 'tel-national', max: 30 },
+  { key: 'address', type: 'text', hint: messages.addressHint, autocomplete: 'street-address', max: 500 },
+] as const;
+
+type Field = typeof fields[number]['key'];
+
 @Component({
   selector: 'app-request-account-page',
-  imports: [RouterLink],
-  template: `
-    <section class="message-page">
-      <h1 i18n="@@requestAccount.title">Request an account</h1>
-      <p i18n="@@requestAccount.soon">Account requests open soon.</p>
-      <a routerLink="/login" i18n="@@requestAccount.back">Back to sign in</a>
-    </section>
-  `,
+  imports: [RouterLink, AuthHero],
+  templateUrl: './request-account-page.html',
+  styleUrls: ['./login-page.css', './request-account-page.css'],
 })
-export class RequestAccountPage {}
+export class RequestAccountPage {
+  private readonly http = inject(HttpClient);
+  protected readonly fields = fields;
+  protected readonly text = messages;
+  protected readonly state = signal<'editing' | 'sending' | 'sent' | 'duplicate' | 'failed'>('editing');
+  protected readonly errors = signal<Partial<Record<Field, string>>>({});
+
+  protected edit(key: Field) {
+    this.errors.update(errors => ({ ...errors, [key]: undefined }));
+    if (this.state() === 'failed' || (key === 'email' && this.state() === 'duplicate')) {
+      this.state.set('editing');
+    }
+  }
+
+  protected hasErrors() {
+    return Object.values(this.errors()).some(Boolean);
+  }
+
+  protected submit(event: Event) {
+    event.preventDefault();
+    if (this.state() === 'sending') return;
+
+    const form = event.target as HTMLFormElement;
+    const data = new FormData(form);
+    const body = {} as Record<Field, string>;
+    const errors: Partial<Record<Field, string>> = {};
+    for (const { key } of fields) {
+      const value = String(data.get(key) ?? '').trim();
+      body[key] = value;
+      if (!value) errors[key] = messages[`${key}Required`];
+      else if (key === 'email' && !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(value)) {
+        errors.email = messages.invalidEmail;
+      } else if (key === 'phone' && !/^\d{10}$/.test(value.replace(/[ ().-]/g, ''))) {
+        errors.phone = messages.invalidPhone;
+      }
+    }
+    this.errors.set(errors);
+    if (this.hasErrors()) {
+      this.state.set('editing');
+      form.querySelector<HTMLInputElement>(`[name="${Object.keys(errors)[0]}"]`)?.focus();
+      return;
+    }
+
+    this.state.set('sending');
+    this.http.post('/api/account-requests', body).subscribe({
+      next: () => this.state.set('sent'),
+      error: error => {
+        if (error.status === 409) {
+          this.errors.set({ email: messages.used });
+          this.state.set('duplicate');
+        } else {
+          this.state.set('failed');
+        }
+      },
+    });
+  }
+}

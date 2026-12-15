@@ -10,7 +10,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
- * Every /api call needs a valid Auth0 token AND an active RoloMail account (any role).
+ * Except for public guest actions, API calls require a valid token and an active account.
  * Which role may call which endpoint is written on the controller method, for example
  * {@code @PreAuthorize("hasRole('ADMINISTRATOR')")}. No token: 401. Wrong role or deactivated: 403.
  */
@@ -27,7 +27,8 @@ public class SecurityConfig {
         return http
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/actuator/health", "/error").permitAll()
-                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/auth/password-reset").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.POST,
+                                "/api/auth/password-reset", "/api/account-requests").permitAll()
                         .requestMatchers("/api/**").hasAnyRole(roles)
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(server -> server
