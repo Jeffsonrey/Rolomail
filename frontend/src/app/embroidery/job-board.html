@@ -1,5 +1,5 @@
 <h1 i18n="@@emb.title">Job board</h1>
-<p><span i18n="@@emb.help">Jobs move forward one step at a time.</span>
+<p><span i18n="@@emb.help">Jobs can move directly from pending to completed.</span>
   @for (column of columns(); track column.key) { {{ column.label }} @if (!$last) { → } }
 </p>
 @if (jobs(); as all) {
@@ -24,7 +24,9 @@
               <h2 [id]="column.key">{{ column.label }} <b>{{ column.items.length }}</b></h2>
               @for (job of column.shown; track job.id) {
                 <article>
-                  <h3>{{ job.client }}</h3>
+                  <h3><a [routerLink]="['/embroidery/jobs', job.id]">
+                    {{ job.client }}<span class="sr-only"> · EMB-{{ job.id }}</span>
+                  </a></h3>
                   <p>{{ job.quantity }} × {{ job.product }} · {{ job.size }}</p>
                   <strong>{{ places[job.place] }}</strong>
                   <div class="stitch">
@@ -33,7 +35,7 @@
                     }
                     @if (job.stitchText) { <span>{{ job.stitchText }}</span> }
                   </div>
-                  <footer>EMB-{{ job.id }} <span><span i18n="@@emb.received">Received</span> {{ received(job.receivedAt) }}</span></footer>
+                  <footer><span id="ref-{{ job.id }}">EMB-{{ job.id }}</span> <span><span i18n="@@emb.received">Received</span> {{ received(job.receivedAt) }}</span></footer>
                 </article>
               }
               @if (column.remaining > 0) {

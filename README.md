@@ -38,7 +38,7 @@ RoloMail gives staff and clients a common platform where:
 - **Needs and orders.** Clients submit the products and customizations they need and track the order through its stages.
 - **Product catalog.** Add, edit, activate, and deactivate products, with sizes, colours, and discounts.
 - **Estimates and billing.** Totals are calculated from requested items and catalog prices. Payment is handled outside the application; invoices are tracked by status.
-- **Embroidery tracking.** Jobs move forward through `PENDING`, `IN_PROGRESS`, and `COMPLETED`, so sales staff always know where a request stands.
+- **Embroidery tracking.** A `PENDING` job can move to `IN_PROGRESS` or directly to `COMPLETED`. An `IN_PROGRESS` job can only move to `COMPLETED`. Completed jobs cannot be reopened.
 - **Reviews.** Clients leave feedback, and administrators moderate it.
 - **Account and role management.** Administrators create accounts, assign roles, and deactivate accounts.
 - **English and French.** The interface can be switched between both languages on every page.

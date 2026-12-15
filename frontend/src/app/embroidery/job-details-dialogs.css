@@ -1,0 +1,59 @@
+dialog {
+  width:min(520px, 94vw); padding:20px; border:0; border-radius:20px;
+  background:var(--bg-surface); color:inherit;
+}
+dialog::backdrop { background:rgb(32 25 24 / 45%); }
+dialog h2 { margin:0; font-size:20px; }
+dialog p { overflow-wrap:anywhere; margin:6px 0 0; }
+dialog label { display:block; margin:18px 0 8px; font-weight:600; }
+dialog select, dialog textarea {
+  width:100%; padding:12px; font:inherit; color:inherit; background:white;
+  border:2px solid var(--text-muted); border-radius:var(--radius-md);
+}
+dialog textarea { display:block; height:116px; resize:vertical; }
+.actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; margin-top:18px; }
+.actions button { width:auto; margin:0; padding:0 18px; border:1px solid currentColor; }
+.primary { background:var(--bg-inverse); color:var(--text-on-accent); }
+button.primary:hover { opacity:.9; }
+
+:focus-visible { outline:3px solid #a53200; outline-offset:3px; }
+@media (forced-colors:active) {
+  :focus-visible { outline-color:Highlight; }
+  .status-filter select { appearance:auto; }
+}
+button:disabled { opacity:.8; cursor:default; }
+[role=alert] { color:var(--text-danger); }
+
+.missing {
+  background:white; border-radius:24px; display:grid; place-items:center; min-height:min(520px, 70vh); padding-block:22px;
+}
+.missing section {
+  width:min(100%, 420px); min-height:270px; margin:0; padding:26px 24px;
+  display:grid; justify-items:center; align-content:center; gap:18px; text-align:center;
+}
+.missing .warning { display:grid; place-items:center; font-size:24px;
+  width:60px; height:60px; padding:0; border-radius:50%;
+  color:var(--text-on-accent); background:var(--bg-accent);
+}
+.missing h2 { font-size:21px; margin:0; }
+.missing p { margin:8px auto 0; max-width:36ch; font-size:15px; }
+.missing a {
+  padding:12px 20px; min-height:44px; border-radius:var(--radius-md);
+  background:var(--bg-inverse); color:var(--text-on-accent); text-decoration:none;
+}
+.missing a:hover { text-decoration:underline; text-underline-offset:3px; }
+
+#note-help { display:flex; justify-content:space-between; gap:8px; margin-top:6px; }
+.invalid { color:var(--text-danger); }
+[aria-invalid=true] { border-color:var(--text-danger); }
+#change-error { background:var(--bg-danger); padding:14px; border-radius:12px; margin-top:16px; }
+dialog > strong { display:block; font-size:19px; margin-bottom:12px; }
+dialog .actions a:focus-visible { outline-offset:3px; }
+
+button { font:inherit; font-weight:650; cursor:pointer; border:none; min-height:44px; }
+button.primary { width:100%; }
+.actions button.primary { width:auto; }
+.actions button,.actions a { display:inline-flex; align-items:center; justify-content:center; min-height:44px; }
+dialog textarea,dialog select { background:var(--bg-input); }
+dialog textarea::placeholder { color:var(--text-muted); opacity:1; }
+dialog { line-height:1.5; }
