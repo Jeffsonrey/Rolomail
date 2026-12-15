@@ -43,6 +43,14 @@ export const routes: Routes = [
     loadComponent: () => import('./embroidery/job-board').then((m) => m.JobBoard),
   },
 
+  // UC-05: a Business Client edits the contact details of their own company.
+  {
+    path: 'business-client/company',
+    title: $localize`:@@company.title:Company information`,
+    canActivate: [roleGuard('BUSINESS_CLIENT')],
+    loadComponent: () => import('./client/company-information-page').then((m) => m.CompanyInformationPage),
+  },
+
   // Accounts (ROL-15, ROL-16): only the Administrator creates, updates and deactivates accounts.
   {
     path: 'admin/accounts',

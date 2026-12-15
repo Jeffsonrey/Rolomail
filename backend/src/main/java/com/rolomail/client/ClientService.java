@@ -2,6 +2,7 @@ package com.rolomail.client;
 
 import com.rolomail.account.AppUserRepository;
 import com.rolomail.account.CompanyPerson;
+import com.rolomail.account.SignedInAccount;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
@@ -46,6 +47,43 @@ public class ClientService {
     }
 
     @Transactional(readOnly = true)
+    public CompanyContactResponse getOwnContact(SignedInAccount account) {
+        return CompanyContactResponse.from(findClient(ownCompanyId(account)));
+    }
+
+    public CompanyContactResponse updateOwnContact(SignedInAccount account, CompanyContactRequest request) {
+        Long id = ownCompanyId(account);
+        if (!id.equals(request.expectedCompanyId())) throw new CompanyContactConflictException();
+        Client previous = findClient(id);
+        checkContactVersion(previous, request);
+        ContactInformation requested = contactInformation(request.email(), request.phoneNumber(), request.street(),
+                request.city(), request.province(), request.postalCode());
+        ensureEmailIsUnique(requested.getEmail(), id);
+        prepareCoordinates(previous.getContactInformation(), requested);
+        return transaction.execute(status -> {
+            Client client = repository.findForUpdate(id).orElseThrow(() -> new ClientNotFoundException(id));
+            checkContactVersion(client, request);
+            ContactInformation current = client.getContactInformation();
+            setAddress(current, requested, requested.getLatitude(), requested.getLongitude());
+            current.updateEmailAndPhone(requested.getEmail(), requested.getPhoneNumber());
+            client.update(client.getCompanyName(), clean(request.contactName()), client.getDescription(),
+                    client.getApprovedCredit(), current);
+            return CompanyContactResponse.from(persist(client));
+        });
+    }
+
+    private void checkContactVersion(Client client, CompanyContactRequest request) {
+        if (!Objects.equals(client.getContactVersion(), request.expectedVersion())) {
+            throw new CompanyContactConflictException();
+        }
+    }
+
+    private Long ownCompanyId(SignedInAccount account) {
+        if (!account.hasCompany()) throw new CompanyNotLinkedException();
+        return account.clientId();
+    }
+
+    @Transactional(readOnly = true)
     public List<CompanyPerson> listCompanyPeople(Long id) {
         if (!repository.existsById(id)) {
             throw new ClientNotFoundException(id);
@@ -67,11 +105,7 @@ public class ClientService {
         ContactInformation previous = findClient(id).getContactInformation();
         ContactInformation requested = contactInformation(request);
         ensureEmailIsUnique(requested.getEmail(), id);
-        if (sameAddress(previous, requested) && hasCoordinates(previous)) {
-            setAddress(requested, requested, previous.getLatitude(), previous.getLongitude());
-        } else {
-            geocode(requested);
-        }
+        prepareCoordinates(previous, requested);
 
         return transaction.execute(status -> {
             Client client = repository.findForUpdate(id).orElseThrow(() -> new ClientNotFoundException(id));
@@ -90,9 +124,13 @@ public class ClientService {
     }
 
     private ClientResponse save(Client client) {
+        Client saved = persist(client);
+        return ClientResponse.from(saved, saved.getContactInformation().getLatitude() == null);
+    }
+
+    private Client persist(Client client) {
         try {
-            Client saved = repository.saveAndFlush(client);
-            return ClientResponse.from(saved, saved.getContactInformation().getLatitude() == null);
+            return repository.saveAndFlush(client);
         } catch (DataIntegrityViolationException exception) {
             if (isEmailConstraint(exception)) {
                 throw new DuplicateClientEmailException();
@@ -125,6 +163,15 @@ public class ClientService {
         return contact.getLatitude() != null && contact.getLongitude() != null;
     }
 
+    private void prepareCoordinates(ContactInformation previous, ContactInformation requested) {
+        if (sameAddress(previous, requested) && hasCoordinates(previous)) {
+            setAddress(requested, requested, previous.getLatitude(), previous.getLongitude());
+        } else {
+            // Remote lookup before the transaction; the locked version check rejects intervening edits.
+            geocode(requested);
+        }
+    }
+
     private void geocode(ContactInformation contact) {
         geocodingClient.findCoordinates(contact).ifPresent(coordinates ->
                 setAddress(contact, contact, coordinates.latitude(), coordinates.longitude()));
@@ -137,9 +184,14 @@ public class ClientService {
     }
 
     private ContactInformation contactInformation(ClientRequest request) {
-        return new ContactInformation(normalizeEmail(request.email()), clean(request.phoneNumber()),
-                clean(request.street()), clean(request.city()), request.province().trim().toUpperCase(Locale.ROOT),
-                normalizePostalCode(request.postalCode()), null, null);
+        return contactInformation(request.email(), request.phoneNumber(), request.street(), request.city(),
+                request.province(), request.postalCode());
+    }
+
+    private ContactInformation contactInformation(String email, String phoneNumber, String street, String city,
+                                                  String province, String postalCode) {
+        return new ContactInformation(normalizeEmail(email), clean(phoneNumber), clean(street), clean(city),
+                province.trim().toUpperCase(Locale.ROOT), normalizePostalCode(postalCode), null, null);
     }
 
     private String normalizeEmail(String email) {

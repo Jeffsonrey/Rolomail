@@ -10,7 +10,7 @@ import { TestAccount } from './accounts';
 const AUTH0 = 'https://rolomail-dev.ca.auth0.com';
 const CLIENT_ID = 'oLLc1DRVEmuhexOzrq92dDBWZyxCnLn8';
 
-export async function fakeAuth0(page: Page, account: TestAccount): Promise<void> {
+export async function fakeAuth0(page: Page, account: TestAccount, accessToken = 'e2e-access-token'): Promise<void> {
   let nonce = '';
   let preferredLanguage = account.preferredLanguage ?? null;
   const mePayload = () => ({
@@ -44,7 +44,7 @@ export async function fakeAuth0(page: Page, account: TestAccount): Promise<void>
     await route.fulfill({
       headers,
       json: {
-        access_token: 'e2e-access-token',
+        access_token: accessToken,
         refresh_token: 'e2e-refresh-token',
         id_token: idToken(account, nonce),
         token_type: 'Bearer',

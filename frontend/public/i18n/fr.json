@@ -1,6 +1,17 @@
 {
   "locale": "fr",
   "translations": {
+    "company.geocodingWarning": "Les renseignements de votre entreprise ont été enregistrés, mais nous n’avons pas pu trouver les coordonnées de cette adresse.",
+    "company.conflict": "Votre entreprise ou ses coordonnées ont changé pendant que ce formulaire était ouvert. Rechargez les renseignements à jour avant de les enregistrer de nouveau.",
+    "company.reload": "Recharger les renseignements de l’entreprise",
+    "company.title": "Renseignements de l’entreprise",
+    "company.contactDetails": "Coordonnées de l’entreprise",
+    "company.loading": "Chargement des renseignements de l’entreprise…",
+    "company.loadError": "Impossible de charger les renseignements de l’entreprise. Veuillez réessayer.",
+    "company.saveError": "Impossible d’enregistrer les renseignements de l’entreprise. Veuillez réessayer.",
+    "company.noCompany": "Contactez un administrateur pour associer votre compte à une entreprise avant de modifier ses renseignements.",
+    "company.saved": "Les renseignements de l’entreprise ont été enregistrés.",
+    "company.save": "Enregistrer les renseignements de l’entreprise",
     "emb.more": "Afficher {$count} de plus",
     "emb.less": "Afficher moins",
     "emb.deleteDemo": "Tout supprimer (démo seulement)",

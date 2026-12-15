@@ -11,6 +11,8 @@ import static org.mockito.Mockito.when;
 
 import com.rolomail.account.AppUserRepository;
 import com.rolomail.account.CompanyPerson;
+import com.rolomail.account.Role;
+import com.rolomail.account.SignedInAccount;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +21,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class ClientServiceTests {
 
@@ -181,6 +184,51 @@ class ClientServiceTests {
         when(repository.findForUpdate(7L)).thenReturn(Optional.of(client));
         when(repository.saveAndFlush(any(Client.class))).thenAnswer(invocation -> invocation.getArgument(0));
         return client;
+    }
+
+    @Test
+    void selfServiceUsesAccountCompanyAndKeepsCommercialTerms() {
+        Client client = existingClient(coordinates().latitude(), coordinates().longitude());
+        client.updatePricing(PriceLevel.NEGOTIATED, new BigDecimal("123.45"));
+        var account = new SignedInAccount(99L, "Person", "person@example.ca", Role.BUSINESS_CLIENT, 7L, null);
+        var request = new CompanyContactRequest(7L, "0:0", "New Contact", "CONTACT@example.ca", "450-555-0200",
+                "100 Main Street", "Longueuil", "qc", "j4k2v1");
+
+        var response = service.updateOwnContact(account, request);
+
+        verify(repository).findForUpdate(7L);
+        verify(geocodingClient, never()).findCoordinates(any());
+        assertThat(response.companyName()).isEqualTo("Example Company");
+        assertThat(response.contactName()).isEqualTo("New Contact");
+        assertThat(response.email()).isEqualTo("contact@example.ca");
+        assertThat(client.getPriceLevel()).isEqualTo(PriceLevel.NEGOTIATED);
+        assertThat(client.getApprovedCredit()).isEqualByComparingTo("123.45");
+        assertThat(client.getContactInformation().getLatitude()).isEqualTo(coordinates().latitude());
+    }
+
+    @Test
+    void unlinkedClientCannotReadOrUpdateContact() {
+        var account = new SignedInAccount(99L, "Person", "person@example.ca", Role.BUSINESS_CLIENT, null, null);
+        assertThatThrownBy(() -> service.getOwnContact(account)).isInstanceOf(CompanyNotLinkedException.class);
+        assertThatThrownBy(() -> service.updateOwnContact(account, null)).isInstanceOf(CompanyNotLinkedException.class);
+        verify(repository, never()).findById(any());
+        verify(geocodingClient, never()).findCoordinates(any());
+    }
+
+    @Test
+    void rejectsAContactChangedWhileTheAddressLookupWasRunning() {
+        Client client = existingClient(coordinates().latitude(), coordinates().longitude());
+        when(geocodingClient.findCoordinates(any())).thenAnswer(invocation -> {
+            ReflectionTestUtils.setField(client.getContactInformation(), "version", 1L);
+            return Optional.of(coordinates());
+        });
+        var account = new SignedInAccount(99L, "Person", "person@example.ca", Role.BUSINESS_CLIENT, 7L, null);
+        var request = new CompanyContactRequest(7L, "0:0", "New Contact", "contact@example.ca", "450-555-0200",
+                "200 Main Street", "Longueuil", "QC", "J4K 2V1");
+        assertThatThrownBy(() -> service.updateOwnContact(account, request))
+                .isInstanceOf(CompanyContactConflictException.class);
+        verify(repository, never()).saveAndFlush(any());
+        assertThat(client.getContactInformation().getStreet()).isEqualTo("100 Main Street");
     }
 
     private Coordinates coordinates() {

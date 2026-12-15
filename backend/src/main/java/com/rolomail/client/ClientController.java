@@ -1,12 +1,14 @@
 package com.rolomail.client;
 
 import com.rolomail.account.CompanyPerson;
+import com.rolomail.account.SignedInAccount;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -33,6 +35,19 @@ public class ClientController {
     @GetMapping
     public List<ClientResponse> search(@RequestParam(defaultValue = "") String search) {
         return clientService.search(search);
+    }
+
+    @GetMapping("/me/contact")
+    @PreAuthorize("hasRole('BUSINESS_CLIENT')")
+    public CompanyContactResponse ownContact(@AuthenticationPrincipal SignedInAccount account) {
+        return clientService.getOwnContact(account);
+    }
+
+    @PutMapping("/me/contact")
+    @PreAuthorize("hasRole('BUSINESS_CLIENT')")
+    public CompanyContactResponse updateOwnContact(@AuthenticationPrincipal SignedInAccount account,
+                                          @Valid @RequestBody CompanyContactRequest request) {
+        return clientService.updateOwnContact(account, request);
     }
 
     @GetMapping("/{id}")
