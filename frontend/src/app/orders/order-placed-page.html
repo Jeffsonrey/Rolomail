@@ -1,0 +1,64 @@
+@if (loading()) {
+  <p class="status-message" role="status" i18n="@@orders.loadingOrder">Loading your order...</p>
+} @else if (loadError() === 'not_found') {
+  <p class="status-message error-message" role="alert" i18n="@@orders.orderNotFound">This order cannot be found.</p>
+} @else if (loadError()) {
+  <div class="status-message error-message" role="alert">
+    <span i18n="@@orders.loadOrderError">Could not load your order.</span>
+    <button class="text-button" type="button" (click)="load()" i18n="@@orders.retry">Try again</button>
+  </div>
+} @else if (order(); as order) {
+  @if (placed()) {
+    <section class="page-heading">
+      <div class="heading-text">
+        @if (order.orderNumber) {
+          <h1 data-testid="placed-title" i18n="@@orders.placedTitle">Order {{ order.orderNumber }} placed</h1>
+          <p i18n="@@orders.placedDescription">Your needs sheet is now order {{ order.orderNumber }}.</p>
+        } @else {
+          <h1 data-testid="placed-title" i18n="@@orders.placedTitleNoNumber">Order placed</h1>
+        }
+      </div>
+      <a class="button button-secondary" routerLink="/orders/new" i18n="@@orders.startAnotherOrder">Start another order</a>
+    </section>
+
+    <div class="content">
+      @if (order.status === 'SUBMITTED') {
+        <div class="banner" role="status" data-testid="order-placed">
+          <img class="banner-icon" src="/icons/check-circle.svg" width="20" height="20" alt="" />
+          <div>
+            <p class="banner-title" i18n="@@orders.submittedTitle">Order submitted</p>
+            <p class="banner-text" i18n="@@orders.submittedText">{{ order.orderNumber }} is Submitted and can no longer be changed. A sales representative will review it and send you an estimate.</p>
+          </div>
+        </div>
+      }
+
+      <section class="card" aria-labelledby="order-status-title">
+        <h2 id="order-status-title" i18n="@@orders.statusTitle">Status</h2>
+        <app-order-tracker [current]="step()" />
+        <dl class="fields">
+          <div class="field">
+            <dt i18n="@@orders.itemsLabel">Items</dt>
+            <dd data-testid="placed-items">
+              @for (item of order.items; track item.id; let last = $last) {
+                <span>{{ item.quantity }} × {{ item.productName }}</span>@if (!last) {<span aria-hidden="true"> · </span>}
+              }
+            </dd>
+          </div>
+          <div class="field">
+            <dt i18n="@@orders.receiveBy">Receive by</dt>
+            <dd i18n="@@orders.pickupAtStore">Pickup at the store</dd>
+          </div>
+          <div class="field">
+            <dt i18n="@@orders.storeLabel">Store</dt>
+            <dd data-testid="placed-store">{{ store()?.name ?? '—' }}</dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+  } @else {
+    <p class="status-message" role="status">
+      <span i18n="@@orders.notPlacedYet">Your order is not placed yet.</span>&ngsp;
+      <a [routerLink]="['/orders', order.id, 'pickup']" i18n="@@orders.backToPickup">Back to pickup</a>
+    </p>
+  }
+}

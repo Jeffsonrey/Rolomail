@@ -35,6 +35,13 @@ describe('OrderService', () => {
     expect(http.expectOne('/api/orders/12/pick-up-store').request.body).toEqual({ storeId: null });
   });
 
+  it('places the draft', () => {
+    service.placeOrder(12).subscribe();
+    const request = http.expectOne('/api/orders/12/place');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toBeNull();
+  });
+
   it('reopens the current draft', () => {
     service.currentDraft().subscribe();
     expect(http.expectOne('/api/orders/drafts/current').request.method).toBe('GET');

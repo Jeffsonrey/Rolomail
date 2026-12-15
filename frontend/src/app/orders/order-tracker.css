@@ -1,0 +1,47 @@
+/* Figma component "Order tracker" (372:240): dots joined by bars, labels under them. */
+:host { display: block; }
+.tracker { display: flex; list-style: none; margin: 0; padding: 0; }
+.step { align-items: center; display: flex; flex: 1 1 0; flex-direction: column; gap: 10px; min-width: 0; position: relative; }
+.step:first-child { align-items: flex-start; }
+.step:last-child { align-items: flex-end; }
+/* The bar to the next step, from the middle of this dot to the middle of the next one. */
+.step:not(:last-child)::after {
+  background: var(--border-default);
+  border-radius: 2px;
+  content: '';
+  height: 3px;
+  left: 50%;
+  position: absolute;
+  top: 12px;
+  width: 100%;
+}
+.step:first-child::after { left: 26px; width: calc(150% - 26px); }
+.step:nth-last-child(2)::after { width: calc(150% - 22px); }
+.dot {
+  background: var(--bg-subtle);
+  border: 1.5px solid var(--border-input);
+  border-radius: 999px;
+  box-sizing: border-box;
+  height: 22px;
+  margin: 2px 0;
+  position: relative;
+  width: 22px;
+  z-index: 1;
+}
+.step-done .dot { background: var(--bg-inverse); border-color: var(--bg-inverse); }
+.step-current .dot { background: var(--bg-accent); border: 2px solid #b3330a; height: 26px; margin: 0; width: 26px; }
+.label { color: var(--text-muted); font-size: 12px; line-height: 1.4; text-align: center; white-space: nowrap; }
+.step:first-child .label { text-align: left; }
+.step:last-child .label { text-align: right; }
+.step-current .label, .step-done .label { color: var(--text-primary); font-weight: 500; }
+
+/* Seven labels do not fit side by side on a phone: the steps go down the screen instead. */
+@media (max-width: 760px) {
+  .tracker { flex-direction: column; gap: 14px; }
+  .step, .step:first-child, .step:last-child { align-items: center; flex-direction: row; gap: 12px; }
+  .step:not(:last-child)::after { height: calc(100% - 10px); left: 12px; top: 26px; width: 3px; }
+  .step:first-child::after, .step:nth-last-child(2)::after { left: 12px; width: 3px; }
+  .dot { margin: 0 2px; }
+  .step-current .dot { margin: 0; }
+  .label, .step:first-child .label, .step:last-child .label { text-align: left; }
+}

@@ -4,7 +4,7 @@
     <p i18n="@@orders.pickupDescription">Choose the store where you pick up the order, then place it. Prices come later, in the estimate.</p>
   </div>
   @if (!hasNoCompany && !loading() && !loadError()) {
-    <button class="button button-primary" type="submit" form="pickup-form" [disabled]="saving()" i18n="@@orders.placeOrder">Place order</button>
+    <button class="button button-primary" type="submit" form="pickup-form" [disabled]="placing()" i18n="@@orders.placeOrder">Place order</button>
   }
 </section>
 
@@ -35,7 +35,7 @@
     <button class="text-button" type="button" (click)="load()" i18n="@@orders.retry">Try again</button>
   </div>
 } @else {
-  @if (saveError()) {
+  @if (placeError()) {
     <div class="banner" role="alert" data-testid="order-error">
       <svg class="banner-icon" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M12 3 2 20h20L12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
@@ -43,29 +43,39 @@
       </svg>
       <div>
         <p class="banner-title" i18n="@@orders.notPlacedTitle">Order not placed</p>
-        @switch (saveError()) {
+        @switch (placeError()) {
           @case ('store_required') {
             <p i18n="@@orders.chooseStore">Choose a store</p>
           }
           @case ('store_not_found') {
             <p i18n="@@orders.storeNotAvailable">This store cannot be chosen. Choose another store.</p>
           }
+          @case ('order_empty') {
+            <p>
+              <span i18n="@@orders.orderEmpty">Your needs sheet is empty. Add at least one product before you place the order.</span>&ngsp;
+              <a routerLink="/orders/new" i18n="@@orders.browseProducts">Browse products</a>
+            </p>
+          }
+          @case ('order_already_placed') {
+            @if (existingNumber(); as number) {
+              <p i18n="@@orders.alreadyPlacedAs">This order is already placed as {{ number }}. It can no longer be changed.</p>
+            } @else {
+              <p i18n="@@orders.alreadyPlaced">This order is already placed. It can no longer be changed.</p>
+            }
+          }
+          @case ('order_not_draft') {
+            <p i18n="@@orders.alreadyPlaced">This order is already placed. It can no longer be changed.</p>
+          }
           @default {
-            <p i18n="@@orders.saveError">Could not save the store. Please try again.</p>
+            <p i18n="@@orders.placeError">Could not place the order. Please try again.</p>
           }
         }
       </div>
     </div>
   }
-  @if (savedStore(); as store) {
-    <p class="saved-message" role="status" data-testid="store-saved">
-      <span i18n="@@orders.storeSaved">Pick-up store saved: {{ store.name }}.</span>&ngsp;
-      <span i18n="@@orders.notPlacedYet">Your order is not placed yet.</span>
-    </p>
-  }
 
   <div class="layout">
-    <form id="pickup-form" class="card" novalidate (submit)="$event.preventDefault(); submit()">
+    <form id="pickup-form" class="card" novalidate (submit)="$event.preventDefault(); placeOrder()">
       <fieldset [attr.aria-invalid]="storeMissing() || null" [attr.aria-describedby]="storeMissing() ? 'store-error' : null">
         <legend i18n="@@orders.pickupQuestion">Where do you pick up your order?</legend>
         <div class="stores">
@@ -91,7 +101,7 @@
     <aside class="card summary" aria-labelledby="summary-title">
       <h2 id="summary-title" i18n="@@orders.summaryTitle">Summary</h2>
       <p class="summary-label" i18n="@@orders.afterPlacing">After you place it</p>
-      <p class="summary-value" i18n="@@orders.afterPlacingText">A sales representative reviews it and sends you an estimate. You get a confirmation email.</p>
+      <p class="summary-value" i18n="@@orders.afterPlacingText">A sales representative reviews it and sends you an estimate.</p>
     </aside>
   </div>
 }

@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -26,6 +27,7 @@ import org.mockito.ArgumentCaptor;
  * ROL-26 rules: a draft belongs to the company of the signed-in account, and only that company reads it.
  * ROL-28 rules: the company keeps a pick-up store on its draft, and only an active franchise store.
  * ROL-74 rules: the company reopens its draft and adds only existing, active products to it.
+ * ROL-29 rules: the company places its own draft once, and only with items and a store; a number is taken only then.
  */
 class OrderServiceTests {
 
@@ -33,7 +35,8 @@ class OrderServiceTests {
     private final StoreService stores = mock(StoreService.class);
     private final ProductRepository products = mock(ProductRepository.class);
     private final ClientRepository clients = mock(ClientRepository.class);
-    private final OrderService service = new OrderService(orders, stores, products, clients);
+    private final OrderNumbers numbers = mock(OrderNumbers.class);
+    private final OrderService service = new OrderService(orders, stores, products, clients, numbers);
 
     private static Product product(Long id, boolean active) {
         var product = mock(Product.class);
@@ -125,20 +128,22 @@ class OrderServiceTests {
     @Test
     void keepsThePickUpStoreOnADraftOfItsOwnCompany() {
         var draft = Order.draftFor(7L, 3L);
-        when(orders.findById(5L)).thenReturn(Optional.of(draft));
+        when(orders.findForUpdate(5L)).thenReturn(Optional.of(draft));
         when(stores.isActive(2L)).thenReturn(true);
 
         var answer = service.choosePickUpStore(5L, 2L, client(7L));
 
         assertThat(answer.pickUpStoreId()).isEqualTo(2L);
         assertThat(draft.getPickUpStoreId()).isEqualTo(2L);
+        // Locked, so it cannot slip in while the order is placed (ROL-29 review).
+        verify(orders, never()).findById(any());
     }
 
     // ROL-28, second criterion: no store chosen is refused.
     @Test
     void refusesToKeepNoStore() {
         var draft = Order.draftFor(7L, 3L);
-        when(orders.findById(5L)).thenReturn(Optional.of(draft));
+        when(orders.findForUpdate(5L)).thenReturn(Optional.of(draft));
 
         assertThatThrownBy(() -> service.choosePickUpStore(5L, null, client(7L)))
                 .isInstanceOf(PickUpStoreRequiredException.class);
@@ -149,7 +154,7 @@ class OrderServiceTests {
     @Test
     void refusesAStoreThatIsNotAnActiveFranchiseStore() {
         var draft = Order.draftFor(7L, 3L);
-        when(orders.findById(5L)).thenReturn(Optional.of(draft));
+        when(orders.findForUpdate(5L)).thenReturn(Optional.of(draft));
         when(stores.isActive(99L)).thenReturn(false);
 
         assertThatThrownBy(() -> service.choosePickUpStore(5L, 99L, client(7L)))
@@ -160,7 +165,7 @@ class OrderServiceTests {
     @Test
     void refusesToChooseAStoreOnADraftOfAnotherCompany() {
         var draft = Order.draftFor(8L, 4L);
-        when(orders.findById(5L)).thenReturn(Optional.of(draft));
+        when(orders.findForUpdate(5L)).thenReturn(Optional.of(draft));
 
         assertThatThrownBy(() -> service.choosePickUpStore(5L, 2L, client(7L)))
                 .isInstanceOf(OrderNotFoundException.class);
@@ -172,7 +177,7 @@ class OrderServiceTests {
     void refusesToChooseAStoreWithoutACompany() {
         assertThatThrownBy(() -> service.choosePickUpStore(5L, 2L, client(null)))
                 .isInstanceOf(NoCompanyException.class);
-        verify(orders, never()).findById(any());
+        verify(orders, never()).findForUpdate(any());
     }
 
     // ROL-74, criterion 1: the line is added to the draft of the company, with the product's place.
@@ -180,7 +185,7 @@ class OrderServiceTests {
     void addsAnActiveProductToADraftOfItsOwnCompany() {
         var draft = Order.draftFor(7L, 3L);
         var polo = product(4L, true);
-        when(orders.findById(5L)).thenReturn(Optional.of(draft));
+        when(orders.findForUpdate(5L)).thenReturn(Optional.of(draft));
         when(orders.save(draft)).thenReturn(draft);
         when(products.findById(4L)).thenReturn(Optional.of(polo));
         when(products.findAllById(List.of(4L))).thenReturn(List.of(polo));
@@ -194,6 +199,7 @@ class OrderServiceTests {
         assertThat(line.colour()).isEqualTo("Navy");
         assertThat(line.notes()).isEqualTo("Logo 8 cm wide");
         assertThat(line.embroideryPlace()).isEqualTo("FRONT_TOP_LEFT");
+        verify(orders, never()).findById(any());
     }
 
     // ROL-74, criterion 3 (BR-13): an inactive product is refused.
@@ -201,7 +207,7 @@ class OrderServiceTests {
     void refusesAnInactiveProduct() {
         var draft = Order.draftFor(7L, 3L);
         var retired = product(4L, false);
-        when(orders.findById(5L)).thenReturn(Optional.of(draft));
+        when(orders.findForUpdate(5L)).thenReturn(Optional.of(draft));
         when(products.findById(4L)).thenReturn(Optional.of(retired));
 
         assertThatThrownBy(() -> service.addItem(5L, polo(4L), client(7L)))
@@ -212,7 +218,7 @@ class OrderServiceTests {
 
     @Test
     void refusesAProductThatDoesNotExistOrIsMissing() {
-        when(orders.findById(5L)).thenReturn(Optional.of(Order.draftFor(7L, 3L)));
+        when(orders.findForUpdate(5L)).thenReturn(Optional.of(Order.draftFor(7L, 3L)));
         when(products.findById(4L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.addItem(5L, polo(4L), client(7L)))
@@ -225,7 +231,7 @@ class OrderServiceTests {
 
     @Test
     void refusesToAddToADraftOfAnotherCompany() {
-        when(orders.findById(5L)).thenReturn(Optional.of(Order.draftFor(8L, 4L)));
+        when(orders.findForUpdate(5L)).thenReturn(Optional.of(Order.draftFor(8L, 4L)));
 
         assertThatThrownBy(() -> service.addItem(5L, polo(4L), client(7L)))
                 .isInstanceOf(OrderNotFoundException.class);
@@ -236,7 +242,7 @@ class OrderServiceTests {
     void refusesToAddWithoutACompany() {
         assertThatThrownBy(() -> service.addItem(5L, polo(4L), client(null)))
                 .isInstanceOf(NoCompanyException.class);
-        verify(orders, never()).findById(any());
+        verify(orders, never()).findForUpdate(any());
     }
 
     // ROL-74, criterion 1: the client reopens the draft of the company.
@@ -264,5 +270,59 @@ class OrderServiceTests {
     void refusesToReopenWithoutACompany() {
         assertThatThrownBy(() -> service.currentDraft(client(null))).isInstanceOf(NoCompanyException.class);
         verify(orders, never()).findFirstByClientIdAndStatusOrderByUpdatedAtDescIdDesc(any(), any());
+    }
+
+    private static Order readyDraft(Long companyId) {
+        var draft = Order.draftFor(companyId, 3L);
+        var polo = new OrderableProduct(4L, "Polo shirt", "TOPS", true, Set.of("L"), List.of("Navy"),
+                "FRONT_TOP_LEFT", "v1");
+        draft.addItem(polo, "L", "Navy", BigDecimal.ONE, null);
+        draft.choosePickUpStore(2L);
+        return draft;
+    }
+
+    // ROL-29, criteria 1 and 3: the draft is SUBMITTED with the next number and its submission date.
+    @Test
+    void placesADraftOfItsOwnCompanyWithTheNextNumber() {
+        var draft = readyDraft(7L);
+        var polo = product(4L, true);
+        when(products.findAllById(List.of(4L))).thenReturn(List.of(polo));
+        when(orders.findForUpdate(5L)).thenReturn(Optional.of(draft));
+        when(orders.saveAndFlush(draft)).thenReturn(draft);
+        when(numbers.next(any())).thenReturn("ORD-2026-037");
+
+        var answer = service.place(5L, client(7L));
+
+        assertThat(answer.status()).isEqualTo(OrderStatus.SUBMITTED);
+        assertThat(answer.orderNumber()).isEqualTo("ORD-2026-037");
+        assertThat(answer.submittedAt()).isNotNull().isEqualTo(draft.getSubmittedAt());
+        verify(numbers).next(draft.getSubmittedAt());
+    }
+
+    // ROL-29, criterion 2 (BR-01): no number is taken for a draft without items.
+    @Test
+    void refusesToPlaceAnEmptyDraftWithoutTakingANumber() {
+        var draft = Order.draftFor(7L, 3L);
+        draft.choosePickUpStore(2L);
+        when(orders.findForUpdate(5L)).thenReturn(Optional.of(draft));
+
+        assertThatThrownBy(() -> service.place(5L, client(7L))).isInstanceOf(EmptyOrderException.class);
+        verify(numbers, never()).next(any());
+        verify(orders, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void refusesToPlaceADraftOfAnotherCompany() {
+        var draft = readyDraft(8L);
+        when(orders.findForUpdate(5L)).thenReturn(Optional.of(draft));
+
+        assertThatThrownBy(() -> service.place(5L, client(7L))).isInstanceOf(OrderNotFoundException.class);
+        verify(numbers, never()).next(any());
+    }
+
+    @Test
+    void refusesToPlaceWithoutACompany() {
+        assertThatThrownBy(() -> service.place(5L, client(null))).isInstanceOf(NoCompanyException.class);
+        verify(orders, never()).findForUpdate(any());
     }
 }

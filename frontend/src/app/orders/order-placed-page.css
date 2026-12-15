@@ -1,0 +1,70 @@
+/* Figma NS-S6b "Order submitted · pickup" (620:911). The font is the app's (Plus Jakarta Sans). */
+:host {
+  color: var(--text-primary);
+  display: block;
+  margin: 10px auto 60px;
+  max-width: 1520px;
+  padding: 0 40px;
+}
+
+p { margin: 0; }
+
+/* Page header (375:259). */
+.page-heading { align-items: flex-end; display: flex; gap: 24px; justify-content: space-between; margin: 22px 0 20px; }
+.heading-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+h1 { font-size: 32px; font-weight: 700; letter-spacing: -0.96px; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+.heading-text p { color: var(--text-muted); font-size: 15px; line-height: 1.55; }
+
+/* Button, Secondary (365:212). */
+.button {
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  display: inline-flex;
+  flex: none;
+  font-size: 14px;
+  font-weight: 700;
+  justify-content: center;
+  line-height: 1.2;
+  padding: 12px 24px;
+  text-decoration: none;
+}
+.button-secondary { background: var(--bg-surface); border-color: var(--border-default); color: var(--text-primary); }
+.button:focus-visible, .text-button:focus-visible, a:focus-visible { outline: 3px solid rgb(223 59 0 / 35%); outline-offset: 3px; }
+
+.content { display: flex; flex-direction: column; gap: 14px; }
+
+/* Banner, Success (372:92). */
+.banner { align-items: flex-start; background: #e3f2e7; border-radius: 16px; display: flex; gap: 12px; padding: 14px 16px; }
+.banner-icon { flex: none; }
+.banner-title { color: #1f4d36; font-size: 13px; font-weight: 600; line-height: 1.4; margin-bottom: 2px; }
+.banner-text { color: var(--text-primary); font-size: 13px; line-height: 1.45; }
+
+/* Status card (620:917). */
+.card {
+  background: var(--bg-surface);
+  border-radius: 28px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+}
+h2 { font-size: 15px; font-weight: 700; letter-spacing: -0.075px; line-height: 1.35; margin: 0; }
+
+/* Detail fields, Tile (377:315). */
+.fields { display: flex; gap: 12px; margin: 0; }
+.field { display: flex; flex: 1 1 0; flex-direction: column; gap: 4px; min-width: 0; padding: 16px 18px; }
+.field dt { color: var(--text-muted); font-size: 12px; font-weight: 500; line-height: 1.4; }
+.field dd { font-size: 15px; font-weight: 700; letter-spacing: -0.075px; line-height: 1.35; margin: 0; overflow-wrap: anywhere; }
+
+.status-message { padding: 28px 8px; }
+.error-message { color: var(--text-danger); }
+.text-button { background: none; border: 0; color: #a72c00; cursor: pointer; font: inherit; font-weight: 700; padding: 4px; }
+
+@media (max-width: 760px) {
+  :host { margin-top: 8px; padding: 0 16px; }
+  .page-heading { align-items: flex-start; flex-direction: column; gap: 18px; }
+  .fields { flex-direction: column; gap: 0; }
+  .field { padding: 12px 0; }
+}
