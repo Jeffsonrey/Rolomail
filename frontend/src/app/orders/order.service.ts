@@ -30,16 +30,24 @@ export interface OrderItem {
   embroideryPlace: string;
 }
 
-/** An order as the Business Client sees it (ROL-26), with the lines of its needs sheet (ROL-74). */
+/** Where an order is (UC-17). A placed order is SUBMITTED and can no longer be changed (ROL-29). */
+export type OrderStatus = 'DRAFT' | 'SUBMITTED' | 'REVIEWED' | 'APPROVED' | 'IN_PRODUCTION' | 'READY';
+
+/**
+ * An order as the Business Client sees it (ROL-26), with the lines of its needs sheet (ROL-74). The order number
+ * (ORD-2026-037, BR-17) and the submission date are set once it is placed (ROL-29).
+ */
 export interface Order {
   id: number;
-  status: 'DRAFT';
+  status: OrderStatus;
+  orderNumber: string | null;
   companyId: number;
   pickUpStoreId: number | null;
   itemCount: number;
   items: OrderItem[];
   createdAt: string;
   updatedAt: string;
+  submittedAt: string | null;
 }
 
 /** What the client sends to add a product (ROL-74). There is no embroidery place: the server takes the product's. */
@@ -88,5 +96,13 @@ export class OrderService {
   /** The server refuses no store (store_required) and a store that is not one of the six (store_not_found). */
   choosePickUpStore(orderId: number, storeId: number | null): Observable<Order> {
     return this.http.put<Order>(`/api/orders/${orderId}/pick-up-store`, { storeId });
+  }
+
+  /**
+   * Places the draft (ROL-29): it becomes SUBMITTED with its order number. The server refuses a draft without items
+   * (order_empty), without a store (store_required) or placed already (order_already_placed, with its number).
+   */
+  placeOrder(orderId: number): Observable<Order> {
+    return this.http.post<Order>(`/api/orders/${orderId}/place`, null);
   }
 }
