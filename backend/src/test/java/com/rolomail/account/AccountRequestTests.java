@@ -44,6 +44,23 @@ class AccountRequestTests {
     }
 
     @Test
+    void rejectsAnEmailClaimedWhileGeocoding() throws Exception {
+        // Simulate a competing submission between the early check and the atomic insert.
+        when(geocoding.lookupAddress("123 Main")).thenAnswer(invocation -> {
+            jdbc.update("""
+                    INSERT INTO account_request (company_name, contact_name, email, phone, address)
+                    VALUES ('Other', 'Jane', 'GUEST@example.ca', '4505550123', '456 Main')
+                    """);
+            return Optional.empty();
+        });
+
+        submit(BODY, 409).andExpect(jsonPath("$.code").value("duplicate_email"));
+        assertThat(jdbc.queryForList("""
+                SELECT company_name FROM account_request WHERE lower(email) = 'guest@example.ca'
+                """, String.class)).containsExactly("Other");
+    }
+
+    @Test
     void preservesAddressWhenLookupFailsAndRetriesOnNextEligibleSave() throws Exception {
         String address = "825 rue Saint-Laurent Ouest, local 71, Montréal, qc h1a1a1";
         var coordinates = new Coordinates(new BigDecimal("45.500000"), new BigDecimal("-73.500000"));

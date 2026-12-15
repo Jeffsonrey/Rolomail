@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -23,6 +24,42 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 class NominatimGeocodingClientTests {
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "123 Main | 123 Main, Canada",
+            "123 Main, Montréal | 123 Main, Montréal, Canada",
+            "123 Main, Montréal, h1a-1a1 | 123 Main, Montréal, H1A 1A1, Canada",
+            "123 Main, local 71, Montréal, qc H1A1A1 | 123 Main, Montréal, QC, H1A 1A1, Canada"
+    })
+    void buildsGuestQueryWithOnlyTheAddressPartsProvided(String address, String expected) {
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(request -> assertThat(URLDecoder.decode(request.getURI().getRawQuery(), StandardCharsets.UTF_8))
+                        .isEqualTo("q=" + expected + "&format=jsonv2&limit=1"))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+
+        assertThat(geocoder(builder).lookupAddress(address)).isEmpty();
+        server.verify();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "null", "[null]", "[{}]", "[{\"lat\":\"45\"}]",
+            "[{\"lat\":\"invalid\",\"lon\":\"-73\"}]",
+            "[{\"lat\":\"-91\",\"lon\":\"-73\"}]", "[{\"lat\":\"45\",\"lon\":\"181\"}]"})
+    void unusableProviderResultsAllowRetry(String response) {
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo(containsString("/search?")))
+                .andRespond(withSuccess(response, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(containsString("/search?")))
+                .andRespond(withSuccess("[{\"lat\":\"45.5\",\"lon\":\"-73.5\"}]", MediaType.APPLICATION_JSON));
+        var client = geocoder(builder);
+
+        assertThat(client.lookupAddress("123 Main")).isEmpty();
+        assertThat(client.lookupAddress("123 Main")).isPresent();
+        server.verify();
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {", local 71", ", suite 71", ", bureau 71", ", app. 71", " local 71",

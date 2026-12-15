@@ -29,6 +29,47 @@ describe('RequestAccountPage', () => {
 
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
+  it('focuses the missing field and prevents submission if a control is disabled', () => {
+    const { page, submit, http } = setup();
+    page.querySelector<HTMLInputElement>('#address')!.disabled = true;
+    submit({ ...valid, contactName: ' ' });
+    http.expectNone(url);
+    expect(document.activeElement).toBe(page.querySelector('#contactName'));
+    expect(page.querySelector('#address-error')?.textContent).toContain('Address is required.');
+  });
+
+  it('keeps the duplicate warning until the email changes', () => {
+    const { page, fixture, submit, http } = setup();
+    submit(valid);
+    http.expectOne(url).flush({}, { status: 409, statusText: 'Conflict' });
+    page.querySelector('#phone')!.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(page.querySelector('#email-error')?.textContent).toContain('This email is already used.');
+    page.querySelector('#email')!.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(page.querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('clears a transient failure after editing and accepts a successful empty response', () => {
+    const { page, fixture, submit, http } = setup();
+    submit(valid);
+    http.expectOne(url).error(new ProgressEvent('error'));
+    fixture.detectChanges();
+    expect(page.querySelector('[role=alert]')?.textContent).toContain('Please try again later.');
+    const phone = page.querySelector<HTMLInputElement>('#phone')!;
+    phone.value = '(450) 555-1234';
+    phone.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(page.querySelector('[role=alert]')).toBeNull();
+    submit({});
+    const retry = http.expectOne(url);
+    expect(retry.request.body.phone).toBe(phone.value);
+    retry.flush(null, { status: 201, statusText: 'Created' });
+    fixture.detectChanges();
+    expect(page.querySelector('h1')?.textContent).toBe('Request sent');
+    expect(page.querySelector('.warning')).toBeNull();
+  });
+
   it('shows required messages under all five fields and rejects invalid formats', () => {
     const { page, submit } = setup();
     submit({ companyName: '  ' });
