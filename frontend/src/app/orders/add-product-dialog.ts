@@ -62,7 +62,11 @@ export class AddProductDialog implements AfterViewInit {
     }
   }
 
+  /** Cancel and Escape wait for a save in progress, so a product is never added after the window is gone. */
   protected close(): void {
+    if (this.saving()) {
+      return;
+    }
     const dialog = this.dialog().nativeElement;
     if (typeof dialog.close === 'function' && dialog.open) {
       dialog.close();

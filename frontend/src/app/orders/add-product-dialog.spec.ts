@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { Product } from '../products/product.service';
 import { AddProductDialog } from './add-product-dialog';
 import { Order, OrderService } from './order.service';
@@ -206,5 +206,25 @@ describe('AddProductDialog', () => {
     dialog.element.querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true }));
     expect(dialog.closed()).toBe(2);
     expect(addItem).not.toHaveBeenCalled();
+  });
+
+  it('stays open on Cancel or Escape while the product is being saved', () => {
+    const answer = new Subject<Order>();
+    addItem.mockReturnValue(answer);
+    const dialog = render();
+    dialog.choose('item-size', 'L');
+    dialog.choose('item-colour', 'Navy');
+    dialog.submit();
+
+    const cancel = dialog.element.querySelector<HTMLButtonElement>('.button-secondary')!;
+    expect(cancel.disabled).toBe(true);
+    dialog.element.querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true }));
+    expect(dialog.closed()).toBe(0);
+    expect(dialog.element.querySelector('dialog')!.open).toBe(true);
+
+    answer.next(draft);
+    dialog.refresh();
+    expect(dialog.added).toEqual([draft]);
+    expect(dialog.closed()).toBe(1);
   });
 });
