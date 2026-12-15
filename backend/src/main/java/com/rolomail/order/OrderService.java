@@ -1,6 +1,7 @@
 package com.rolomail.order;
 
 import com.rolomail.account.SignedInAccount;
+import com.rolomail.client.ClientRepository;
 import com.rolomail.product.ProductRepository;
 import com.rolomail.store.StoreService;
 import java.util.Map;
@@ -19,17 +20,30 @@ public class OrderService {
     private final OrderRepository orders;
     private final StoreService stores;
     private final ProductRepository products;
+    private final ClientRepository clients;
 
-    public OrderService(OrderRepository orders, StoreService stores, ProductRepository products) {
+    public OrderService(OrderRepository orders, StoreService stores, ProductRepository products,
+            ClientRepository clients) {
         this.orders = orders;
         this.stores = stores;
         this.products = products;
+        this.clients = clients;
     }
 
+    /**
+     * Starts the company's draft, or gives back the one it already has, so a company keeps a single needs sheet
+     * (ROL-74). The company row is locked first: when two colleagues add their first product at the same time, the
+     * second waits for the first draft, finds it and gets the same one.
+     */
     @Transactional
     public OrderResponse createDraft(SignedInAccount account) {
-        var draft = Order.draftFor(account.clientId(), account.id());
-        return response(orders.save(draft));
+        if (!account.hasCompany()) {
+            throw new NoCompanyException();
+        }
+        clients.findForUpdate(account.clientId());
+        var draft = orders.findFirstByClientIdAndStatusOrderByUpdatedAtDescIdDesc(account.clientId(), OrderStatus.DRAFT)
+                .orElseGet(() -> orders.save(Order.draftFor(account.clientId(), account.id())));
+        return response(draft);
     }
 
     @Transactional(readOnly = true)

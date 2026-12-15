@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.rolomail.account.Role;
 import com.rolomail.account.SignedInAccount;
+import com.rolomail.client.ClientRepository;
 import com.rolomail.product.Product;
 import com.rolomail.product.ProductRepository;
 import com.rolomail.store.StoreService;
@@ -31,7 +32,8 @@ class OrderServiceTests {
     private final OrderRepository orders = mock(OrderRepository.class);
     private final StoreService stores = mock(StoreService.class);
     private final ProductRepository products = mock(ProductRepository.class);
-    private final OrderService service = new OrderService(orders, stores, products);
+    private final ClientRepository clients = mock(ClientRepository.class);
+    private final OrderService service = new OrderService(orders, stores, products, clients);
 
     private static Product product(Long id, boolean active) {
         var product = mock(Product.class);
@@ -69,11 +71,26 @@ class OrderServiceTests {
         assertThat(draft.companyId()).isEqualTo(7L);
         assertThat(draft.itemCount()).isZero();
         assertThat(draft.createdAt()).isEqualTo(draft.updatedAt());
+        verify(clients).findForUpdate(7L);
+    }
+
+    @Test
+    void givesBackTheDraftTheCompanyAlreadyHas() {
+        var existing = Order.draftFor(7L, 4L);
+        when(orders.findFirstByClientIdAndStatusOrderByUpdatedAtDescIdDesc(7L, OrderStatus.DRAFT))
+                .thenReturn(Optional.of(existing));
+
+        var draft = service.createDraft(client(7L));
+
+        assertThat(draft.companyId()).isEqualTo(7L);
+        verify(clients).findForUpdate(7L);
+        verify(orders, never()).save(any());
     }
 
     @Test
     void refusesADraftWithoutACompany() {
         assertThatThrownBy(() -> service.createDraft(client(null))).isInstanceOf(NoCompanyException.class);
+        verify(clients, never()).findForUpdate(any());
         verify(orders, never()).save(any());
     }
 

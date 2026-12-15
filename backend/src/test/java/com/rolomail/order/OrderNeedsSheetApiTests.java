@@ -15,6 +15,9 @@ import com.rolomail.account.TestTokens;
 import com.rolomail.client.Client;
 import com.rolomail.client.ClientRepository;
 import com.rolomail.client.ContactInformation;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -231,6 +234,38 @@ class OrderNeedsSheetApiTests {
         assertThat(itemCount(id)).isZero();
     }
 
+    // A company keeps a single draft: a colleague starting one gets the draft the company already has.
+    @Test
+    void aColleagueStartingADraftGetsTheSameOne() throws Exception {
+        var id = createDraft("julie@abc.test");
+
+        assertThat(createDraft("luc@abc.test")).isEqualTo(id);
+        assertThat(createDraft("nora@xyz.test")).isNotEqualTo(id);
+        assertThat(drafts(abc.getId())).isEqualTo(1);
+    }
+
+    // Two colleagues adding their first product at the same time still share one draft.
+    @Test
+    void twoColleaguesStartingADraftAtTheSameTimeShareIt() throws Exception {
+        var start = new CountDownLatch(1);
+        Callable<Long> julie = () -> {
+            start.await();
+            return createDraft("julie@abc.test");
+        };
+        Callable<Long> luc = () -> {
+            start.await();
+            return createDraft("luc@abc.test");
+        };
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var first = pool.submit(julie);
+            var second = pool.submit(luc);
+            start.countDown();
+
+            assertThat(first.get()).isEqualTo(second.get());
+        }
+        assertThat(drafts(abc.getId())).isEqualTo(1);
+    }
+
     @Test
     void otherRolesAndAnonymousCallsAreRefused() throws Exception {
         var id = createDraft("julie@abc.test");
@@ -243,6 +278,11 @@ class OrderNeedsSheetApiTests {
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/orders/drafts/current")).andExpect(status().isUnauthorized());
         assertThat(itemCount(id)).isZero();
+    }
+
+    private int drafts(long companyId) {
+        return jdbc.queryForObject("SELECT count(*) FROM customer_order WHERE client_id = ? AND status = 'DRAFT'",
+                Integer.class, companyId);
     }
 
     private int itemCount(long orderId) {
