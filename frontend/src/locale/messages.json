@@ -476,6 +476,7 @@
     "orders.loadOrderError": "Could not load your order.",
     "orders.placedTitle": "Order {$INTERPOLATION} placed",
     "orders.placedDescription": "Your needs sheet is now order {$INTERPOLATION}.",
+    "orders.placedTitleNoNumber": "Order placed",
     "orders.startAnotherOrder": "Start another order",
     "orders.submittedTitle": "Order submitted",
     "orders.submittedText": "{$INTERPOLATION} is Submitted and can no longer be changed. A sales representative will review it and send you an estimate.",

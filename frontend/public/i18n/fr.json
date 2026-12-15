@@ -476,6 +476,7 @@
     "orders.loadOrderError": "Impossible de charger votre commande.",
     "orders.placedTitle": "Commande {$INTERPOLATION} passée",
     "orders.placedDescription": "Votre fiche de besoins est maintenant la commande {$INTERPOLATION}.",
+    "orders.placedTitleNoNumber": "Commande passée",
     "orders.startAnotherOrder": "Commencer une autre commande",
     "orders.submittedTitle": "Commande soumise",
     "orders.submittedText": "{$INTERPOLATION} est Soumise et ne peut plus être modifiée. Un représentant des ventes la vérifiera et vous enverra une estimation.",

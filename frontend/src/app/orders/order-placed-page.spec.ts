@@ -113,6 +113,26 @@ describe('OrderPlacedPage', () => {
     expect(element.querySelector('a')?.getAttribute('href')).toBe('/orders/12/pickup');
   });
 
+  it('treats an order past Submitted without a number as placed, so pickup and confirmation never loop', () => {
+    find.mockReturnValue(of({ ...placed, status: 'REVIEWED', orderNumber: null, submittedAt: null }));
+    const { element } = render();
+
+    expect(element.querySelector('h1')?.textContent?.trim()).toBe('Order placed');
+    expect(element.textContent).not.toContain('Your order is not placed yet.');
+    expect(element.querySelector('a[href="/orders/12/pickup"]')).toBeNull();
+    expect(element.querySelector('[data-testid="order-placed"]')).toBeNull();
+    expect(element.querySelector('[aria-current="step"]')?.textContent?.trim()).toBe('Reviewed');
+    expect(element.querySelector('[data-testid="placed-store"]')?.textContent).toBe('L’Équipeur Longueuil');
+  });
+
+  it('shows the step of an order further along', () => {
+    find.mockReturnValue(of({ ...placed, status: 'IN_PRODUCTION' }));
+    const { element } = render();
+
+    expect(element.querySelector('h1')?.textContent).toContain('Order ORD-2026-037 placed');
+    expect(element.querySelector('[aria-current="step"]')?.textContent?.trim()).toBe('In production');
+  });
+
   it('says when the order does not exist or belongs to another company', () => {
     find.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
     const { element } = render();

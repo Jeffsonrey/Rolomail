@@ -11,24 +11,30 @@
   @if (placed()) {
     <section class="page-heading">
       <div class="heading-text">
-        <h1 data-testid="placed-title" i18n="@@orders.placedTitle">Order {{ order.orderNumber }} placed</h1>
-        <p i18n="@@orders.placedDescription">Your needs sheet is now order {{ order.orderNumber }}.</p>
+        @if (order.orderNumber) {
+          <h1 data-testid="placed-title" i18n="@@orders.placedTitle">Order {{ order.orderNumber }} placed</h1>
+          <p i18n="@@orders.placedDescription">Your needs sheet is now order {{ order.orderNumber }}.</p>
+        } @else {
+          <h1 data-testid="placed-title" i18n="@@orders.placedTitleNoNumber">Order placed</h1>
+        }
       </div>
       <a class="button button-secondary" routerLink="/orders/new" i18n="@@orders.startAnotherOrder">Start another order</a>
     </section>
 
     <div class="content">
-      <div class="banner" role="status" data-testid="order-placed">
-        <img class="banner-icon" src="/icons/check-circle.svg" width="20" height="20" alt="" />
-        <div>
-          <p class="banner-title" i18n="@@orders.submittedTitle">Order submitted</p>
-          <p class="banner-text" i18n="@@orders.submittedText">{{ order.orderNumber }} is Submitted and can no longer be changed. A sales representative will review it and send you an estimate.</p>
+      @if (order.status === 'SUBMITTED') {
+        <div class="banner" role="status" data-testid="order-placed">
+          <img class="banner-icon" src="/icons/check-circle.svg" width="20" height="20" alt="" />
+          <div>
+            <p class="banner-title" i18n="@@orders.submittedTitle">Order submitted</p>
+            <p class="banner-text" i18n="@@orders.submittedText">{{ order.orderNumber }} is Submitted and can no longer be changed. A sales representative will review it and send you an estimate.</p>
+          </div>
         </div>
-      </div>
+      }
 
       <section class="card" aria-labelledby="order-status-title">
         <h2 id="order-status-title" i18n="@@orders.statusTitle">Status</h2>
-        <app-order-tracker current="submitted" />
+        <app-order-tracker [current]="step()" />
         <dl class="fields">
           <div class="field">
             <dt i18n="@@orders.itemsLabel">Items</dt>

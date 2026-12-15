@@ -2,8 +2,16 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
-import { Order, OrderService, Store } from './order.service';
-import { OrderTracker } from './order-tracker';
+import { Order, OrderService, OrderStatus, Store } from './order.service';
+import { OrderTracker, TrackerStep } from './order-tracker';
+
+const TRACKER_STEPS: Partial<Record<OrderStatus, TrackerStep>> = {
+  SUBMITTED: 'submitted',
+  REVIEWED: 'reviewed',
+  APPROVED: 'approved',
+  IN_PRODUCTION: 'inProduction',
+  READY: 'ready',
+};
 
 /**
  * The confirmation once the order is placed (ROL-29, Figma NS-S6b): its order number (BR-17), that it is Submitted
@@ -26,8 +34,16 @@ export class OrderPlacedPage implements OnInit {
   protected readonly store = signal<Store | null>(null);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<'not_found' | 'failed' | null>(null);
-  /** A draft has no number yet: the client is sent back to the pick-up step. */
-  protected readonly placed = computed(() => !!this.order()?.orderNumber);
+  /**
+   * Any order past DRAFT is placed, even one without a number (placed before ROL-29). The same rule as the pick-up
+   * step, so the two pages never send the client back and forth (ROL-29 review).
+   */
+  protected readonly placed = computed(() => {
+    const order = this.order();
+    return !!order && order.status !== 'DRAFT';
+  });
+  /** The step the tracker shows for the order's status. */
+  protected readonly step = computed(() => TRACKER_STEPS[this.order()?.status ?? 'SUBMITTED'] ?? 'submitted');
 
   ngOnInit(): void {
     this.load();
