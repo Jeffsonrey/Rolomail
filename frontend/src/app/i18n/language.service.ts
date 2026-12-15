@@ -28,4 +28,17 @@ export class LanguageService {
     this.window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
     this.reload();
   }
+
+  /** Applies a signed-in account preference once the account is known, overriding the browser choice. */
+  applyAccountLanguage(preferred: 'EN' | 'FR' | null | undefined): void {
+    if (!preferred) {
+      return;
+    }
+    const language: Language = preferred === 'FR' ? 'fr' : 'en';
+    if (language === this.current) {
+      return;
+    }
+    this.window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+    this.reload();
+  }
 }
