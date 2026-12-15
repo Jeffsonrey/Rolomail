@@ -204,7 +204,7 @@ class EmbroideryJobTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"DRAFT", "REVIEWED", "READY"})
+    @ValueSource(strings = {"DRAFT", "SUBMITTED", "REVIEWED", "READY"})
     void ineligibleOrderCannotBeStartedOrCompleted(String state, @Autowired JdbcTemplate jdbc) throws Exception {
         long order = jdbc.queryForObject("""
                 SELECT order_id FROM order_item i JOIN embroidery_job j ON j.order_item_id = i.id WHERE j.id = 1044

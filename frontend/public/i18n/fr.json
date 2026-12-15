@@ -466,7 +466,7 @@
     "orders.chooseStoreField": "Choisissez un magasin.",
     "orders.summaryTitle": "Résumé",
     "orders.afterPlacing": "Après la commande",
-    "orders.afterPlacingText": "Un représentant des ventes la vérifie et vous envoie une estimation. Vous recevez un courriel de confirmation.",
+    "orders.afterPlacingText": "Un représentant des ventes la vérifie et vous envoie une estimation.",
     "page.title.orderPlaced": "Commande passée",
     "orders.orderEmpty": "Votre fiche de besoins est vide. Ajoutez au moins un produit avant de passer la commande.",
     "orders.alreadyPlacedAs": "Cette commande est déjà passée sous le numéro {$INTERPOLATION}. Elle ne peut plus être modifiée.",

@@ -466,7 +466,7 @@
     "orders.chooseStoreField": "Choose a store.",
     "orders.summaryTitle": "Summary",
     "orders.afterPlacing": "After you place it",
-    "orders.afterPlacingText": "A sales representative reviews it and sends you an estimate. You get a confirmation email.",
+    "orders.afterPlacingText": "A sales representative reviews it and sends you an estimate.",
     "page.title.orderPlaced": "Order placed",
     "orders.orderEmpty": "Your needs sheet is empty. Add at least one product before you place the order.",
     "orders.alreadyPlacedAs": "This order is already placed as {$INTERPOLATION}. It can no longer be changed.",
