@@ -73,7 +73,11 @@ const answers: [RegExp, unknown][] = [
   [/^\/api\/clients\/\d+\/users$/, [{ name: 'Julie Tremblay', email: 'client@rolomail.test' }]],
   [/^\/api\/clients$/, [client, { ...client, id: 2, companyName: 'Police de Brossard' }]],
   [/^\/api\/clients\/\d+$/, client],
-  [/^\/api\/clients\/me\/contact$/, client],
+  [/^\/api\/clients\/me\/contact$/, {
+    id: client.id, version: '0:0', companyName: client.companyName, contactName: client.contactName,
+    email: client.email, phoneNumber: client.phoneNumber, street: client.street, city: client.city,
+    province: client.province, postalCode: client.postalCode, geocodingWarning: false,
+  }],
   [/^\/api\/accounts\/companies$/, [{ id: 1, name: 'Construction Rive-Sud' }]],
   [/^\/api\/accounts$/, [account, { ...account, id: 2, name: 'Julie Tremblay', email: 'client@rolomail.test', role: 'BUSINESS_CLIENT', clientId: 1 }]],
   [/^\/api\/accounts\/\d+$/, account],

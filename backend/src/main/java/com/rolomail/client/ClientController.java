@@ -39,13 +39,13 @@ public class ClientController {
 
     @GetMapping("/me/contact")
     @PreAuthorize("hasRole('BUSINESS_CLIENT')")
-    public ClientResponse ownContact(@AuthenticationPrincipal SignedInAccount account) {
+    public CompanyContactResponse ownContact(@AuthenticationPrincipal SignedInAccount account) {
         return clientService.getOwnContact(account);
     }
 
     @PutMapping("/me/contact")
     @PreAuthorize("hasRole('BUSINESS_CLIENT')")
-    public ClientResponse updateOwnContact(@AuthenticationPrincipal SignedInAccount account,
+    public CompanyContactResponse updateOwnContact(@AuthenticationPrincipal SignedInAccount account,
                                           @Valid @RequestBody CompanyContactRequest request) {
         return clientService.updateOwnContact(account, request);
     }

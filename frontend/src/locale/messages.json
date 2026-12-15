@@ -1,6 +1,9 @@
 {
   "locale": "en",
   "translations": {
+    "company.geocodingWarning": "Your company information was saved, but we could not find coordinates for this address.",
+    "company.conflict": "Your company or its contact information changed while this form was open. Reload the latest information before saving again.",
+    "company.reload": "Reload company information",
     "company.title": "Company information",
     "company.loading": "Loading company information…",
     "company.saved": "Company information saved successfully.",

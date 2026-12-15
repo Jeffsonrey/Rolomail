@@ -1,6 +1,9 @@
 {
   "locale": "fr",
   "translations": {
+    "company.geocodingWarning": "Les renseignements de votre entreprise ont été enregistrés, mais nous n’avons pas pu trouver les coordonnées de cette adresse.",
+    "company.conflict": "Votre entreprise ou ses coordonnées ont changé pendant que ce formulaire était ouvert. Rechargez les renseignements à jour avant de les enregistrer de nouveau.",
+    "company.reload": "Recharger les renseignements de l’entreprise",
     "company.title": "Renseignements de l’entreprise",
     "company.contactDetails": "Coordonnées de l’entreprise",
     "company.loading": "Chargement des renseignements de l’entreprise…",

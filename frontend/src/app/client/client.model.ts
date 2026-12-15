@@ -48,4 +48,14 @@ export interface ClientApiError {
 }
 
 export type CompanyContactRequest = Pick<Client,
-  'contactName' | 'email' | 'phoneNumber' | 'street' | 'city' | 'province' | 'postalCode'>;
+  'contactName' | 'email' | 'phoneNumber' | 'street' | 'city' | 'province' | 'postalCode'> & {
+  expectedCompanyId: number;
+  expectedVersion: string;
+};
+
+export type CompanyContact = Omit<CompanyContactRequest, 'expectedCompanyId' | 'expectedVersion'> & {
+  id: number;
+  version: string;
+  companyName: string;
+  geocodingWarning: boolean;
+};

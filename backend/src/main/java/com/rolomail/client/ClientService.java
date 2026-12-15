@@ -47,28 +47,35 @@ public class ClientService {
     }
 
     @Transactional(readOnly = true)
-    public ClientResponse getOwnContact(SignedInAccount account) {
-        return get(ownCompanyId(account));
+    public CompanyContactResponse getOwnContact(SignedInAccount account) {
+        return CompanyContactResponse.from(findClient(ownCompanyId(account)));
     }
 
-    public ClientResponse updateOwnContact(SignedInAccount account, CompanyContactRequest request) {
+    public CompanyContactResponse updateOwnContact(SignedInAccount account, CompanyContactRequest request) {
         Long id = ownCompanyId(account);
-        findClient(id);
+        if (!id.equals(request.expectedCompanyId())) throw new CompanyContactConflictException();
+        Client previous = findClient(id);
+        checkContactVersion(previous, request);
         ContactInformation requested = contactInformation(request.email(), request.phoneNumber(), request.street(),
                 request.city(), request.province(), request.postalCode());
         ensureEmailIsUnique(requested.getEmail(), id);
-        // UC-05 refreshes coordinates on save, including a retry after an earlier lookup failure.
-        // The remote lookup runs before taking the database lock, as in the sales update flow.
-        geocode(requested);
+        prepareCoordinates(previous.getContactInformation(), requested);
         return transaction.execute(status -> {
             Client client = repository.findForUpdate(id).orElseThrow(() -> new ClientNotFoundException(id));
+            checkContactVersion(client, request);
             ContactInformation current = client.getContactInformation();
             setAddress(current, requested, requested.getLatitude(), requested.getLongitude());
             current.updateEmailAndPhone(requested.getEmail(), requested.getPhoneNumber());
             client.update(client.getCompanyName(), clean(request.contactName()), client.getDescription(),
                     client.getApprovedCredit(), current);
-            return save(client);
+            return CompanyContactResponse.from(persist(client));
         });
+    }
+
+    private void checkContactVersion(Client client, CompanyContactRequest request) {
+        if (!Objects.equals(client.getContactVersion(), request.expectedVersion())) {
+            throw new CompanyContactConflictException();
+        }
     }
 
     private Long ownCompanyId(SignedInAccount account) {
@@ -98,11 +105,7 @@ public class ClientService {
         ContactInformation previous = findClient(id).getContactInformation();
         ContactInformation requested = contactInformation(request);
         ensureEmailIsUnique(requested.getEmail(), id);
-        if (sameAddress(previous, requested) && hasCoordinates(previous)) {
-            setAddress(requested, requested, previous.getLatitude(), previous.getLongitude());
-        } else {
-            geocode(requested);
-        }
+        prepareCoordinates(previous, requested);
 
         return transaction.execute(status -> {
             Client client = repository.findForUpdate(id).orElseThrow(() -> new ClientNotFoundException(id));
@@ -121,9 +124,13 @@ public class ClientService {
     }
 
     private ClientResponse save(Client client) {
+        Client saved = persist(client);
+        return ClientResponse.from(saved, saved.getContactInformation().getLatitude() == null);
+    }
+
+    private Client persist(Client client) {
         try {
-            Client saved = repository.saveAndFlush(client);
-            return ClientResponse.from(saved, saved.getContactInformation().getLatitude() == null);
+            return repository.saveAndFlush(client);
         } catch (DataIntegrityViolationException exception) {
             if (isEmailConstraint(exception)) {
                 throw new DuplicateClientEmailException();
@@ -154,6 +161,15 @@ public class ClientService {
 
     private boolean hasCoordinates(ContactInformation contact) {
         return contact.getLatitude() != null && contact.getLongitude() != null;
+    }
+
+    private void prepareCoordinates(ContactInformation previous, ContactInformation requested) {
+        if (sameAddress(previous, requested) && hasCoordinates(previous)) {
+            setAddress(requested, requested, previous.getLatitude(), previous.getLongitude());
+        } else {
+            // Remote lookup before the transaction; the locked version check rejects intervening edits.
+            geocode(requested);
+        }
     }
 
     private void geocode(ContactInformation contact) {

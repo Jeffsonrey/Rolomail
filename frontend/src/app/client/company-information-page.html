@@ -11,10 +11,14 @@
   <button class="button secondary" type="button" (click)="load()" i18n="@@userMenu.tryAgain">Try again</button>
 } @else {
   @if (saved()) { <p class="notice success" role="status" i18n="@@company.saved">Company information saved successfully.</p> }
-  @if (warning()) { <p class="notice warning" role="status" i18n="@@clients.geocodingWarning">The client was saved, but we could not find coordinates for this address.</p> }
+  @if (warning()) { <p class="notice warning" role="status" i18n="@@company.geocodingWarning">Your company information was saved, but we could not find coordinates for this address.</p> }
+  @if (conflict()) {
+    <p class="notice error" role="alert" i18n="@@company.conflict">Your company or its contact information changed while this form was open. Reload the latest information before saving again.</p>
+    <button class="button secondary" type="button" (click)="load()" i18n="@@company.reload">Reload company information</button>
+  }
   @if (saveError()) { <p class="notice error" role="alert">{{ saveError() }}</p> }
   <form class="panel client-form" [formGroup]="form" (ngSubmit)="save()" novalidate>
-    <fieldset [disabled]="saving()">
+    <fieldset [disabled]="saving() || conflict()">
       <legend i18n="@@company.contactDetails">Company contact details</legend>
       <div class="form-grid">
         @for (field of fields; track field.key) {

@@ -135,6 +135,8 @@ cd e2e && npm install && npx playwright install && npx playwright test
 
 Backend and frontend builds fail under 80% line coverage. The backend tests need Docker running (Testcontainers starts a PostgreSQL).
 
+For the company-information browser test against the real API and database, run `npx playwright test --config=playwright.company.config.ts` from `e2e/` with JDK 21 and Docker running. It starts an isolated backend on 8181, Angular on 4300, and a disposable PostgreSQL database. Only external Auth0 and geocoding services are replaced; contact GET/PUT requests reach the real backend.
+
 ### Quality reports
 
 Every CI run (pull request and push to `main`) puts the numbers in its **Summary** tab, gathered in the "Quality numbers" table, and the full reports in its **Artifacts**. They report only: a low score does not fail the run.

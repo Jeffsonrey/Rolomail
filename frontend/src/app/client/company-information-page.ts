@@ -2,10 +2,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Client, ClientApiError, CompanyContactRequest } from './client.model';
+import { ClientApiError, CompanyContact, CompanyContactRequest } from './client.model';
 import { ClientService } from './client.service';
 
-type ContactField = keyof CompanyContactRequest;
+type ContactField = Exclude<keyof CompanyContactRequest, 'expectedCompanyId' | 'expectedVersion'>;
 const textControl = (max: number) => new FormControl('', {
   nonNullable: true, validators: [Validators.required, Validators.maxLength(max), Validators.pattern(/\S/)],
 });
@@ -25,6 +25,8 @@ export class CompanyInformationPage implements OnInit {
   protected readonly warning = signal(false);
   protected readonly loadError = signal('');
   protected readonly saveError = signal('');
+  protected readonly conflict = signal(false);
+  private loadedCompany: { id: number; version: string } | null = null;
   protected readonly companyName = signal('');
   protected readonly serverErrors = signal<Record<string, string>>({});
   protected readonly provinces = ['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT'];
@@ -58,6 +60,9 @@ export class CompanyInformationPage implements OnInit {
 
   protected load(): void {
     this.loading.set(true);
+    this.conflict.set(false);
+    this.saved.set(false);
+    this.saveError.set('');
     this.loadError.set('');
     this.clients.getOwnContact().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (client) => { this.show(client); this.loading.set(false); },
@@ -70,13 +75,14 @@ export class CompanyInformationPage implements OnInit {
 
   protected save(): void {
     this.form.markAllAsTouched();
-    if (this.form.invalid || this.saving()) return;
+    if (this.form.invalid || this.saving() || this.conflict() || !this.loadedCompany) return;
     this.saving.set(true);
     this.saved.set(false);
     this.saveError.set('');
     this.serverErrors.set({});
     const values = this.form.getRawValue();
     const request: CompanyContactRequest = {
+      expectedCompanyId: this.loadedCompany.id, expectedVersion: this.loadedCompany.version,
       contactName: values.contactName.trim(), email: values.email.trim(), phoneNumber: values.phoneNumber.trim(),
       street: values.street.trim(), city: values.city.trim(), province: values.province,
       postalCode: values.postalCode.trim().toUpperCase(),
@@ -90,7 +96,9 @@ export class CompanyInformationPage implements OnInit {
       error: (error: HttpErrorResponse) => {
         this.saving.set(false);
         const api = error.error as ClientApiError | undefined;
-        if ((error.status === 400 || error.status === 409) && api?.fieldErrors && Object.keys(api.fieldErrors).length) {
+        if (error.status === 409 && api?.code === 'companyContactChanged') {
+          this.conflict.set(true);
+        } else if ((error.status === 400 || error.status === 409) && api?.fieldErrors && Object.keys(api.fieldErrors).length) {
           this.serverErrors.set(api.fieldErrors);
         } else {
           this.saveError.set(this.companyError(error) || $localize`:@@company.saveError:Company information could not be saved. Please try again.`);
@@ -112,7 +120,8 @@ export class CompanyInformationPage implements OnInit {
     return '';
   }
 
-  private show(client: Client): void {
+  private show(client: CompanyContact): void {
+    this.loadedCompany = { id: client.id, version: client.version };
     this.companyName.set(client.companyName);
     const { contactName, email, phoneNumber, street, city, province, postalCode } = client;
     this.form.reset({ contactName, email, phoneNumber, street, city, province, postalCode });

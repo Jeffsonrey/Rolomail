@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -27,6 +28,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -42,6 +44,8 @@ class CompanyContactApiTests {
     @Autowired private AppUserRepository users;
     @Autowired private ClientRepository clients;
     @Autowired private TestTokens tokens;
+    @Autowired private JdbcTemplate jdbc;
+    @Autowired private ClientService service;
     @MockitoBean private GeocodingClient geocoding;
     private Client own;
     private Client other;
@@ -82,29 +86,101 @@ class CompanyContactApiTests {
                 .andExpect(jsonPath("$.email").value("new@example.ca"))
                 .andExpect(jsonPath("$.phoneNumber").value("450-555-0200"))
                 .andExpect(jsonPath("$.postalCode").value("J4K 2V1"))
-                .andExpect(jsonPath("$.latitude").value(46.123456))
-                .andExpect(jsonPath("$.longitude").value(-72.654321))
-                .andExpect(jsonPath("$.priceLevel").value("NEGOTIATED"))
-                .andExpect(jsonPath("$.approvedCredit").value(500))
-                .andExpect(jsonPath("$.description").value("Sales notes"))
+                .andExpect(jsonPath("$.priceLevel").doesNotExist())
+                .andExpect(jsonPath("$.approvedCredit").doesNotExist())
+                .andExpect(jsonPath("$.description").doesNotExist())
                 .andExpect(jsonPath("$.geocodingWarning").value(false));
         as("colleague@example.ca", get("/api/clients/me/contact"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.street").value("300 Main Street, Unit 4"));
         assertThat(clients.findById(other.getId()).orElseThrow().getContactName()).isEqualTo("Original Contact");
+        Client saved = clients.findById(own.getId()).orElseThrow();
+        assertThat(saved.getContactInformation().getLatitude()).isEqualByComparingTo("46.123456");
+        assertThat(saved.getContactInformation().getLongitude()).isEqualByComparingTo("-72.654321");
+        assertThat(saved.getPriceLevel()).isEqualTo(PriceLevel.NEGOTIATED);
+        assertThat(saved.getApprovedCredit()).isEqualByComparingTo("500");
+        assertThat(saved.getDescription()).isEqualTo("Sales notes");
         verify(geocoding).findCoordinates(any());
     }
 
     @Test
     void failedLookupClearsStaleCoordinatesAndSavingTheSameAddressRetries() throws Exception {
         as("client@example.ca", put("/api/clients/me/contact").content(contact()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.geocodingWarning").value(true))
-                .andExpect(jsonPath("$.latitude").isEmpty()).andExpect(jsonPath("$.longitude").isEmpty());
+                .andExpect(status().isOk()).andExpect(jsonPath("$.geocodingWarning").value(true));
+        assertThat(clients.findById(own.getId()).orElseThrow().getContactInformation().getLatitude()).isNull();
         reset(geocoding);
         when(geocoding.findCoordinates(any())).thenReturn(Optional.of(
                 new Coordinates(new BigDecimal("45.500000"), new BigDecimal("-73.500000"))));
         as("client@example.ca", put("/api/clients/me/contact").content(contact()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.geocodingWarning").value(false));
         verify(geocoding).findCoordinates(any());
+    }
+
+    @Test
+    void readDoesNotExposeStaffFields() throws Exception {
+        as("client@example.ca", get("/api/clients/me/contact"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value("0:0"))
+                .andExpect(jsonPath("$.description").doesNotExist())
+                .andExpect(jsonPath("$.approvedCredit").doesNotExist())
+                .andExpect(jsonPath("$.priceLevel").doesNotExist())
+                .andExpect(jsonPath("$.latitude").doesNotExist());
+    }
+
+    @Test
+    void phoneOnlyEditKeepsGoodCoordinatesWithoutGeocoding() throws Exception {
+        as("client@example.ca", put("/api/clients/me/contact")
+                .content(contact().replace("300 Main Street, Unit 4", "100 Main Street")
+                        .replace(" New Contact ", "Original Contact").replace("NEW@example.ca", "own@example.ca")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.geocodingWarning").value(false));
+        verify(geocoding, never()).findCoordinates(any());
+        var address = clients.findById(own.getId()).orElseThrow().getContactInformation();
+        assertThat(address.getLatitude()).isEqualByComparingTo("45.5");
+        assertThat(address.getLongitude()).isEqualByComparingTo("-73.5");
+    }
+
+    @Test
+    void companyReassignmentRejectsTheOldFormWithoutModifyingEitherCompany() throws Exception {
+        String staleForm = contact();
+        jdbc.update("UPDATE app_user SET client_id = ? WHERE email = ?", other.getId(), "client@example.ca");
+        as("client@example.ca", put("/api/clients/me/contact").content(staleForm))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("companyContactChanged"));
+        assertThat(clients.findById(own.getId()).orElseThrow().getContactName()).isEqualTo("Original Contact");
+        assertThat(clients.findById(other.getId()).orElseThrow().getContactName()).isEqualTo("Original Contact");
+        verify(geocoding, never()).findCoordinates(any());
+    }
+
+    @Test
+    void colleagueCannotOverwriteAContactSavedAfterTheirFormWasLoaded() throws Exception {
+        String staleForm = contact();
+        as("client@example.ca", put("/api/clients/me/contact").content(staleForm)).andExpect(status().isOk());
+        as("colleague@example.ca", put("/api/clients/me/contact").content(staleForm.replace("450-555-0200", "450-555-0300")))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("companyContactChanged"));
+        assertThat(clients.findById(own.getId()).orElseThrow().getContactInformation().getPhoneNumber())
+                .isEqualTo("450-555-0200");
+    }
+
+    @Test
+    void contactOnlyStaffEditsAlsoInvalidateOpenForms() throws Exception {
+        String staleForm = contact();
+        String before = own.getContactVersion();
+        service.update(own.getId(), new ClientRequest(own.getCompanyName(), own.getContactName(), "own@example.ca",
+                "450-555-0400", "100 Main Street", "Longueuil", "QC", "J4K 2V1", "Sales notes",
+                own.getApprovedCredit(), null));
+        Client saved = clients.findById(own.getId()).orElseThrow();
+        assertThat(saved.getContactVersion()).isNotEqualTo(before);
+        // The parent row was unchanged: this revision came from ContactInformation alone.
+        assertThat(saved.getContactVersion()).startsWith("0:");
+        as("client@example.ca", put("/api/clients/me/contact").content(staleForm))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void companyAndVersionAreRequiredToSave() throws Exception {
+        String missing = contact().replaceAll("\"expectedCompanyId\":\\d+,\"expectedVersion\":\"[^\"]*\",", "");
+        as("client@example.ca", put("/api/clients/me/contact").content(missing))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.expectedCompanyId").value("required"))
+                .andExpect(jsonPath("$.fieldErrors.expectedVersion").value("required"));
     }
 
     @Test
@@ -175,8 +251,8 @@ class CompanyContactApiTests {
 
     private String contact() {
         return """
-                {"contactName":" New Contact ","email":"NEW@example.ca","phoneNumber":"450-555-0200",
+                {"expectedCompanyId":%d,"expectedVersion":"%s","contactName":" New Contact ","email":"NEW@example.ca","phoneNumber":"450-555-0200",
                  "street":"300 Main Street, Unit 4","city":"Longueuil","province":"qc","postalCode":"j4k2v1"}
-                """;
+                """.formatted(own.getId(), clients.findById(own.getId()).orElseThrow().getContactVersion());
     }
 }

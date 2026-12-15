@@ -20,8 +20,8 @@ export default class LoginPage {
   }
 
   /** Clicks "Sign in" and lets the fake Auth0 accept this account. */
-  async signInAs(account: TestAccount) {
-    await fakeAuth0(this.page, account);
+  async signInAs(account: TestAccount, accessToken?: string) {
+    await fakeAuth0(this.page, account, accessToken);
     await this.goto();
     await this.signInButton().click();
   }

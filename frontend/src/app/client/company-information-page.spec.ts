@@ -10,7 +10,7 @@ const contact = {
   contactName: 'Jordan Lee', email: 'jordan@example.ca', phoneNumber: '450-555-0123',
   street: '100 Main Street, Unit 2', city: 'Longueuil', province: 'QC', postalCode: 'J4K 2V1',
 };
-const company = { ...contact, id: 8, companyName: 'Own Company', approvedCredit: 100, priceLevel: 'NEGOTIATED', geocodingWarning: false };
+const company = { ...contact, id: 8, version: '0:0', companyName: 'Own Company', geocodingWarning: false };
 
 describe('CompanyInformationPage', () => {
   let http: HttpTestingController;
@@ -51,13 +51,14 @@ describe('CompanyInformationPage', () => {
     submit(harness);
     const request = http.expectOne('/api/clients/me/contact');
     expect(request.request.method).toBe('PUT');
-    expect(request.request.body).toEqual({ ...contact, street: '200 Main Street, Unit 4', postalCode: 'J4K2V1' });
+    expect(request.request.body).toEqual({ ...contact, expectedCompanyId: 8, expectedVersion: '0:0', street: '200 Main Street, Unit 4', postalCode: 'J4K2V1' });
     expect(harness.routeNativeElement!.querySelector('fieldset')!.disabled).toBe(true);
     submit(harness);
     http.expectNone('/api/clients/me/contact');
     request.flush({ ...company, street: '200 Main Street, Unit 4', geocodingWarning: true });
     harness.detectChanges();
     expect(harness.routeNativeElement!.textContent).toContain('Company information saved successfully.');
+    expect(harness.routeNativeElement!.textContent).toContain('Your company information was saved, but');
     expect(harness.routeNativeElement!.textContent).toContain('could not find coordinates');
     expect(harness.routeNativeElement!.querySelector<HTMLInputElement>('#postalCode')!.value).toBe('J4K 2V1');
     fill(harness, 'contactName', 'Updated Contact');
@@ -117,5 +118,32 @@ describe('CompanyInformationPage', () => {
     const harness = await RouterTestingHarness.create('/business-client/company');
     expect(harness.routeNativeElement!.textContent).toContain('Access denied');
     http.expectNone('/api/clients/me/contact');
+  });
+
+  it('requires an explicit reload after a company or version conflict and submits the fresh identifiers', async () => {
+    const harness = await open();
+    fill(harness, 'phoneNumber', '450-555-0999');
+    submit(harness);
+    http.expectOne('/api/clients/me/contact').flush({ code: 'companyContactChanged', fieldErrors: {} }, { status: 409, statusText: 'Conflict' });
+    harness.detectChanges();
+    expect(harness.routeNativeElement!.textContent).toContain('Reload the latest information before saving again.');
+    expect(harness.routeNativeElement!.querySelector('fieldset')!.disabled).toBe(true);
+    expect(harness.routeNativeElement!.querySelector<HTMLInputElement>('#phoneNumber')!.value).toBe('450-555-0999');
+    submit(harness);
+    http.expectNone('/api/clients/me/contact');
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('button.secondary')!.click();
+    http.expectOne('/api/clients/me/contact').flush({ ...company, id: 12, version: '1:2', companyName: 'Reassigned Company' });
+    harness.detectChanges();
+    expect(harness.routeNativeElement!.textContent).toContain('Reassigned Company');
+    submit(harness);
+    const request = http.expectOne('/api/clients/me/contact');
+    expect(request.request.body.expectedCompanyId).toBe(12);
+    expect(request.request.body.expectedVersion).toBe('1:2');
+    request.flush({ ...company, id: 12, version: '1:3' });
+    harness.detectChanges();
+    submit(harness);
+    const next = http.expectOne('/api/clients/me/contact');
+    expect(next.request.body.expectedVersion).toBe('1:3');
+    next.flush({ ...company, id: 12, version: '1:3' });
   });
 });
