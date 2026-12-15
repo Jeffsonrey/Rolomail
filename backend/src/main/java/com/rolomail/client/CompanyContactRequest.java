@@ -17,5 +17,5 @@ public record CompanyContactRequest(
         @NotBlank(message = "required") @Size(max = 150, message = "tooLong") String street,
         @NotBlank(message = "required") @Size(max = 100, message = "tooLong") String city,
         @NotBlank(message = "required")
-        @Pattern(regexp = "(?i)AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT", message = "invalidProvince") String province,
-        @NotBlank(message = "required") @Pattern(regexp = "[A-Za-z]\\d[A-Za-z][ -]?\\d[A-Za-z]\\d", message = "invalidPostalCode") String postalCode) {}
+        @Pattern(regexp = CanadianAddress.PROVINCE, message = "invalidProvince") String province,
+        @NotBlank(message = "required") @Pattern(regexp = CanadianAddress.POSTAL_CODE, message = "invalidPostalCode") String postalCode) {}

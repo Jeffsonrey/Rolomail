@@ -21,6 +21,8 @@ small { display: block; margin-top: 6px; font-size: 12px; color: var(--text-dang
 .banner { padding: 14px 16px; }
 .banner span { font-size: 18px; }
 .success { background: #e2f2e7; color: #164c33; }
+.warning { background: #fff4d6; color: #674400; }
+.location-note { color: var(--text-secondary); margin: 0; }
 .actions { display: flex; align-items: center; gap: 16px; }
 .actions a { color: inherit; text-underline-offset: 3px; }
 .actions a::before { content: '← '; }

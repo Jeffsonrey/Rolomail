@@ -91,6 +91,23 @@ class NominatimGeocodingClientTests {
     }
 
     @Test
+    void retriesGuestAddressAfterOutageAndNoMatch() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo(containsString("/search?"))).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        server.expect(requestTo(containsString("/search?"))).andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+        server.expect(request -> assertThat(URLDecoder.decode(request.getURI().getRawQuery(), StandardCharsets.UTF_8))
+                .contains("825 rue Saint-Laurent Ouest, Montréal, QC, H1A 1A1, Canada").doesNotContain("local 71"))
+                .andRespond(withSuccess("[{\"lat\":\"45.5\",\"lon\":\"-73.5\"}]", MediaType.APPLICATION_JSON));
+        var client = geocoder(builder);
+        String address = "825 rue Saint-Laurent Ouest, local 71, Montréal, qc h1a1a1";
+        assertThat(client.lookupAddress(address)).isEmpty();
+        assertThat(client.lookupAddress(address)).isEmpty();
+        assertThat(client.lookupAddress(address)).isPresent();
+        server.verify();
+    }
+
+    @Test
     void looksUpAddressAndCachesSuccessfulCoordinates() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();

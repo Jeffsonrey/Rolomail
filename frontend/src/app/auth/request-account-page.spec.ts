@@ -32,7 +32,7 @@ describe('RequestAccountPage', () => {
   it('shows required messages under all five fields and rejects invalid formats', () => {
     const { page, submit } = setup();
     submit({ companyName: '  ' });
-    expect(page.querySelectorAll('small')).toHaveLength(5);
+    expect(page.querySelectorAll('.fields small')).toHaveLength(5);
     expect(page.querySelector('#companyName-error')?.textContent).toContain('Company name is required.');
     submit({ ...valid, email: 'julie@abc', phone: '450 555 01' });
     expect(page.querySelector('#email-error')?.textContent).toContain('Enter a valid email.');
@@ -46,9 +46,23 @@ describe('RequestAccountPage', () => {
     const request = http.expectOne({ method: 'POST', url });
     expect(request.request.body).toEqual(valid);
     expect(page.querySelector('button')?.disabled).toBe(true);
-    request.flush(null, { status: 201, statusText: 'Created' });
+    request.flush({ geocodingWarning: false }, { status: 201, statusText: 'Created' });
     fixture.detectChanges();
     expect(page.querySelector('h1')?.textContent).toBe('Request sent');
+    expect(page.querySelector('.warning')).toBeNull();
+  });
+
+  it('keeps the original address and confirms a save without coordinates', () => {
+    const { page, fixture, http, submit } = setup();
+    const address = ' 825 rue Saint-Laurent Ouest, local 71, Montréal, qc h1a1a1 ';
+    submit({ ...valid, address });
+    const request = http.expectOne(url);
+    expect(request.request.body.address).toBe(address);
+    request.flush({ geocodingWarning: true }, { status: 201, statusText: 'Created' });
+    fixture.detectChanges();
+    expect(page.querySelector('h1')?.textContent).toBe('Request sent');
+    expect(page.querySelector('.warning')?.textContent).toContain('Your request was saved');
+    expect(page.querySelector('form')).toBeNull();
   });
 
   it('preserves details after BR-18 and allows a retry with another email', () => {

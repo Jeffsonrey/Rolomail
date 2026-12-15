@@ -328,6 +328,8 @@
     "requestAccount.used": "Ce courriel est déjà utilisé.",
     "requestAccount.emailHint": "nom@entreprise.ca",
     "requestAccount.addressHint": "Rue, ville, code postal",
+    "requestAccount.locationNote": "Nous envoyons l’adresse au service Nominatim d’OpenStreetMap pour la localiser. Données cartographiques © contributeurs d’OpenStreetMap.",
+    "requestAccount.geocodingWarning": "Votre demande a été enregistrée, mais nous n’avons pas pu localiser l’adresse sur la carte. Vous n’avez pas à renvoyer votre demande.",
     "requestAccount.intro": "Pour les clients entreprises de L’Équipeur. Un administrateur révise chaque demande et vous répond par courriel.",
     "requestAccount.check": "Vérifiez les champs en rouge",
     "requestAccount.fix": "Corrigez les champs ci-dessous, puis envoyez la demande de nouveau.",

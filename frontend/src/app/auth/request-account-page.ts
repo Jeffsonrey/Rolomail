@@ -54,6 +54,7 @@ export class RequestAccountPage {
   protected readonly text = messages;
   protected readonly state = signal<'editing' | 'sending' | 'sent' | 'duplicate' | 'failed'>('editing');
   protected readonly errors = signal<Partial<Record<Field, string>>>({});
+  protected readonly geocodingWarning = signal(false);
 
   protected edit(key: Field) {
     this.errors.update(errors => ({ ...errors, [key]: undefined }));
@@ -75,8 +76,9 @@ export class RequestAccountPage {
     const body = {} as Record<Field, string>;
     const errors: Partial<Record<Field, string>> = {};
     for (const { key } of fields) {
-      const value = String(data.get(key) ?? '').trim();
-      body[key] = value;
+      const raw = String(data.get(key) ?? '');
+      const value = raw.trim();
+      body[key] = key === 'address' ? raw : value;
       if (!value) errors[key] = messages[`${key}Required`];
       else if (key === 'email' && !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(value)) {
         errors.email = messages.invalidEmail;
@@ -92,8 +94,11 @@ export class RequestAccountPage {
     }
 
     this.state.set('sending');
-    this.http.post('/api/account-requests', body).subscribe({
-      next: () => this.state.set('sent'),
+    this.http.post<{ geocodingWarning: boolean }>('/api/account-requests', body).subscribe({
+      next: receipt => {
+        this.geocodingWarning.set(receipt?.geocodingWarning ?? false);
+        this.state.set('sent');
+      },
       error: error => {
         if (error.status === 409) {
           this.errors.set({ email: messages.used });
