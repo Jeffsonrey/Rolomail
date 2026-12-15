@@ -29,7 +29,7 @@ class EstimateServiceTests {
 
     private final EstimateRepository estimates = mock(EstimateRepository.class);
     private final SignedInAccount marc =
-            new SignedInAccount(2L, "Marc Tremblay", "marc@rolomail.test", Role.SALES_REPRESENTATIVE, null);
+            new SignedInAccount(2L, "Marc Tremblay", "marc@rolomail.test", Role.SALES_REPRESENTATIVE, null, null);
     private EstimateService service;
 
     @BeforeEach

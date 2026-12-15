@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { Language } from './language';
 import { LanguageService } from './language.service';
+import { AccountService } from '../auth/account.service';
 
 /** The EN / FR pill of the Figma top bar. The active language is filled. */
 @Component({
@@ -12,7 +13,7 @@ import { LanguageService } from './language.service';
           type="button"
           [attr.lang]="option"
           [attr.aria-pressed]="option === language.current"
-          (click)="language.switchTo(option)"
+          (click)="switchTo(option)"
         >
           {{ option.toUpperCase() }}
         </button>
@@ -38,5 +39,15 @@ import { LanguageService } from './language.service';
 })
 export class LanguageSwitch {
   protected readonly language = inject(LanguageService);
+  private readonly accounts = inject(AccountService);
   protected readonly options: Language[] = ['en', 'fr'];
+
+  protected switchTo(language: Language): void {
+    const account = this.accounts.account();
+    if (!account) {
+      this.language.switchTo(language);
+      return;
+    }
+    this.accounts.savePreferredLanguage(language);
+  }
 }
