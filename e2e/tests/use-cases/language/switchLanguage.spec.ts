@@ -1,4 +1,5 @@
 import { test, expect, startIn } from '../../fixtures/pages';
+import { accounts } from '../../fixtures/accounts';
 
 // Example for the team: one folder per use case, one spec per scenario.
 test.describe('Language switch', () => {
@@ -18,6 +19,17 @@ test.describe('Language switch', () => {
 
     await page.reload();
     await expect(shellPage.heading()).toHaveText('Se connecter');
+  });
+
+  test('opens in the saved account language after sign-in', async ({ loginPage, shellPage }) => {
+    const frenchSales = { ...accounts.sales, preferredLanguage: 'FR' as const };
+
+    await loginPage.signInAs(frenchSales);
+
+    await shellPage.assertLanguage('fr');
+    await expect(loginPage.roleHome()).toBeVisible();
+    await expect(shellPage.heading()).toHaveText('Bienvenue, Marc');
+    await expect(loginPage.signedInPerson()).toContainText(frenchSales.name);
   });
 
   test('shows the not-found page for an unknown address', async ({ shellPage }) => {

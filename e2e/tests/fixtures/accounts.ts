@@ -10,6 +10,7 @@ export type TestAccount = {
   /** The company of a Business Client (ROL-26), as GET /api/me returns it. */
   companyId?: number | null;
   companyName?: string | null;
+  preferredLanguage?: 'EN' | 'FR' | null;
 };
 
 export const accounts = {
