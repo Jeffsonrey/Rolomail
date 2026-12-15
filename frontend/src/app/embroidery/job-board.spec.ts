@@ -1,16 +1,29 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { JobBoard } from './job-board';
 
 describe('JobBoard', () => {
   function board(items: unknown[]) {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
     const fixture = TestBed.createComponent(JobBoard);
     TestBed.inject(HttpTestingController).expectOne('/api/embroidery/jobs').flush(items);
     fixture.detectChanges();
     return fixture;
   }
+
+  it('distinguishes a pending request and a failed load from an empty board', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    const fixture = TestBed.createComponent(JobBoard);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role=status]').textContent).toContain('Loading');
+    TestBed.inject(HttpTestingController).expectOne('/api/embroidery/jobs')
+      .flush(null, { status: 503, statusText: 'Unavailable' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role=alert]').textContent).toContain('Unable to load');
+    expect(fixture.nativeElement.querySelector('.empty')).toBeNull();
+  });
 
   it('expands and collapses each status independently without changing totals', () => {
     const fixture = board(Array.from({ length: 29 }, (_, id) => ({
@@ -51,7 +64,7 @@ describe('JobBoard', () => {
     const page = board([2025, 2026].map(year => ({
       id: year, status: 'PENDING', receivedAt: `${year}-12-10T12:00:00Z`,
     }))).nativeElement;
-    const dates = page.querySelectorAll('article footer > span');
+    const dates = page.querySelectorAll('article footer > span:last-child');
     expect(dates[0].textContent).toContain('2025');
     expect(dates[1].textContent).toContain('2026');
   });
@@ -71,6 +84,8 @@ describe('JobBoard', () => {
     const page = fixture.nativeElement;
     const cards = page.querySelectorAll('article');
     expect(cards.length).toBe(2);
+    expect(cards[0].querySelector('a').getAttribute('href')).toBe('/embroidery/jobs/1');
+    expect(page.querySelector('article button, dialog')).toBeNull();
     for (const value of ['Polo', 'Back', 'Crew']) expect(cards[0].textContent).toContain(value);
     expect(cards[0].querySelector('img')).toBeNull();
     expect(cards[1].querySelector('img').getAttribute('src')).toBe('/logo.png');

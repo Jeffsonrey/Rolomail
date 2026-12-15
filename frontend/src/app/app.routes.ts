@@ -31,6 +31,12 @@ export const routes: Routes = [
   { path: 'admin', title: $localize`:@@page.title.home:Home`, canActivate: [roleGuard('ADMINISTRATOR')], loadComponent: roleHome },
 
   {
+    path: 'embroidery/jobs/:id',
+    title: $localize`:@@emb.details:Job details`,
+    canActivate: [roleGuard('EMBROIDERY_EMPLOYEE', 'SALES_REPRESENTATIVE')],
+    loadComponent: () => import('./embroidery/job-details').then((m) => m.JobDetails),
+  },
+  {
     path: 'embroidery/jobs',
     title: $localize`:@@emb.title:Job board`,
     canActivate: [roleGuard('EMBROIDERY_EMPLOYEE', 'SALES_REPRESENTATIVE')],

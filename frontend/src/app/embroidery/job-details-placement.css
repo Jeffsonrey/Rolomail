@@ -1,0 +1,30 @@
+.diagram { height:210px; display:grid; place-items:center; }
+.diagram div {
+  width:190px; height:146px; position:relative; background:#1e2948;
+  clip-path:polygon(34% 0,40% 7%,50% 10%,60% 7%,66% 0,85% 8%,100% 33%,82% 44%,75% 32%,75% 100%,25% 100%,25% 32%,18% 44%,0 33%,15% 8%);
+}
+.diagram div::after {
+  content:'1'; display:grid; place-items:center; font-weight:bold; color:white; position:absolute; width:22px; height:22px; background:#b33600;
+  border:2px solid white; border-radius:50%; top:34%; left:50%; transform:translate(-50%,-50%);
+}
+.diagram [data-place=FRONT_TOP_LEFT]::after { left:36%; }
+.diagram [data-place=FRONT_TOP_RIGHT]::after { left:64%; }
+.diagram [data-place=LEFT_SLEEVE]::after { left:15%; top:26%; }
+.diagram [data-place=RIGHT_SLEEVE]::after { left:85%; top:26%; }
+.diagram [data-place^=BIG]::after { top:45%; }
+.diagram .cap {
+  clip-path:none; width:120px; height:96px; margin-bottom:22px;
+  border-radius:74px 74px 10px 10px; background:linear-gradient(to right,#1e2948 49%,#67738e 50%,#1e2948 51%);
+  box-shadow:0 3px #131c31;
+}
+.diagram .cap::before {
+  content:''; position:absolute; width:100%; height:32px; top:93%; left:0;
+  border-radius:45% 45% 75% 75%; background:#1e2948; box-shadow:0 5px #1c2943;
+}
+.diagram .cap[data-place^=BIG]::after { top:56%; }
+.diagram .cap[data-place=BACK]::before,.diagram .cap[data-place=BIG_BACK]::before {
+  width:34%; left:33%; top:auto; bottom:0; height:18px;
+  border-radius:22px 22px 0 0; background:var(--bg-input); box-shadow:none;
+}
+.diagram { position:relative; }
+.diagram > span { position:absolute; bottom:10px; left:16px; font-size:12px; color:var(--text-muted); }
