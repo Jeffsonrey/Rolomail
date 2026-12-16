@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { Client, ClientRequest, CompanyContact, CompanyContactRequest, CompanyPerson, NegotiatedPrice, PriceLevel } from './client.model';
+import { Client, ClientDetail, ClientRequest, CompanyContact, CompanyContactRequest, CompanyPerson, NegotiatedPrice, PriceLevel } from './client.model';
 
 @Injectable({ providedIn: 'root' })
 export class ClientService {
@@ -13,8 +13,8 @@ export class ClientService {
     return this.http.get<Client[]>(this.baseUrl, { params });
   }
 
-  get(id: number): Observable<Client> {
-    return this.http.get<Client>(`${this.baseUrl}/${id}`);
+  get(id: number): Observable<ClientDetail> {
+    return this.http.get<ClientDetail>(`${this.baseUrl}/${id}`);
   }
 
   getOwnContact(): Observable<CompanyContact> {

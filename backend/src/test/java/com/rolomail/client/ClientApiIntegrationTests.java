@@ -53,6 +53,68 @@ class ClientApiIntegrationTests {
     }
 
     @Test
+    @Transactional
+    void detailReturnsOnlyThisCompanyOrdersInStableNewestFirstOrderWithEveryStatus() throws Exception {
+        long id = createClient("History Company", "history@example.ca");
+        long otherId = createClient("Other Company", "other-history@example.ca");
+        var person = users.saveAndFlush(new AppUser("History Contact", "history-person@example.ca",
+                Role.BUSINESS_CLIENT, true, id));
+        String[] statuses = {"DRAFT", "SUBMITTED", "REVIEWED", "APPROVED", "IN_PRODUCTION", "READY"};
+        for (int i = 0; i < statuses.length; i++) {
+            jdbc.update("""
+                    INSERT INTO customer_order (client_id, created_by, status, order_number, created_at, updated_at, submitted_at)
+                    VALUES (?, ?, ?, ?, '2026-12-10T12:00:00Z', '2026-12-10T12:00:00Z', ?::timestamptz)
+                    """, id, person.getId(), statuses[i], i == 0 ? null : "ORD-2026-" + (100 + i),
+                    i == 0 ? null : "2026-12-11T12:00:00Z");
+        }
+        // A higher id with an older date must follow all the newer orders.
+        jdbc.update("""
+                INSERT INTO customer_order (client_id, created_by, status, created_at, updated_at)
+                VALUES (?, ?, 'DRAFT', '2026-12-01T12:00:00Z', '2026-12-01T12:00:00Z')
+                """, id, person.getId());
+        jdbc.update("INSERT INTO customer_order (client_id, created_by, status) VALUES (?, ?, 'DRAFT')",
+                otherId, person.getId());
+
+        performAsSales(get("/api/clients/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.companyName").value("History Company"))
+                .andExpect(jsonPath("$.contactName").value("Jordan Lee"))
+                .andExpect(jsonPath("$.email").value("history@example.ca"))
+                .andExpect(jsonPath("$.priceLevel").value("STANDARD"))
+                .andExpect(jsonPath("$.orders.length()").value(7))
+                .andExpect(jsonPath("$.orders[0].orderNumber").value("ORD-2026-105"))
+                .andExpect(jsonPath("$.orders[0].status").value("READY"))
+                .andExpect(jsonPath("$.orders[0].createdAt").value("2026-12-10T12:00:00Z"))
+                .andExpect(jsonPath("$.orders[0].submittedAt").value("2026-12-11T12:00:00Z"))
+                .andExpect(jsonPath("$.orders[1].status").value("IN_PRODUCTION"))
+                .andExpect(jsonPath("$.orders[2].status").value("APPROVED"))
+                .andExpect(jsonPath("$.orders[3].status").value("REVIEWED"))
+                .andExpect(jsonPath("$.orders[4].status").value("SUBMITTED"))
+                .andExpect(jsonPath("$.orders[5].status").value("DRAFT"))
+                .andExpect(jsonPath("$.orders[5].orderNumber").value(nullValue()))
+                .andExpect(jsonPath("$.orders[5].submittedAt").value(nullValue()))
+                .andExpect(jsonPath("$.orders[6].createdAt").value("2026-12-01T12:00:00Z"))
+                .andExpect(jsonPath("$.orders[0].items").doesNotExist());
+        performAsSales(get("/api/clients/{id}/users", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("History Contact"));
+    }
+
+    @Test
+    void detailWithoutOrdersIsEmptyAndUnknownClientReturns404() throws Exception {
+        long id = createClient("No Orders", "no-orders@example.ca");
+        performAsSales(get("/api/clients/{id}", id))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.orders").isEmpty());
+        performAsSales(get("/api/clients/{id}", Long.MAX_VALUE))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("clientNotFound"));
+        mockMvc.perform(get("/api/clients/{id}", id)).andExpect(status().isUnauthorized());
+        for (String role : new String[]{"BUSINESS_CLIENT", "ADMINISTRATOR", "EMBROIDERY_EMPLOYEE"}) {
+            mockMvc.perform(get("/api/clients/{id}", id).with(user("other").roles(role)))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
     void createsListsSearchesAndUpdatesClient() throws Exception {
         when(geocodingClient.findCoordinates(any()))
                 .thenReturn(Optional.of(new Coordinates(new BigDecimal("45.500000"), new BigDecimal("-73.500000"))));

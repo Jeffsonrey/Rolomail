@@ -13,7 +13,11 @@ import com.rolomail.account.AppUserRepository;
 import com.rolomail.account.CompanyPerson;
 import com.rolomail.account.Role;
 import com.rolomail.account.SignedInAccount;
+import com.rolomail.order.OrderHistoryService;
+import com.rolomail.order.OrderStatus;
+import com.rolomail.order.OrderSummary;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -28,8 +32,39 @@ class ClientServiceTests {
     private final ClientRepository repository = mock(ClientRepository.class);
     private final AppUserRepository users = mock(AppUserRepository.class);
     private final GeocodingClient geocodingClient = mock(GeocodingClient.class);
+    private final OrderHistoryService orderHistory = mock(OrderHistoryService.class);
     private final ClientService service = new ClientService(repository, users, geocodingClient,
-            mock(PlatformTransactionManager.class));
+            mock(PlatformTransactionManager.class), orderHistory);
+
+    @Test
+    void detailCombinesClientInformationAndCompanyOrderHistory() {
+        existingClient(coordinates().latitude(), coordinates().longitude());
+        var summary = new OrderSummary(12L, "ORD-2026-012", OrderStatus.SUBMITTED, Instant.EPOCH, Instant.EPOCH);
+        when(orderHistory.forClient(7L)).thenReturn(List.of(summary));
+
+        var response = service.get(7L);
+
+        assertThat(response.client().companyName()).isEqualTo("Example Company");
+        assertThat(response.client().geocodingWarning()).isFalse();
+        assertThat(response.orders()).containsExactly(summary);
+    }
+
+    @Test
+    void missingClientDoesNotLoadOrderHistory() {
+        assertThatThrownBy(() -> service.get(404L)).isInstanceOf(ClientNotFoundException.class);
+        verify(orderHistory, never()).forClient(any());
+    }
+
+    @Test
+    void clientWithNoOrdersHasEmptyHistoryAndKeepsTheGeocodingWarning() {
+        existingClient(null, null);
+        when(orderHistory.forClient(7L)).thenReturn(List.of());
+
+        var response = service.get(7L);
+
+        assertThat(response.orders()).isEmpty();
+        assertThat(response.client().geocodingWarning()).isTrue();
+    }
 
     @Test
     void createsNegotiatedClientsWithTheSelectedLevelAndDefaultCredit() {

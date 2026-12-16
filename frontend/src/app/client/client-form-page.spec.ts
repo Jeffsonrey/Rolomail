@@ -5,17 +5,21 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../app.routes';
 import { AccountService } from '../auth/account.service';
-import { Client, ClientRequest } from './client.model';
+import { Client, ClientDetail, ClientRequest } from './client.model';
+import { LanguageService } from '../i18n/language.service';
 
 describe('ClientFormPage', () => {
   let http: HttpTestingController;
+  const language = { current: 'en' };
 
   beforeEach(() => {
+    language.current = 'en';
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: LanguageService, useValue: language },
         { provide: AccountService, useValue: { current: async () => ({ role: 'SALES_REPRESENTATIVE' }) } },
       ],
     });
@@ -23,6 +27,65 @@ describe('ClientFormPage', () => {
   });
 
   afterEach(() => http.verify());
+
+  it('shows contact, pricing, credit, people and the complete order history together', async () => {
+    const harness = await RouterTestingHarness.create('/clients/8');
+    const statuses = ['DRAFT', 'SUBMITTED', 'REVIEWED', 'APPROVED', 'IN_PRODUCTION', 'READY'] as const;
+    http.expectOne('/api/clients/8').flush({
+      ...client(8), approvedCredit: 125.50,
+      orders: statuses.map((status, index) => ({
+        id: index + 1, status, orderNumber: index && index !== 2 ? `ORD-2026-00${index}` : null,
+        createdAt: '2026-12-10T12:00:00Z', submittedAt: index ? '2026-12-11T12:00:00Z' : null,
+      })),
+    });
+    http.expectOne('/api/clients/8/users').flush([{ name: 'Casey Roy', email: 'casey@example.ca' }]);
+    harness.fixture.detectChanges();
+    const root = harness.routeNativeElement!;
+    expect(root.querySelector<HTMLInputElement>('#contactName')!.value).toBe('Jordan Lee');
+    expect(root.querySelector<HTMLInputElement>('#email')!.value).toBe('jordan@acme.ca');
+    expect(root.querySelector<HTMLInputElement>('#approvedCredit')!.value).toBe('125.5');
+    expect(root.querySelector('.price-level')!.textContent).toContain('Standard');
+    expect(root.querySelector('.company-people')!.textContent).toContain('Casey Roy');
+    const rows = Array.from(root.querySelectorAll('.client-orders tbody tr'));
+    expect(rows).toHaveLength(6);
+    expect(rows[0].textContent).toContain('Not numbered');
+    expect(rows[2].textContent).toContain('Not numbered');
+    expect(rows[0].textContent).toContain('Not submitted');
+    expect(rows[0].textContent).toContain('Dec 10, 2026');
+    expect(rows[1].textContent).toContain('ORD-2026-001');
+    expect(rows[1].textContent).toContain('Dec 11, 2026');
+    const labels = rows.map(row => row.querySelector('td:last-child')!.textContent!.trim());
+    expect(labels).toEqual(['Draft', 'Submitted', 'Reviewed', 'Approved', 'In production', 'Ready']);
+    expect(root.textContent).not.toContain('No orders yet.');
+  });
+
+  it('shows an explicit empty history for a client with no orders', async () => {
+    const harness = await RouterTestingHarness.create('/clients/8');
+    http.expectOne('/api/clients/8').flush(client(8));
+    http.expectOne('/api/clients/8/users').flush([]);
+    harness.fixture.detectChanges();
+    expect(harness.routeNativeElement!.querySelector('.client-orders')!.textContent).toContain('No orders yet.');
+    expect(harness.routeNativeElement!.querySelector('.client-orders table')).toBeNull();
+  });
+
+  it('formats history dates in the selected French locale', async () => {
+    language.current = 'fr';
+    const harness = await RouterTestingHarness.create('/clients/8');
+    http.expectOne('/api/clients/8').flush({ ...client(8), orders: [{
+      id: 1, status: 'SUBMITTED', orderNumber: 'ORD-2026-001',
+      createdAt: '2026-12-10T00:00:00Z', submittedAt: '2026-12-11T00:00:00Z',
+    }] });
+    http.expectOne('/api/clients/8/users').flush([]);
+    harness.fixture.detectChanges();
+    expect(harness.routeNativeElement!.querySelector('.client-orders')!.textContent).toContain('10 déc. 2026');
+    expect(harness.routeNativeElement!.querySelector('.client-orders')!.textContent).toContain('11 déc. 2026');
+  });
+
+  it('does not show order history when adding a client', async () => {
+    const harness = await RouterTestingHarness.create('/clients/new');
+    expect(harness.routeNativeElement!.querySelector('.client-orders')).toBeNull();
+    http.expectNone('/api/clients');
+  });
 
   it('lets a new client select Negotiated before the first save and keeps the choice on failure', async () => {
     const harness = await RouterTestingHarness.create('/clients/new');
@@ -337,6 +400,10 @@ describe('ClientFormPage', () => {
     harness.fixture.detectChanges();
 
     expect(harness.routeNativeElement?.textContent).toContain('This client could not be found.');
+    expect(harness.routeNativeElement!.querySelector('[role="alert"]')!.textContent).toContain('This client could not be found.');
+    expect(harness.routeNativeElement!.querySelector('form, .company-people, .client-orders')).toBeNull();
+    expect(harness.routeNativeElement!.querySelector('#client-load-error + a')!.getAttribute('href')).toBe('/clients');
+    http.expectNone('/api/clients/999/users');
   });
 
   it('shows a load error and hides the edit form when client details fail to load', async () => {
@@ -378,7 +445,7 @@ describe('ClientFormPage', () => {
     harness.fixture.detectChanges();
   }
 
-  function client(id = 1): Client {
+  function client(id = 1): ClientDetail {
     return {
       id,
       companyName: 'Acme Construction',
@@ -395,6 +462,7 @@ describe('ClientFormPage', () => {
       latitude: 45.5,
       longitude: -73.5,
       geocodingWarning: false,
+      orders: [],
     };
   }
 });

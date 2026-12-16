@@ -1,6 +1,12 @@
 .back-link { display: inline-block; margin-bottom: var(--space-2xl); color: var(--text-primary); }
 .client-form { margin-top: var(--space-2xl); }
 .company-people { margin-top: var(--space-2xl); overflow-wrap: anywhere; }
+.client-orders { margin-top: var(--space-2xl); }
+.client-orders h2 { margin-top: 0; }
+.orders-scroll { overflow-x: auto; }
+.client-orders table { width: 100%; border-collapse: collapse; text-align: left; }
+.client-orders th, .client-orders td { padding: var(--space-md); border-bottom: 1px solid var(--border-default); white-space: nowrap; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-xl) var(--space-2xl); }
 .field { display: flex; flex-direction: column; gap: var(--space-sm); }
 .field label { font-weight: 650; }

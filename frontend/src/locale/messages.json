@@ -542,6 +542,15 @@
     "orders.allCategories": "All",
     "orders.backView": "Back view",
     "orders.frontView": "Front view",
-    "orders.diagramLabel": "Embroidery place: {$place}"
+    "orders.diagramLabel": "Embroidery place: {$place}",
+    "clients.ordersTitle": "Order history",
+    "clients.ordersCaption": "Client orders, newest first",
+    "clients.orderNumber": "Order number",
+    "clients.orderCreated": "Created",
+    "clients.orderSubmitted": "Submitted",
+    "clients.unnumberedOrder": "Not numbered",
+    "clients.orderNotSubmitted": "Not submitted",
+    "clients.orderDraft": "Draft",
+    "clients.noOrders": "No orders yet."
   }
 }
