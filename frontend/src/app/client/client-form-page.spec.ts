@@ -110,8 +110,8 @@ describe('ClientFormPage', () => {
     harness.fixture.detectChanges();
   }
 
-  async function pricingDialog(priceLevel: Client['priceLevel'] = 'STANDARD', approvedCredit: number | null = 0) {
-    const harness = await RouterTestingHarness.create('/clients/8');
+  async function pricingDialog(priceLevel: Client['priceLevel'] = 'STANDARD', approvedCredit: number | null = 0, saved = false) {
+    const harness = await RouterTestingHarness.create(`/clients/8${saved ? '?saved=1' : ''}`);
     http.expectOne('/api/clients/8').flush({ ...client(8), priceLevel, approvedCredit });
     http.expectOne('/api/clients/8/users').flush([]);
     if (priceLevel === 'NEGOTIATED') loadPrices(harness);
@@ -414,6 +414,271 @@ describe('ClientFormPage', () => {
 
     expect(harness.routeNativeElement?.textContent).toContain('Client details could not be loaded.');
     expect(harness.routeNativeElement?.querySelector('form')).toBeNull();
+  });
+
+  it('starts with an empty, quiet form and the complete province and territory list', async () => {
+    const harness = await RouterTestingHarness.create('/clients/new');
+    const root = harness.routeNativeElement!;
+    expect(root.querySelector('h1')!.textContent).toBe('Add client');
+    for (const field of ['companyName', 'contactName', 'email', 'phoneNumber', 'street', 'city', 'postalCode', 'description', 'approvedCredit']) {
+      expect(root.querySelector<HTMLInputElement>(`#${field}`)!.value).toBe('');
+    }
+    expect(Array.from(root.querySelectorAll<HTMLOptionElement>('#province option')).map(option => option.value))
+      .toEqual(['', 'AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT']);
+    expect(root.querySelector('.notice, .field-error')).toBeNull();
+    expect(root.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(false);
+  });
+
+  it.each(['companyName', 'contactName', 'email', 'phoneNumber', 'street', 'city', 'province', 'postalCode'])(
+    'refuses an empty %s and shows the error at that field', async (field) => {
+      const harness = await RouterTestingHarness.create('/clients/new');
+      setFields(harness, { [field]: '' });
+      submit(harness);
+      expect(harness.routeNativeElement!.querySelector(`#${field} + .field-error`)!.textContent)
+        .toBe(field === 'companyName' ? 'Company name is required.' : 'This field is required.');
+      http.expectNone('/api/clients');
+    },
+  );
+
+  it.each([
+    ['companyName', 150], ['contactName', 150], ['email', 254], ['phoneNumber', 20],
+    ['street', 150], ['city', 100], ['description', 2000],
+  ] as const)('accepts the maximum %s length and refuses the next character', async (field, limit) => {
+    const harness = await RouterTestingHarness.create('/clients/new');
+    // A valid email whose total length is exactly the application limit, including domain labels.
+    const atLimit = field === 'email' ? `${'a'.repeat(64)}@${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(61)}` : 'x'.repeat(limit);
+    setFields(harness, { [field]: atLimit });
+    submit(harness);
+    const valid = http.expectOne('/api/clients');
+    expect(valid.request.body[field]).toBe(atLimit);
+    expect(harness.routeNativeElement!.querySelectorAll('.field-error')).toHaveLength(0);
+    valid.flush({}, { status: 503, statusText: 'Unavailable' });
+    setFields(harness, { [field]: field === 'email' ? `a${atLimit}` : `${atLimit}x` });
+    submit(harness);
+    expect(harness.routeNativeElement!.querySelector(`#${field} + .field-error`)!.textContent)
+      .toBe(field === 'email' ? 'Enter a valid email address.' : 'This value is too long.');
+    http.expectNone('/api/clients');
+  });
+
+  it.each(['J4K2V1', 'j4k 2v1', 'J4K-2V1'])('accepts Canadian postal code %s', async (postalCode) => {
+    const harness = await RouterTestingHarness.create('/clients/new');
+    setFields(harness, { postalCode });
+    submit(harness);
+    http.expectOne('/api/clients').flush({}, { status: 503, statusText: 'Unavailable' });
+    expect(harness.routeNativeElement!.querySelector('#postalCode + .field-error')).toBeNull();
+  });
+
+  it.each(['!J4K2V1', 'J4K2V1!', 'J4K  2V1', '123456'])('refuses malformed postal code %s', async (postalCode) => {
+    const harness = await RouterTestingHarness.create('/clients/new');
+    setFields(harness, { postalCode });
+    submit(harness);
+    expect(harness.routeNativeElement!.querySelector('#postalCode + .field-error')!.textContent)
+      .toBe('Enter a valid Canadian postal code.');
+    http.expectNone('/api/clients');
+  });
+
+  it.each([
+    ['', null], ['0', 0], ['125', 125], ['12.5', 12.5], ['12,50', 12.5], ['125.50', 125.5],
+  ])('sends approved credit %s as %s', async (input, amount) => {
+    const harness = await RouterTestingHarness.create('/clients/new');
+    setFields(harness, { approvedCredit: input as string, description: '  Workwear account  ' });
+    submit(harness);
+    const request = http.expectOne('/api/clients');
+    expect(request.request.body.approvedCredit).toBe(amount);
+    expect(request.request.body.description).toBe('Workwear account');
+    expect(harness.routeNativeElement!.querySelectorAll('.field-error')).toHaveLength(0);
+    request.flush({}, { status: 503, statusText: 'Unavailable' });
+  });
+
+  it.each(['', '   '])('sends a blank description as null (%j)', async (description) => {
+    const harness = await RouterTestingHarness.create('/clients/new');
+    setFields(harness, { description });
+    submit(harness);
+    const request = http.expectOne('/api/clients');
+    expect(request.request.body.description).toBeNull();
+    request.flush({}, { status: 503, statusText: 'Unavailable' });
+  });
+
+  it('shows loading states and faithfully loads saved contact fields and optional values', async () => {
+    const harness = await RouterTestingHarness.create('/clients/8');
+    const root = harness.routeNativeElement!;
+    expect(root.querySelector('[role="status"]')!.textContent).toBe('Loading clients…');
+    expect(root.querySelector('form')).toBeNull();
+    http.expectOne('/api/clients/8').flush({ ...client(8), province: 'on', description: null, approvedCredit: null, orders: undefined });
+    await harness.fixture.whenStable();
+    expect(root.querySelector('h1')!.textContent).toBe('Edit client');
+    const expected = { companyName: 'Acme Construction', contactName: 'Jordan Lee', email: 'jordan@acme.ca',
+      phoneNumber: '450-555-0123', street: '100 Main Street', city: 'Longueuil', province: 'ON',
+      postalCode: 'J4K 2V1', description: '', approvedCredit: '' };
+    for (const [field, value] of Object.entries(expected)) {
+      expect(root.querySelector<HTMLInputElement>(`#${field}`)!.value).toBe(value);
+    }
+    expect(root.querySelector('.company-people [role="status"]')!.textContent).toBe('Loading company people.');
+    expect(root.querySelector('.client-orders')!.textContent).toContain('No orders yet.');
+    http.expectOne('/api/clients/8/users').flush([]);
+  });
+
+  it('leaves an unrecognized saved province unselected instead of silently changing it', async () => {
+    const harness = await RouterTestingHarness.create('/clients/8');
+    http.expectOne('/api/clients/8').flush({ ...client(8), province: 'ZZ' });
+    http.expectOne('/api/clients/8/users').flush([]);
+    harness.fixture.detectChanges();
+    expect(harness.routeNativeElement!.querySelector<HTMLSelectElement>('#province')!.value).toBe('');
+    submit(harness);
+    expect(harness.routeNativeElement!.querySelector('#province + .field-error')!.textContent).toBe('This field is required.');
+    http.expectNone('/api/clients/8');
+  });
+
+  it('loads a saved description and fractional credit without losing either on update', async () => {
+    const harness = await RouterTestingHarness.create('/clients/8');
+    http.expectOne('/api/clients/8').flush({ ...client(8), description: 'Special instructions', approvedCredit: 125.5 });
+    http.expectOne('/api/clients/8/users').flush([]);
+    harness.fixture.detectChanges();
+    submit(harness);
+    const request = http.expectOne('/api/clients/8');
+    expect(request.request.body).toEqual({
+      companyName: 'Acme Construction', contactName: 'Jordan Lee', email: 'jordan@acme.ca',
+      phoneNumber: '450-555-0123', street: '100 Main Street', city: 'Longueuil', province: 'QC',
+      postalCode: 'J4K 2V1', description: 'Special instructions', approvedCredit: 125.5,
+    });
+    request.flush(client(8));
+    await harness.fixture.whenStable();
+  });
+
+  it('sends only one save while pending, clears errors on retry, and re-enables saving after success', async () => {
+    const harness = await RouterTestingHarness.create('/clients/8?saved=1');
+    http.expectOne('/api/clients/8').flush(client(8));
+    http.expectOne('/api/clients/8/users').flush([]);
+    harness.fixture.detectChanges();
+    const root = harness.routeNativeElement!;
+    expect(root.textContent).toContain('Client saved successfully.');
+    submit(harness);
+    const request = http.expectOne('/api/clients/8');
+    const save = root.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(save.disabled).toBe(true);
+    expect(save.textContent).toContain('Saving…');
+    expect(root.textContent).not.toContain('Client saved successfully.');
+    submit(harness);
+    http.expectNone('/api/clients/8');
+    request.flush({}, { status: 503, statusText: 'Unavailable' });
+    await harness.fixture.whenStable();
+    expect(save.disabled).toBe(false);
+    expect(root.querySelector('form')).not.toBeNull();
+    expect(root.textContent).toContain('Client could not be saved.');
+    submit(harness);
+    expect(root.textContent).not.toContain('Client could not be saved.');
+    http.expectOne('/api/clients/8').flush({ ...client(8), companyName: 'Renamed Company', approvedCredit: 45.6 });
+    await harness.fixture.whenStable();
+    expect(save.disabled).toBe(false);
+    expect(root.querySelector<HTMLInputElement>('#approvedCredit')!.value).toBe('45.60');
+    expect(root.querySelector('#newPriceLevel')).toBeNull();
+    submit(harness);
+    const nextSave = http.expectOne('/api/clients/8');
+    expect(nextSave.request.method).toBe('PUT');
+    expect(nextSave.request.body.priceLevel).toBeUndefined();
+    nextSave.flush(client(8));
+    await harness.fixture.whenStable();
+  });
+
+  it.each([
+    ['companyName', 'required', 'Company name is required.'],
+    ['companyName', 'maxlength', 'This value is too long.'],
+    ['contactName', 'required', 'This field is required.'],
+    ['email', 'invalidEmail', 'Enter a valid email address.'],
+    ['province', 'invalidProvince', 'Select a valid Canadian province or territory.'],
+    ['postalCode', 'invalidPostalCode', 'Enter a valid Canadian postal code.'],
+    ['approvedCredit', 'creditNonNegative', 'Enter an amount of 0 or more.'],
+    ['approvedCredit', 'invalidCredit', 'Enter an amount with up to two decimal places.'],
+    ['description', 'maxlength', 'This value is too long.'],
+  ])('shows server validation for %s/%s and clears it after editing', async (field, code, message) => {
+    const harness = await RouterTestingHarness.create('/clients/new');
+    setFields(harness);
+    submit(harness);
+    http.expectOne('/api/clients').flush({ code: 'validationFailed', fieldErrors: { [field]: code } }, { status: 400, statusText: 'Bad request' });
+    await harness.fixture.whenStable();
+    const root = harness.routeNativeElement!;
+    expect(root.querySelector(`#${field} ~ .field-error`)!.textContent).toBe(message);
+    setFields(harness);
+    expect(root.querySelector(`#${field} ~ .field-error`)).toBeNull();
+  });
+
+  it.each([
+    [409, { code: 'conflict' }], [409, null], [503, { code: 'duplicateEmail' }], [400, null], [503, null],
+    [503, { fieldErrors: { companyName: 'required' } }],
+  ])('shows the generic save error for status %s with body %j', async (status, body) => {
+    const harness = await RouterTestingHarness.create('/clients/new');
+    setFields(harness);
+    submit(harness);
+    http.expectOne('/api/clients').flush(body, { status: status as number, statusText: 'Request failed' });
+    await harness.fixture.whenStable();
+    expect(harness.routeNativeElement!.querySelector('[role="alert"]')!.textContent).toBe('Client could not be saved. Please try again.');
+    expect(harness.routeNativeElement!.querySelector('.field-error')).toBeNull();
+  });
+
+  it.each([null, 27.4])('reflects saved price-level credit %s and clears the old saved banner while pending', async (approvedCredit) => {
+    const { harness, root, save } = await pricingDialog('STANDARD', 125, true);
+    expect(root.textContent).toContain('Client saved successfully.');
+    save.click();
+    harness.fixture.detectChanges();
+    expect(root.textContent).not.toContain('Client saved successfully.');
+    http.expectOne('/api/clients/8/price-level').flush({ ...client(8), approvedCredit });
+    await harness.fixture.whenStable();
+    expect(root.querySelector<HTMLInputElement>('#approvedCredit')!.value).toBe(approvedCredit === null ? '' : '27.40');
+    expect(root.textContent).toContain('Client saved successfully.');
+  });
+
+  it.each(['obsoleteField', 'constructor', 'toString'])(
+    'keeps the form usable and shows a generic error for unknown server field %s', async (field) => {
+      const harness = await RouterTestingHarness.create('/clients/new');
+      setFields(harness);
+      submit(harness);
+      http.expectOne('/api/clients').flush({ fieldErrors: { [field]: 'required' } }, { status: 400, statusText: 'Bad request' });
+      await harness.fixture.whenStable();
+      expect(harness.routeNativeElement!.querySelector('[role="alert"]')!.textContent)
+        .toBe('Client could not be saved. Please try again.');
+      expect(harness.routeNativeElement!.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(false);
+    },
+  );
+
+  it('displays known validation errors even when the server also sends an unknown field', async () => {
+    const harness = await RouterTestingHarness.create('/clients/new');
+    setFields(harness);
+    submit(harness);
+    http.expectOne('/api/clients').flush({ fieldErrors: { obsoleteField: 'required', city: 'required' } }, { status: 400, statusText: 'Bad request' });
+    await harness.fixture.whenStable();
+    expect(harness.routeNativeElement!.querySelector('#city + .field-error')!.textContent).toBe('This field is required.');
+    expect(harness.routeNativeElement!.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('clears a saved credit edit so a later price-level change can show the new server credit', async () => {
+    const { harness, root, dialog, open, choose, save } = await pricingDialog();
+    dialog.querySelector<HTMLButtonElement>('.picker-actions .secondary')!.click();
+    setFields(harness, { approvedCredit: '' });
+    submit(harness);
+    http.expectOne('/api/clients/8').flush({ ...client(8), approvedCredit: null });
+    await harness.fixture.whenStable();
+    expect(root.querySelector<HTMLInputElement>('#approvedCredit')!.value).toBe('');
+    open();
+    choose('NEGOTIATED');
+    save.click();
+    http.expectOne('/api/clients/8/price-level').flush({ ...client(8), priceLevel: 'NEGOTIATED', approvedCredit: 0 });
+    loadPrices(harness);
+    expect(root.querySelector<HTMLInputElement>('#approvedCredit')!.value).toBe('0.00');
+  });
+
+  it('updates the price-save result asynchronously while preserving an unsaved credit edit', async () => {
+    const { harness, root, save } = await pricingDialog('STANDARD', 125);
+    setFields(harness, { approvedCredit: '130.00' });
+    save.click();
+    await harness.fixture.whenStable();
+    const request = http.expectOne('/api/clients/8/price-level');
+    expect(save.disabled).toBe(true);
+    expect(root.textContent).not.toContain('Client saved successfully.');
+    request.flush({ ...client(8), approvedCredit: 125 });
+    await harness.fixture.whenStable();
+    expect(save.disabled).toBe(false);
+    expect(root.querySelector<HTMLInputElement>('#approvedCredit')!.value).toBe('130.00');
+    expect(root.textContent).toContain('Client saved successfully.');
   });
 
   function setFields(harness: RouterTestingHarness, overrides: Partial<Record<string, string>> = {}): void {

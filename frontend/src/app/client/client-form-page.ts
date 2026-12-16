@@ -221,13 +221,7 @@ export class ClientFormPage implements OnInit {
           return;
         }
         const apiError = error.error as ClientApiError | undefined;
-        if (error.status === 400 && apiError?.fieldErrors) {
-          for (const [field, code] of Object.entries(apiError.fieldErrors)) {
-            if (field in this.form.controls) {
-              this.serverErrors[field as keyof ClientForm] = code;
-              this.form.controls[field as keyof ClientForm].markAsTouched();
-            }
-          }
+        if (error.status === 400 && this.showFieldErrors(apiError?.fieldErrors)) {
           this.changeDetector.markForCheck();
           return;
         }
@@ -235,6 +229,18 @@ export class ClientFormPage implements OnInit {
         this.changeDetector.markForCheck();
       },
     });
+  }
+
+  private showFieldErrors(errors: Record<string, string> | undefined): boolean {
+    let shown = false;
+    for (const [field, code] of Object.entries(errors ?? {})) {
+      if (Object.hasOwn(this.form.controls, field)) {
+        this.serverErrors[field as keyof ClientForm] = code;
+        this.form.controls[field as keyof ClientForm].markAsTouched();
+        shown = true;
+      }
+    }
+    return shown;
   }
 
   private messageFor(field: keyof ClientForm, code: string): string {
