@@ -10,7 +10,9 @@
   <p role="status" i18n="@@clients.loading">Loading clients…</p>
 } @else if (loadError) {
   <section class="panel" aria-labelledby="client-load-error">
-    <h2 id="client-load-error" role="alert">{{ loadError }}</h2>
+    <div role="alert">
+      <h2 id="client-load-error">{{ loadError }}</h2>
+    </div>
     <a class="button secondary" routerLink="/clients" i18n="@@clients.backToList">← Back to clients</a>
   </section>
 } @else {

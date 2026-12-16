@@ -42,7 +42,11 @@ test('sales opens client history from the list with real orders, French, empty a
 
   await page.goto('/clients/999999999');
   await expect(page.getByRole('alert')).toHaveText('Ce client est introuvable.');
+  const errorPanel = page.getByRole('region', { name: 'Ce client est introuvable.' });
+  await expect(errorPanel.getByRole('heading', { name: 'Ce client est introuvable.', level: 2 })).toBeVisible();
   await expect(page.locator('form, .client-orders, .company-people')).toHaveCount(0);
-  await page.locator('#client-load-error + a').click();
+  const errorAudit = await new AxeBuilder({ page }).include('.panel[aria-labelledby="client-load-error"]').withTags(['wcag2a', 'wcag2aa']).analyze();
+  expect(errorAudit.violations).toEqual([]);
+  await errorPanel.getByRole('link').click();
   await expect(page).toHaveURL('/clients');
 });

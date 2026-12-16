@@ -35,8 +35,9 @@ export class ClientFormPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   protected readonly people = signal<CompanyPerson[] | 'loading' | 'error'>('loading');
   protected readonly orders = signal<ClientOrderSummary[]>([]);
+  // Use the franchise's calendar, matching OrderNumbers.FRANCHISE_ZONE.
   private readonly orderDateFormat = new Intl.DateTimeFormat(inject(LanguageService).current === 'fr' ? 'fr-CA' : 'en-CA', {
-    dateStyle: 'medium', timeZone: 'UTC',
+    dateStyle: 'medium', timeZone: 'America/Toronto',
   });
   protected readonly addTitle = $localize`:@@clients.addTitle:Add client`;
   protected readonly editTitle = $localize`:@@clients.editTitle:Edit client`;

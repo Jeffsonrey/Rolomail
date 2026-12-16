@@ -77,8 +77,32 @@ describe('ClientFormPage', () => {
     }] });
     http.expectOne('/api/clients/8/users').flush([]);
     harness.fixture.detectChanges();
+    expect(harness.routeNativeElement!.querySelector('.client-orders')!.textContent).toContain('9 déc. 2026');
     expect(harness.routeNativeElement!.querySelector('.client-orders')!.textContent).toContain('10 déc. 2026');
-    expect(harness.routeNativeElement!.querySelector('.client-orders')!.textContent).toContain('11 déc. 2026');
+  });
+
+  it.each([
+    ['en', '2026-12-11T00:30:00Z', '2026-12-11T01:30:00Z', 'ORD-2026-001', 'Dec 10, 2026', 'Dec 10, 2026'],
+    ['fr', '2026-12-11T00:30:00Z', '2026-12-11T01:30:00Z', 'ORD-2026-001', '10 déc. 2026', '10 déc. 2026'],
+    ['en', '2027-01-01T01:30:00Z', '2027-01-01T04:30:00Z', 'ORD-2026-999', 'Dec 31, 2026', 'Dec 31, 2026'],
+    ['fr', '2027-01-01T01:30:00Z', '2027-01-01T04:30:00Z', 'ORD-2026-999', '31 déc. 2026', '31 déc. 2026'],
+    ['en', '2027-01-01T04:30:00Z', '2027-01-01T05:00:00Z', 'ORD-2027-001', 'Dec 31, 2026', 'Jan 1, 2027'],
+    ['fr', '2027-01-01T04:30:00Z', '2027-01-01T05:00:00Z', 'ORD-2027-001', '31 déc. 2026', '1 janv. 2027'],
+    ['en', '2027-07-02T03:30:00Z', '2027-07-02T04:30:00Z', 'ORD-2027-100', 'Jul 1, 2027', 'Jul 2, 2027'],
+    ['fr', '2027-07-02T03:30:00Z', '2027-07-02T04:30:00Z', 'ORD-2027-100', '1 juill. 2027', '2 juill. 2027'],
+  ])('uses the Toronto calendar in %s for an order created at %s', async (locale, createdAt, submittedAt, orderNumber, createdDate, submittedDate) => {
+    language.current = locale;
+    const harness = await RouterTestingHarness.create('/clients/8');
+    http.expectOne('/api/clients/8').flush({ ...client(8), orders: [{
+      id: 1, status: 'SUBMITTED', orderNumber, createdAt, submittedAt,
+    }] });
+    http.expectOne('/api/clients/8/users').flush([]);
+    harness.fixture.detectChanges();
+    const row = harness.routeNativeElement!.querySelector('.client-orders tbody tr')!;
+    expect(row.querySelector('th')!.textContent!.trim()).toBe(orderNumber);
+    const cells = row.querySelectorAll('td');
+    expect(cells[0].textContent!.trim()).toBe(createdDate);
+    expect(cells[1].textContent!.trim()).toBe(submittedDate);
   });
 
   it('does not show order history when adding a client', async () => {
@@ -402,7 +426,11 @@ describe('ClientFormPage', () => {
     expect(harness.routeNativeElement?.textContent).toContain('This client could not be found.');
     expect(harness.routeNativeElement!.querySelector('[role="alert"]')!.textContent).toContain('This client could not be found.');
     expect(harness.routeNativeElement!.querySelector('form, .company-people, .client-orders')).toBeNull();
-    expect(harness.routeNativeElement!.querySelector('#client-load-error + a')!.getAttribute('href')).toBe('/clients');
+    const heading = harness.routeNativeElement!.querySelector('#client-load-error')!;
+    expect(heading.tagName).toBe('H2');
+    expect(heading.getAttribute('role')).toBeNull();
+    expect(heading.parentElement!.getAttribute('role')).toBe('alert');
+    expect(harness.routeNativeElement!.querySelector('.panel[aria-labelledby="client-load-error"] a')!.getAttribute('href')).toBe('/clients');
     http.expectNone('/api/clients/999/users');
   });
 

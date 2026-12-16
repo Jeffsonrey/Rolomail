@@ -17,7 +17,8 @@ import java.util.List;
 
 /**
  * Order aggregate (System Document, UC-17 Place Order with UC-04 Set Needs). It starts as a DRAFT, the needs
- * sheet of one company, and only the people of that company may see it.
+ * sheet of one company. Business Client operations require membership of that company; the Sales Representative's
+ * client page reads order summaries separately through {@link OrderHistoryService} (ROL-62).
  */
 @Entity
 @Table(name = "customer_order")
@@ -79,7 +80,7 @@ public class Order {
         return new Order(clientId, createdBy);
     }
 
-    /** Only the people of the company see its orders (ROL-26, fourth criterion). */
+    /** Company ownership check for Business Client order operations (ROL-26, fourth criterion). */
     boolean belongsTo(Long companyId) {
         return clientId.equals(companyId);
     }
