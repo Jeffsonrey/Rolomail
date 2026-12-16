@@ -86,3 +86,4 @@ legend { font-size: 17px; font-weight: 700; margin-bottom: 16px; padding: 0; }
   .page-heading { align-items: flex-start; flex-direction: column; gap: 18px; }
   .layout { grid-template-columns: minmax(0, 1fr); }
 }
+.banner a { color: inherit; font-weight: 700; }

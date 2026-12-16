@@ -12,7 +12,7 @@ const item = (id: number, overrides: Partial<OrderItem>): OrderItem => ({
 });
 
 const draft: Order = {
-  id: 12, status: 'DRAFT', companyId: 7, pickUpStoreId: null, itemCount: 2,
+  id: 12, status: 'DRAFT', orderNumber: null, submittedAt: null, companyId: 7, pickUpStoreId: null, itemCount: 2,
   items: [
     item(1, { productName: 'Cap', category: 'ACCESSORIES', size: 'One size', colour: 'Black', quantity: 25, embroideryPlace: 'BIG_FRONT' }),
     item(2, { notes: 'Logo 8 cm wide' }),

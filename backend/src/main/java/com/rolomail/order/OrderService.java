@@ -4,6 +4,7 @@ import com.rolomail.account.SignedInAccount;
 import com.rolomail.client.ClientRepository;
 import com.rolomail.product.ProductRepository;
 import com.rolomail.store.StoreService;
+import java.time.Instant;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -11,7 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Drafts of the signed-in Business Client's company. The company always comes from the signed-in account,
+ * Orders of the signed-in Business Client's company: drafts (ROL-26, ROL-28, ROL-74) and placing them (ROL-29). The company always comes from the signed-in account,
  * never from the request, so a client can neither create nor read an order of another company.
  */
 @Service
@@ -21,13 +22,15 @@ public class OrderService {
     private final StoreService stores;
     private final ProductRepository products;
     private final ClientRepository clients;
+    private final OrderNumbers numbers;
 
-    public OrderService(OrderRepository orders, StoreService stores, ProductRepository products,
-            ClientRepository clients) {
+    public OrderService(OrderRepository orders, StoreService stores, ProductRepository products, ClientRepository clients,
+            OrderNumbers numbers) {
         this.orders = orders;
         this.stores = stores;
         this.products = products;
         this.clients = clients;
+        this.numbers = numbers;
     }
 
     /**
@@ -72,7 +75,7 @@ public class OrderService {
      */
     @Transactional
     public OrderResponse addItem(Long id, AddItemRequest request, SignedInAccount account) {
-        var order = ownOrder(id, account);
+        var order = ownOrderForUpdate(id, account);
         var product = request.productId() == null ? null : products.findById(request.productId())
                 .map(OrderableProduct::of)
                 .orElse(null);
@@ -89,12 +92,27 @@ public class OrderService {
      */
     @Transactional
     public OrderResponse choosePickUpStore(Long id, Long storeId, SignedInAccount account) {
-        var order = ownOrder(id, account);
+        var order = ownOrderForUpdate(id, account);
         if (storeId != null && !stores.isActive(storeId)) {
             throw new StoreNotFoundException();
         }
         order.choosePickUpStore(storeId);
         return response(order);
+    }
+
+    /**
+     * Places a draft of the company (ROL-29): it becomes SUBMITTED with an order number (BR-17) and its submission
+     * date, and can no longer be edited. The order row is locked first, and everything is checked before a number
+     * is taken: a draft without items (BR-01) or without a store (BR-19) is refused, and an order placed already
+     * keeps its number.
+     */
+    @Transactional
+    public OrderResponse place(Long id, SignedInAccount account) {
+        var order = ownOrderForUpdate(id, account);
+        order.ensureReadyToPlace();
+        var now = Instant.now();
+        order.place(numbers.next(now), now);
+        return response(orders.saveAndFlush(order));
     }
 
     private OrderResponse response(Order order) {
@@ -105,12 +123,28 @@ public class OrderService {
         return OrderResponse.of(order, byId);
     }
 
+    /**
+     * The order, locked until the transaction ends, for every change (ROL-29 review). Adding an item, choosing the
+     * store and placing the order wait for each other: a change that starts while the order is being placed sees it
+     * SUBMITTED and is refused, instead of slipping in on a placed order.
+     */
+    private Order ownOrderForUpdate(Long id, SignedInAccount account) {
+        requireCompany(account);
+        return orders.findForUpdate(id)
+                .filter(order -> order.belongsTo(account.clientId()))
+                .orElseThrow(OrderNotFoundException::new);
+    }
+
     private Order ownOrder(Long id, SignedInAccount account) {
-        if (!account.hasCompany()) {
-            throw new NoCompanyException();
-        }
+        requireCompany(account);
         return orders.findById(id)
                 .filter(order -> order.belongsTo(account.clientId()))
                 .orElseThrow(OrderNotFoundException::new);
+    }
+
+    private static void requireCompany(SignedInAccount account) {
+        if (!account.hasCompany()) {
+            throw new NoCompanyException();
+        }
     }
 }

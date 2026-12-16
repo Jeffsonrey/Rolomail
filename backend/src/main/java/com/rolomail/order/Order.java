@@ -39,6 +39,14 @@ public class Order {
     @Column(name = "pick_up_store_id")
     private Long pickUpStoreId;
 
+    /** BR-17: ORD-<year>-<sequence>, given when the order is placed (ROL-29). Null on a draft. */
+    @Column(name = "order_number")
+    private String orderNumber;
+
+    /** When the client placed the order (ROL-29). Null on a draft. */
+    @Column(name = "submitted_at")
+    private Instant submittedAt;
+
     @Column(name = "created_by", nullable = false)
     private Long createdBy;
 
@@ -78,6 +86,7 @@ public class Order {
 
     /** The client picks the order up in this store (BR-19, ROL-28 first criterion). */
     void choosePickUpStore(Long storeId) {
+        ensureDraft();
         if (storeId == null) {
             throw new PickUpStoreRequiredException();
         }
@@ -91,9 +100,7 @@ public class Order {
      * not a parameter: it stays the one of the product (BR-20).
      */
     OrderItem addItem(OrderableProduct product, String size, String colour, BigDecimal quantity, String notes) {
-        if (status != OrderStatus.DRAFT) {
-            throw new OrderNotDraftException();
-        }
+        ensureDraft();
         if (!product.active()) {
             throw new ProductInactiveException();
         }
@@ -104,12 +111,38 @@ public class Order {
     }
 
     /**
-     * BR-19: an order without a pick-up store cannot be placed (ROL-28, second criterion).
-     * The place-order step (ROL-29) calls this before it changes the status.
+     * Checks everything placing the order needs, before an order number is taken (ROL-29): it is still a draft
+     * (placing it twice is refused and keeps its number), it has at least one item (BR-01) and a pick-up store
+     * (BR-19, ROL-28 second criterion).
      */
     void ensureReadyToPlace() {
+        if (status != OrderStatus.DRAFT) {
+            throw new OrderAlreadyPlacedException(orderNumber);
+        }
+        if (items.isEmpty()) {
+            throw new EmptyOrderException();
+        }
         if (pickUpStoreId == null) {
             throw new PickUpStoreRequiredException();
+        }
+    }
+
+    /**
+     * Places the order (ROL-29): it becomes SUBMITTED with its order number (BR-17) and submission date. From now on
+     * it cannot be edited: every change goes through {@link #ensureDraft()}.
+     */
+    void place(String number, Instant at) {
+        ensureReadyToPlace();
+        this.orderNumber = number;
+        this.submittedAt = at;
+        this.status = OrderStatus.SUBMITTED;
+        this.updatedAt = at;
+    }
+
+    /** Only a DRAFT can be changed; a placed order is locked (ROL-29, first criterion). */
+    private void ensureDraft() {
+        if (status != OrderStatus.DRAFT) {
+            throw new OrderNotDraftException();
         }
     }
 
@@ -127,6 +160,14 @@ public class Order {
 
     public Long getPickUpStoreId() {
         return pickUpStoreId;
+    }
+
+    public String getOrderNumber() {
+        return orderNumber;
+    }
+
+    public Instant getSubmittedAt() {
+        return submittedAt;
     }
 
     public Long getCreatedBy() {

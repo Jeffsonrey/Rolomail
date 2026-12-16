@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { AccountService } from '../auth/account.service';
 import { OrderPickupPage } from './order-pickup-page';
@@ -14,22 +14,28 @@ const stores: Store[] = [
 const draft: Order = {
   id: 12,
   status: 'DRAFT',
+  orderNumber: null,
   companyId: 7,
   pickUpStoreId: null,
   itemCount: 0,
   items: [],
   createdAt: '2026-12-12T10:00:00Z',
   updatedAt: '2026-12-12T10:00:00Z',
+  submittedAt: null,
 };
 
-function httpError(status: number, code?: string): HttpErrorResponse {
-  return new HttpErrorResponse({ status, error: code ? { code, fieldErrors: {} } : null });
+const placed: Order = { ...draft, status: 'SUBMITTED', orderNumber: 'ORD-2026-037', pickUpStoreId: 4, itemCount: 1 };
+
+function httpError(status: number, code?: string, fieldErrors: Record<string, string> = {}): HttpErrorResponse {
+  return new HttpErrorResponse({ status, error: code ? { code, fieldErrors } : null });
 }
 
 describe('OrderPickupPage', () => {
   let storesCall: ReturnType<typeof vi.fn>;
   let find: ReturnType<typeof vi.fn>;
   let choosePickUpStore: ReturnType<typeof vi.fn>;
+  let placeOrderCall: ReturnType<typeof vi.fn>;
+  let navigate: ReturnType<typeof vi.fn>;
   let companyId: number | null;
 
   function render() {
@@ -55,14 +61,17 @@ describe('OrderPickupPage', () => {
     choosePickUpStore = vi.fn().mockImplementation((_id: number, storeId: number) =>
       of({ ...draft, pickUpStoreId: storeId }),
     );
+    placeOrderCall = vi.fn().mockReturnValue(of(placed));
     TestBed.configureTestingModule({
       imports: [OrderPickupPage],
       providers: [
-        { provide: OrderService, useValue: { stores: storesCall, find, choosePickUpStore } },
+        provideRouter([]),
+        { provide: OrderService, useValue: { stores: storesCall, find, choosePickUpStore, placeOrder: placeOrderCall } },
         { provide: AccountService, useValue: { account: () => ({ role: 'BUSINESS_CLIENT', companyId }) } },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '12' }) } } },
       ],
     });
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true) as unknown as ReturnType<typeof vi.fn>;
   });
 
   it('lists the stores of the server in its order, none chosen yet', () => {
@@ -85,52 +94,119 @@ describe('OrderPickupPage', () => {
     expect(radio('Brossard').checked).toBe(false);
   });
 
-  it('keeps the chosen store on the draft (first criterion)', () => {
+  it('keeps the chosen store, places the order and opens its confirmation (ROL-29)', () => {
     const { element, radio, placeOrder } = render();
 
     radio('Brossard').dispatchEvent(new Event('change'));
     placeOrder();
 
     expect(choosePickUpStore).toHaveBeenCalledWith(12, 4);
-    const saved = element.querySelector('[data-testid="store-saved"]');
-    expect(saved?.textContent).toContain('Pick-up store saved: L’Équipeur Brossard.');
-    expect(saved?.textContent).toContain('Brossard. Your order is not placed yet.');
+    expect(placeOrderCall).toHaveBeenCalledWith(12);
+    expect(navigate).toHaveBeenCalledWith(['/orders', 12, 'placed'], { replaceUrl: true });
     expect(element.querySelector('[data-testid="order-error"]')).toBeNull();
   });
 
-  it('blocks the button while saving, then clears the earlier message', () => {
+  it('does not send the store again when the draft already has it', () => {
+    find.mockReturnValue(of({ ...draft, pickUpStoreId: 2 }));
+    const { placeOrder } = render();
+
+    placeOrder();
+
+    expect(choosePickUpStore).not.toHaveBeenCalled();
+    expect(placeOrderCall).toHaveBeenCalledWith(12);
+  });
+
+  it('does not save the store twice when placing is tried again', () => {
+    placeOrderCall.mockReturnValueOnce(throwError(() => httpError(500)));
+    const { radio, placeOrder } = render();
+    radio('Brossard').dispatchEvent(new Event('change'));
+    placeOrder();
+
+    placeOrder();
+
+    expect(choosePickUpStore).toHaveBeenCalledTimes(1);
+    expect(placeOrderCall).toHaveBeenCalledTimes(2);
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks the button while placing, then clears the earlier message', () => {
     const answer = new Subject<Order>();
-    choosePickUpStore.mockReturnValueOnce(throwError(() => httpError(500))).mockReturnValueOnce(answer);
+    placeOrderCall.mockReturnValueOnce(throwError(() => httpError(500))).mockReturnValueOnce(answer);
     const { element, radio, placeOrder, refresh } = render();
     const button = () => element.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     radio('Brossard').dispatchEvent(new Event('change'));
     placeOrder();
-    expect(element.querySelector('[data-testid="order-error"]')).not.toBeNull();
+    expect(element.querySelector('[data-testid="order-error"]')?.textContent).toContain('Could not place the order. Please try again.');
+    expect(button().disabled).toBe(false);
 
     placeOrder();
     expect(button().disabled).toBe(true);
     expect(element.querySelector('[data-testid="order-error"]')).toBeNull();
 
-    answer.next({ ...draft, pickUpStoreId: 4 });
+    answer.next(placed);
     refresh();
-    expect(button().disabled).toBe(false);
-    expect(element.querySelector('[data-testid="store-saved"]')).not.toBeNull();
+    expect(navigate).toHaveBeenCalledWith(['/orders', 12, 'placed'], { replaceUrl: true });
   });
 
-  it('hides the saved message once another store is chosen or the choice is refused', () => {
-    const { element, radio, placeOrder, refresh } = render();
+  it('refuses a draft without items, with a link to the products (BR-01)', () => {
+    placeOrderCall.mockReturnValue(throwError(() => httpError(400, 'order_empty', { items: 'required' })));
+    const { element, radio, placeOrder } = render();
+
     radio('Brossard').dispatchEvent(new Event('change'));
     placeOrder();
-    expect(element.querySelector('[data-testid="store-saved"]')).not.toBeNull();
 
-    radio('Longueuil').dispatchEvent(new Event('change'));
-    refresh();
-    expect(element.querySelector('[data-testid="store-saved"]')).toBeNull();
+    const banner = element.querySelector('[data-testid="order-error"]');
+    expect(banner?.textContent).toContain('Order not placed');
+    expect(banner?.textContent).toContain('Your needs sheet is empty. Add at least one product before you place the order.');
+    expect(banner?.querySelector('a')?.getAttribute('href')).toBe('/orders/new');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('says when the order is already placed, with its number', () => {
+    find.mockReturnValue(of({ ...draft, pickUpStoreId: 4 }));
+    placeOrderCall.mockReturnValue(
+      throwError(() => httpError(409, 'order_already_placed', { orderNumber: 'ORD-2026-037' })),
+    );
+    const { element, placeOrder } = render();
 
     placeOrder();
-    choosePickUpStore.mockReturnValue(throwError(() => httpError(400, 'store_not_found')));
+
+    expect(element.querySelector('[data-testid="order-error"]')?.textContent).toContain(
+      'This order is already placed as ORD-2026-037. It can no longer be changed.',
+    );
+  });
+
+  it('says the order can no longer be changed when the server refuses the store', () => {
+    choosePickUpStore.mockReturnValue(throwError(() => httpError(409, 'order_not_draft')));
+    const { element, radio, placeOrder } = render();
+
+    radio('Brossard').dispatchEvent(new Event('change'));
     placeOrder();
-    expect(element.querySelector('[data-testid="store-saved"]')).toBeNull();
+
+    expect(element.querySelector('[data-testid="order-error"]')?.textContent).toContain(
+      'This order is already placed. It can no longer be changed.',
+    );
+    expect(placeOrderCall).not.toHaveBeenCalled();
+  });
+
+  it('says the order is placed already, without a number for an older order', () => {
+    find.mockReturnValue(of({ ...draft, pickUpStoreId: 4 }));
+    placeOrderCall.mockReturnValue(throwError(() => httpError(409, 'order_already_placed')));
+    const { element, placeOrder } = render();
+
+    placeOrder();
+
+    expect(element.querySelector('[data-testid="order-error"]')?.textContent).toContain(
+      'This order is already placed. It can no longer be changed.',
+    );
+  });
+
+  it('opens the confirmation instead when the order is placed already', () => {
+    find.mockReturnValue(of(placed));
+    const { element } = render();
+
+    expect(navigate).toHaveBeenCalledWith(['/orders', 12, 'placed'], { replaceUrl: true });
+    expect(element.querySelector('form')).toBeNull();
   });
 
   it('refuses the order without a store, with a message (second criterion)', () => {
@@ -139,6 +215,7 @@ describe('OrderPickupPage', () => {
     placeOrder();
 
     expect(choosePickUpStore).not.toHaveBeenCalled();
+    expect(placeOrderCall).not.toHaveBeenCalled();
     const banner = element.querySelector('[data-testid="order-error"]');
     expect(banner?.getAttribute('role')).toBe('alert');
     expect(banner?.textContent).toContain('Order not placed');
@@ -168,7 +245,7 @@ describe('OrderPickupPage', () => {
     placeOrder();
 
     expect(element.querySelector('[data-testid="order-error"]')?.textContent).toContain('Choose a store');
-    expect(element.querySelector('[data-testid="store-saved"]')).toBeNull();
+    expect(placeOrderCall).not.toHaveBeenCalled();
   });
 
   it('asks for another store when the server refuses the store', () => {
@@ -181,17 +258,6 @@ describe('OrderPickupPage', () => {
     const banner = element.querySelector('[data-testid="order-error"]');
     expect(banner?.textContent).toContain('This store cannot be chosen. Choose another store.');
     expect(element.querySelector('#store-error')).toBeNull();
-  });
-
-  it('says when the store could not be saved', () => {
-    choosePickUpStore.mockReturnValue(throwError(() => httpError(500)));
-    const { element, radio, placeOrder } = render();
-
-    radio('Brossard').dispatchEvent(new Event('change'));
-    placeOrder();
-
-    expect(element.querySelector('[data-testid="order-error"]')?.textContent).toContain('Could not save the store. Please try again.');
-    expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
   });
 
   it('says when the order does not exist or belongs to another company', () => {

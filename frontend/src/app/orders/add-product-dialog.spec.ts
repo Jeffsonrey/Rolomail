@@ -25,7 +25,7 @@ const polo: Product = {
 const boots: Product = { ...polo, id: 6, name: 'Work boots', category: 'FOOTWEAR', embroideryPlace: 'NONE', colours: [] };
 
 const draft: Order = {
-  id: 12, status: 'DRAFT', companyId: 7, pickUpStoreId: null, itemCount: 1, items: [],
+  id: 12, status: 'DRAFT', orderNumber: null, submittedAt: null, companyId: 7, pickUpStoreId: null, itemCount: 1, items: [],
   createdAt: '2026-12-14T10:00:00Z', updatedAt: '2026-12-14T10:00:00Z',
 };
 

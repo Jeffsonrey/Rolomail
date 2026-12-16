@@ -15,7 +15,7 @@ const product = (id: number, name: string, category: string, embroideryPlace: st
 const products = [product(4, 'Polo shirt', 'TOPS', 'FRONT_TOP_LEFT'), product(6, 'Work boots', 'FOOTWEAR', 'NONE')];
 
 const draft: Order = {
-  id: 12, status: 'DRAFT', companyId: 7, pickUpStoreId: null, itemCount: 2, items: [],
+  id: 12, status: 'DRAFT', orderNumber: null, submittedAt: null, companyId: 7, pickUpStoreId: null, itemCount: 2, items: [],
   createdAt: '2026-12-14T10:00:00Z', updatedAt: '2026-12-14T10:00:00Z',
 };
 

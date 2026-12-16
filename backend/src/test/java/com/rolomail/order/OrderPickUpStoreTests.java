@@ -4,14 +4,27 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /** BR-19 on the order itself (ROL-28): every placed order has a pick-up store. */
 class OrderPickUpStoreTests {
 
+    private static final OrderableProduct CAP = new OrderableProduct(5L, "Cap", "ACCESSORIES", true, Set.of("One size"),
+            List.of(), "BIG_FRONT", "v1");
+
+    /** A draft with one item, so only the store is missing (BR-01 is tested in {@link OrderPlaceTests}). */
+    private static Order draftWithAnItem() {
+        var draft = Order.draftFor(7L, 3L);
+        draft.addItem(CAP, "One size", null, BigDecimal.ONE, null);
+        return draft;
+    }
+
     @Test
     void aNewDraftHasNoStoreAndCannotBePlaced() {
-        var draft = Order.draftFor(7L, 3L);
+        var draft = draftWithAnItem();
 
         assertThat(draft.getPickUpStoreId()).isNull();
         assertThatThrownBy(draft::ensureReadyToPlace).isInstanceOf(PickUpStoreRequiredException.class);
@@ -19,7 +32,7 @@ class OrderPickUpStoreTests {
 
     @Test
     void aDraftWithAStoreCanBePlaced() {
-        var draft = Order.draftFor(7L, 3L);
+        var draft = draftWithAnItem();
 
         draft.choosePickUpStore(4L);
 

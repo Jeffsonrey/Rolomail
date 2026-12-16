@@ -111,6 +111,13 @@ export const routes: Routes = [
     canActivate: [roleGuard('BUSINESS_CLIENT')],
     loadComponent: () => import('./orders/order-pickup-page').then((m) => m.OrderPickupPage),
   },
+  // Placing an order (UC-17): the confirmation with the order number (ROL-29).
+  {
+    path: 'orders/:id/placed',
+    title: $localize`:@@page.title.orderPlaced:Order placed`,
+    canActivate: [roleGuard('BUSINESS_CLIENT')],
+    loadComponent: () => import('./orders/order-placed-page').then((m) => m.OrderPlacedPage),
+  },
 
   {
     path: 'clients/new',

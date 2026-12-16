@@ -1,0 +1,22 @@
+<ol class="tracker" aria-label="Order status" i18n-aria-label="@@orders.trackerLabel">
+  @for (step of steps; track step; let index = $index) {
+    <li
+      class="step"
+      [class.step-done]="index < currentIndex()"
+      [class.step-current]="index === currentIndex()"
+      [attr.aria-current]="index === currentIndex() ? 'step' : null"
+      [attr.data-step]="step"
+    >
+      <span class="dot" aria-hidden="true"></span>
+      @switch (step) {
+        @case ('submitted') { <span class="label" i18n="@@orders.statusSubmitted">Submitted</span> }
+        @case ('reviewed') { <span class="label" i18n="@@orders.statusReviewed">Reviewed</span> }
+        @case ('estimateSent') { <span class="label" i18n="@@orders.statusEstimateSent">Estimate sent</span> }
+        @case ('approved') { <span class="label" i18n="@@orders.statusApproved">Approved</span> }
+        @case ('inProduction') { <span class="label" i18n="@@orders.statusInProduction">In production</span> }
+        @case ('ready') { <span class="label" i18n="@@orders.statusReady">Ready</span> }
+        @case ('pickedUp') { <span class="label" i18n="@@orders.statusPickedUp">Picked up</span> }
+      }
+    </li>
+  }
+</ol>

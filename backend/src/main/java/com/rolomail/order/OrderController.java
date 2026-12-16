@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Order Controller (System Document, UC-17 with UC-04): a Business Client starts a draft for their company,
- * reopens it, adds products to it and chooses where to pick it up. No company id is accepted from the request. Other roles get 403, a request without a token 401.
+ * reopens it, adds products to it, chooses where to pick it up and places it. No company id is accepted from the request. Other roles get 403, a request without a token 401.
  */
 @RestController
 @RequestMapping("/api/orders")
@@ -57,5 +57,14 @@ class OrderController {
             @AuthenticationPrincipal SignedInAccount account) {
         var order = orders.addItem(id, request, account);
         return ResponseEntity.created(URI.create("/api/orders/" + order.id())).body(order);
+    }
+
+    /**
+     * Places the draft (ROL-29): it becomes SUBMITTED with its order number and can no longer be changed. Refused
+     * without items (order_empty), without a store (store_required) or when placed already (order_already_placed).
+     */
+    @PostMapping("/{id}/place")
+    OrderResponse place(@PathVariable Long id, @AuthenticationPrincipal SignedInAccount account) {
+        return orders.place(id, account);
     }
 }
