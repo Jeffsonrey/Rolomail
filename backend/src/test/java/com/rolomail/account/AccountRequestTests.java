@@ -2,17 +2,13 @@ package com.rolomail.account;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.rolomail.TestcontainersConfiguration;
-import com.rolomail.client.Coordinates;
 import com.rolomail.client.GeocodingClient;
-import java.math.BigDecimal;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -44,47 +40,14 @@ class AccountRequestTests {
     }
 
     @Test
-    void rejectsAnEmailClaimedWhileGeocoding() throws Exception {
-        // Simulate a competing submission between the early check and the atomic insert.
-        when(geocoding.lookupAddress("123 Main")).thenAnswer(invocation -> {
-            jdbc.update("""
-                    INSERT INTO account_request (company_name, contact_name, email, phone, address)
-                    VALUES ('Other', 'Jane', 'GUEST@example.ca', '4505550123', '456 Main')
-                    """);
-            return Optional.empty();
-        });
-
-        submit(BODY, 409).andExpect(jsonPath("$.code").value("duplicate_email"));
-        assertThat(jdbc.queryForList("""
-                SELECT company_name FROM account_request WHERE lower(email) = 'guest@example.ca'
-                """, String.class)).containsExactly("Other");
-    }
-
-    @Test
-    void preservesAddressWhenLookupFailsAndRetriesOnNextEligibleSave() throws Exception {
-        String address = "825 rue Saint-Laurent Ouest, local 71, Montréal, qc h1a1a1";
-        var coordinates = new Coordinates(new BigDecimal("45.500000"), new BigDecimal("-73.500000"));
-        when(geocoding.lookupAddress(address)).thenReturn(Optional.empty()).thenReturn(Optional.of(coordinates));
-        String body = BODY.replace("123 Main", address);
-        submit(body, 201).andExpect(jsonPath("$.geocodingWarning").value(true));
-        String sql = "SELECT address, latitude, longitude FROM account_request WHERE status = 'PENDING' AND email = 'guest@example.ca'";
-        assertThat(jdbc.queryForMap(sql)).containsEntry("address", address)
-                .containsEntry("latitude", null).containsEntry("longitude", null);
-        submit(body, 409);
-        jdbc.update("UPDATE account_request SET status = 'DECLINED' WHERE email = 'guest@example.ca'");
-        submit(body, 201).andExpect(jsonPath("$.geocodingWarning").value(false));
-        assertThat(jdbc.queryForMap(sql)).containsEntry("address", address)
-                .containsEntry("latitude", coordinates.latitude()).containsEntry("longitude", coordinates.longitude());
-    }
-
-    @Test
     void savesPendingAndOnlyBlocksPendingRequests() throws Exception {
         submit(BODY, 201);
         assertThat(jdbc.queryForMap("SELECT status, phone FROM account_request WHERE email = 'guest@example.ca'"))
                 .containsEntry("status", "PENDING").containsEntry("phone", "4505550123");
-        submit(BODY.replace("Guest", "guest"), 409);
+        submit(BODY.replace("Guest", "guest"), 409).andExpect(jsonPath("$.code").value("duplicate_email"));
         jdbc.update("UPDATE account_request SET status = 'DECLINED' WHERE email = 'guest@example.ca'");
         submit(BODY, 201);
+        verifyNoInteractions(geocoding);
     }
 
     @Test

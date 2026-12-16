@@ -191,11 +191,16 @@ public class ClientService {
     private ContactInformation contactInformation(String email, String phoneNumber, String street, String city,
                                                   String province, String postalCode) {
         return new ContactInformation(normalizeEmail(email), clean(phoneNumber), clean(street), clean(city),
-                province.trim().toUpperCase(Locale.ROOT), CanadianAddress.normalizePostalCode(postalCode), null, null);
+                province.trim().toUpperCase(Locale.ROOT), normalizePostalCode(postalCode), null, null);
     }
 
     private String normalizeEmail(String email) {
         return clean(email).toLowerCase(Locale.ROOT);
+    }
+
+    private String normalizePostalCode(String postalCode) {
+        String compact = clean(postalCode).replaceAll("[\\s-]+", "").toUpperCase(Locale.ROOT);
+        return compact.substring(0, 3) + " " + compact.substring(3);
     }
 
     private String clean(String value) {

@@ -218,8 +218,6 @@
     "requestAccount.used": "This email is already used.",
     "requestAccount.emailHint": "name@company.ca",
     "requestAccount.addressHint": "Street, city, postal code",
-    "requestAccount.locationNote": "We send the address to OpenStreetMap’s Nominatim service to look up its location. Map data © OpenStreetMap contributors.",
-    "requestAccount.geocodingWarning": "Your request was saved, but we couldn’t locate the address on the map. You don’t need to submit it again.",
     "requestAccount.intro": "For business clients of L’Équipeur. An administrator reviews every request and emails you the answer.",
     "requestAccount.check": "Check the highlighted fields",
     "requestAccount.fix": "Fix the fields below, then send the request again.",

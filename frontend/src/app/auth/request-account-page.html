@@ -9,9 +9,6 @@
           <span aria-hidden="true">✓</span>
           <div><p class="banner-title">{{ text.received }}</p><p>{{ text.decision }}</p></div>
         </div>
-        @if (geocodingWarning()) {
-          <div class="banner warning" i18n="@@requestAccount.geocodingWarning">Your request was saved, but we couldn’t locate the address on the map. You don’t need to submit it again.</div>
-        }
         <a class="sign-in" routerLink="/login" i18n="@@requestAccount.back">Back to sign in</a>
       </div>
     } @else {
@@ -47,7 +44,6 @@
             </div>
           }
         </div>
-        <small class="location-note" i18n="@@requestAccount.locationNote">We send the address to OpenStreetMap’s Nominatim service to look up its location. Map data © OpenStreetMap contributors.</small>
         <div class="actions">
           <a routerLink="/login" i18n="@@requestAccount.back">Back to sign in</a>
           <button class="sign-in" type="submit" [disabled]="state() === 'sending'">{{ text.send }}</button>

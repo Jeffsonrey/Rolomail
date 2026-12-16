@@ -52,9 +52,8 @@ public class NominatimGeocodingClient implements GeocodingClient {
     @Override
     public Optional<Coordinates> findCoordinates(ContactInformation contactInformation) {
         String street = streetForLookup(contactInformation.getStreet());
-        String query = java.util.stream.Stream.of(street, contactInformation.getCity(),
-                        contactInformation.getProvince(), contactInformation.getPostalCode(), "Canada")
-                .filter(part -> !part.isBlank()).collect(java.util.stream.Collectors.joining(", "));
+        String query = String.join(", ", street, contactInformation.getCity(),
+                contactInformation.getProvince(), contactInformation.getPostalCode(), "Canada");
         String cacheKey = query.toLowerCase(Locale.ROOT);
         Optional<Coordinates> cached = cache.get(cacheKey);
         if (cached != null) {
@@ -122,23 +121,17 @@ public class NominatimGeocodingClient implements GeocodingClient {
             lastRequestAtMillis = System.currentTimeMillis();
             var results = restClient.get()
                     .uri(uriBuilder -> uriBuilder.path("/search")
-                            .queryParam("q", "{address}")
+                            .queryParam("q", query)
                             .queryParam("format", "jsonv2")
                             .queryParam("limit", 1)
-                            .build(query))
+                            .build())
                     .retrieve()
                     .body(new org.springframework.core.ParameterizedTypeReference<List<NominatimResult>>() {});
-            if (results == null || results.isEmpty() || results.getFirst() == null
-                    || results.getFirst().lat() == null || results.getFirst().lon() == null) {
+            if (results == null || results.isEmpty()) {
                 return Optional.empty();
             }
-            var latitude = new BigDecimal(results.getFirst().lat());
-            var longitude = new BigDecimal(results.getFirst().lon());
-            if (latitude.abs().compareTo(BigDecimal.valueOf(90)) > 0
-                    || longitude.abs().compareTo(BigDecimal.valueOf(180)) > 0) {
-                return Optional.empty();
-            }
-            return Optional.of(new Coordinates(latitude, longitude));
+            return Optional.of(new Coordinates(new BigDecimal(results.getFirst().lat()),
+                    new BigDecimal(results.getFirst().lon())));
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             log.warn("Geocoding was interrupted; saving this client without coordinates.");

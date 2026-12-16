@@ -64,7 +64,6 @@ export class RequestAccountPage {
   protected readonly text = messages;
   protected readonly state = signal<'editing' | 'sending' | 'sent' | 'duplicate' | 'failed'>('editing');
   protected readonly errors = signal<FieldErrors>({});
-  protected readonly geocodingWarning = signal(false);
 
   protected edit(key: Field) {
     this.errors.update(errors => ({ ...errors, [key]: undefined }));
@@ -108,9 +107,8 @@ export class RequestAccountPage {
     if (this.showErrors(form, errors)) return;
 
     this.state.set('sending');
-    this.http.post<{ geocodingWarning: boolean }>('/api/account-requests', body).subscribe({
-      next: receipt => {
-        this.geocodingWarning.set(receipt?.geocodingWarning ?? false);
+    this.http.post<void>('/api/account-requests', body).subscribe({
+      next: () => {
         this.state.set('sent');
       },
       error: error => {
