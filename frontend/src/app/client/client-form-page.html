@@ -9,7 +9,12 @@
 @if (loading) {
   <p role="status" i18n="@@clients.loading">Loading clients…</p>
 } @else if (loadError) {
-  <p class="notice error" role="alert">{{ loadError }}</p>
+  <section class="panel" aria-labelledby="client-load-error">
+    <div role="alert">
+      <h2 id="client-load-error">{{ loadError }}</h2>
+    </div>
+    <a class="button secondary" routerLink="/clients" i18n="@@clients.backToList">← Back to clients</a>
+  </section>
 } @else {
   @if (saved) {
     <p class="notice success" role="status" i18n="@@clients.saved">Client saved successfully.</p>
@@ -152,6 +157,51 @@
         } @else {
           <p i18n="@@clients.noAccount">No account yet</p>
         }
+      }
+    </section>
+    <section class="panel client-orders" aria-labelledby="client-orders-heading">
+      <h2 id="client-orders-heading" i18n="@@clients.ordersTitle">Order history</h2>
+      @if (orders().length) {
+        <div class="orders-scroll" role="region" aria-labelledby="client-orders-heading" tabindex="0">
+          <table>
+            <caption class="visually-hidden" i18n="@@clients.ordersCaption">Client orders, newest first</caption>
+            <thead>
+              <tr>
+                <th scope="col" i18n="@@clients.orderNumber">Order number</th>
+                <th scope="col" i18n="@@clients.orderCreated">Created</th>
+                <th scope="col" i18n="@@clients.orderSubmitted">Submitted</th>
+                <th scope="col" i18n="@@orders.statusTitle">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (order of orders(); track order.id) {
+                <tr>
+                  <th scope="row">
+                    @if (order.orderNumber) { {{ order.orderNumber }} }
+                    @else { <span i18n="@@clients.unnumberedOrder">Not numbered</span> }
+                  </th>
+                  <td>{{ orderDate(order.createdAt) }}</td>
+                  <td>
+                    @if (order.submittedAt) { {{ orderDate(order.submittedAt) }} }
+                    @else { <span i18n="@@clients.orderNotSubmitted">Not submitted</span> }
+                  </td>
+                  <td>
+                    @switch (order.status) {
+                      @case ('DRAFT') { <span i18n="@@clients.orderDraft">Draft</span> }
+                      @case ('SUBMITTED') { <span i18n="@@orders.statusSubmitted">Submitted</span> }
+                      @case ('REVIEWED') { <span i18n="@@orders.statusReviewed">Reviewed</span> }
+                      @case ('APPROVED') { <span i18n="@@orders.statusApproved">Approved</span> }
+                      @case ('IN_PRODUCTION') { <span i18n="@@orders.statusInProduction">In production</span> }
+                      @case ('READY') { <span i18n="@@orders.statusReady">Ready</span> }
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p i18n="@@clients.noOrders">No orders yet.</p>
       }
     </section>
   }

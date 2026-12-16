@@ -51,7 +51,7 @@ public class ClientController {
     }
 
     @GetMapping("/{id}")
-    public ClientResponse get(@PathVariable Long id) {
+    public ClientDetailResponse get(@PathVariable Long id) {
         return clientService.get(id);
     }
 

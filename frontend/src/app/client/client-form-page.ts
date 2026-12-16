@@ -3,8 +3,9 @@ import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject, signal } from
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ClientApiError, ClientRequest, CompanyPerson, PriceLevel } from './client.model';
+import { ClientApiError, ClientOrderSummary, ClientRequest, CompanyPerson, PriceLevel } from './client.model';
 import { ClientService } from './client.service';
+import { LanguageService } from '../i18n/language.service';
 import { NegotiatedPriceEditor } from './negotiated-price-editor';
 
 type ClientForm = {
@@ -33,6 +34,11 @@ export class ClientFormPage implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly people = signal<CompanyPerson[] | 'loading' | 'error'>('loading');
+  protected readonly orders = signal<ClientOrderSummary[]>([]);
+  // Use the franchise's calendar, matching OrderNumbers.FRANCHISE_ZONE.
+  private readonly orderDateFormat = new Intl.DateTimeFormat(inject(LanguageService).current === 'fr' ? 'fr-CA' : 'en-CA', {
+    dateStyle: 'medium', timeZone: 'America/Toronto',
+  });
   protected readonly addTitle = $localize`:@@clients.addTitle:Add client`;
   protected readonly editTitle = $localize`:@@clients.editTitle:Edit client`;
   protected readonly provinceCodes = ['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT'];
@@ -78,6 +84,7 @@ export class ClientFormPage implements OnInit {
     this.loading = true;
     this.clientService.get(this.clientId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (client) => {
+        this.orders.set(client.orders ?? []);
         this.savedCompanyName = client.companyName;
         this.priceLevel = client.priceLevel;
         const province = client.province.toUpperCase();
@@ -106,6 +113,10 @@ export class ClientFormPage implements OnInit {
         this.changeDetector.markForCheck();
       },
     });
+  }
+
+  protected orderDate(value: string): string {
+    return this.orderDateFormat.format(new Date(value));
   }
 
   private loadCompanyPeople(id: number): void {
@@ -211,13 +222,7 @@ export class ClientFormPage implements OnInit {
           return;
         }
         const apiError = error.error as ClientApiError | undefined;
-        if (error.status === 400 && apiError?.fieldErrors) {
-          for (const [field, code] of Object.entries(apiError.fieldErrors)) {
-            if (field in this.form.controls) {
-              this.serverErrors[field as keyof ClientForm] = code;
-              this.form.controls[field as keyof ClientForm].markAsTouched();
-            }
-          }
+        if (error.status === 400 && this.showFieldErrors(apiError?.fieldErrors)) {
           this.changeDetector.markForCheck();
           return;
         }
@@ -225,6 +230,18 @@ export class ClientFormPage implements OnInit {
         this.changeDetector.markForCheck();
       },
     });
+  }
+
+  private showFieldErrors(errors: Record<string, string> | undefined): boolean {
+    let shown = false;
+    for (const [field, code] of Object.entries(errors ?? {})) {
+      if (Object.hasOwn(this.form.controls, field)) {
+        this.serverErrors[field as keyof ClientForm] = code;
+        this.form.controls[field as keyof ClientForm].markAsTouched();
+        shown = true;
+      }
+    }
+    return shown;
   }
 
   private messageFor(field: keyof ClientForm, code: string): string {

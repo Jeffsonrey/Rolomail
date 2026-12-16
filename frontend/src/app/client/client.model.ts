@@ -1,3 +1,5 @@
+import type { OrderStatus } from '../orders/order.service';
+
 export type PriceLevel = 'STANDARD' | 'NEGOTIATED';
 
 export interface Client {
@@ -21,6 +23,18 @@ export interface Client {
 export interface NegotiatedPrice {
   productId: number;
   amount: number;
+}
+
+export interface ClientOrderSummary {
+  id: number;
+  orderNumber: string | null;
+  status: OrderStatus;
+  createdAt: string;
+  submittedAt: string | null;
+}
+
+export interface ClientDetail extends Client {
+  orders: ClientOrderSummary[];
 }
 
 export interface CompanyPerson {

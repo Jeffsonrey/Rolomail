@@ -3,6 +3,7 @@ package com.rolomail.client;
 import com.rolomail.account.AppUserRepository;
 import com.rolomail.account.CompanyPerson;
 import com.rolomail.account.SignedInAccount;
+import com.rolomail.order.OrderHistoryService;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
@@ -19,13 +20,15 @@ public class ClientService {
     private final ClientRepository repository;
     private final AppUserRepository users;
     private final GeocodingClient geocodingClient;
+    private final OrderHistoryService orderHistory;
     private final TransactionTemplate transaction;
 
     public ClientService(ClientRepository repository, AppUserRepository users, GeocodingClient geocodingClient,
-                         PlatformTransactionManager transactionManager) {
+                         PlatformTransactionManager transactionManager, OrderHistoryService orderHistory) {
         this.repository = repository;
         this.users = users;
         this.geocodingClient = geocodingClient;
+        this.orderHistory = orderHistory;
         this.transaction = new TransactionTemplate(transactionManager);
     }
 
@@ -41,9 +44,11 @@ public class ClientService {
     }
 
     @Transactional(readOnly = true)
-    public ClientResponse get(Long id) {
+    public ClientDetailResponse get(Long id) {
         Client client = findClient(id);
-        return ClientResponse.from(client, client.getContactInformation().getLatitude() == null);
+        return new ClientDetailResponse(
+                ClientResponse.from(client, client.getContactInformation().getLatitude() == null),
+                orderHistory.forClient(id));
     }
 
     @Transactional(readOnly = true)

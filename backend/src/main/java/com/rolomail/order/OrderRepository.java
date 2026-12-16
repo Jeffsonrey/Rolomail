@@ -1,12 +1,15 @@
 package com.rolomail.order;
 
 import jakarta.persistence.LockModeType;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
+
+    List<OrderSummary> findByClientIdOrderByCreatedAtDescIdDesc(Long clientId);
 
     /** The needs sheet a company reopens (ROL-74): its most recently changed order with this status. */
     Optional<Order> findFirstByClientIdAndStatusOrderByUpdatedAtDescIdDesc(Long clientId, OrderStatus status);
