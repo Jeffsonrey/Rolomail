@@ -1,0 +1,54 @@
+<div class="login">
+  <app-auth-hero />
+  <section class="card">
+    @if (state() === 'sent') {
+      <div class="card-content" role="status">
+        <h1>{{ text.sent }}</h1>
+        <p class="intro">{{ text.thanks }}</p>
+        <div class="banner success">
+          <span aria-hidden="true">✓</span>
+          <div><p class="banner-title">{{ text.received }}</p><p>{{ text.decision }}</p></div>
+        </div>
+        <a class="sign-in" routerLink="/login" i18n="@@requestAccount.back">Back to sign in</a>
+      </div>
+    } @else {
+      <form class="card-content" novalidate (submit)="submit($event)">
+        <h1 i18n="@@requestAccount.title">Request an account</h1>
+        <p class="intro">{{ text.intro }}</p>
+        @if (hasErrors() || state() === 'failed') {
+          <div class="banner" role="alert">
+            <span aria-hidden="true">⚠︎</span>
+            @if (state() === 'duplicate') {
+              <div><strong>{{ text.failed }}</strong> – {{ text.duplicate }}</div>
+            } @else if (state() === 'failed') {
+              <div><strong>{{ text.failed }}</strong> – {{ text.retry }}</div>
+            } @else {
+              <div><p class="banner-title">{{ text.check }}</p><p>{{ text.fix }}</p></div>
+            }
+          </div>
+        }
+        <div class="fields">
+          @for (field of fields; track field.key) {
+            @let error = errors()[field.key];
+            <div>
+              <label [for]="field.key">{{ text[field.key] }}</label>
+              <input [id]="field.key" [name]="field.key" [type]="field.type" required
+                [autocomplete]="field.autocomplete" [maxLength]="field.max"
+                [placeholder]="error ? '' : field.hint" [readOnly]="state() === 'sending'"
+                [attr.aria-invalid]="error ? 'true' : null"
+                [attr.aria-describedby]="error ? field.key + '-error' : null"
+                (input)="edit(field.key)" />
+              @if (error) {
+                <small [id]="field.key + '-error'"><span aria-hidden="true">⚠︎</span> {{ error }}</small>
+              }
+            </div>
+          }
+        </div>
+        <div class="actions">
+          <a routerLink="/login" i18n="@@requestAccount.back">Back to sign in</a>
+          <button class="sign-in" type="submit" [disabled]="state() === 'sending'">{{ text.send }}</button>
+        </div>
+      </form>
+    }
+  </section>
+</div>

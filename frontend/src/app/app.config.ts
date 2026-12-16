@@ -22,7 +22,8 @@ export const appConfig: ApplicationConfig = {
       useRefreshTokens: true,
       errorPath: '/login',
       // Adds "Authorization: Bearer <token>" to every call to our API.
-      httpInterceptor: { allowedList: [{ uriMatcher: (uri) => uri.startsWith('/api/') && uri !== '/api/auth/password-reset' }] },
+      httpInterceptor: { allowedList: [{ uriMatcher: (uri) =>
+        uri.startsWith('/api/') && !['/api/auth/password-reset', '/api/account-requests'].includes(uri) }] },
     }),
     // The account can be deactivated while the person works: any API call can then sign them out (ROL-86).
     provideHttpClient(withInterceptors([authHttpInterceptorFn, accessLostInterceptor])),

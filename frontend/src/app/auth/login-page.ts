@@ -1,3 +1,4 @@
+import { AuthHero } from './auth-hero';
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AccountService } from './account.service';
@@ -9,7 +10,7 @@ import { AccountService } from './account.service';
  */
 @Component({
   selector: 'app-login-page',
-  imports: [RouterLink],
+  imports: [RouterLink, AuthHero],
   templateUrl: './login-page.html',
   styleUrl: './login-page.css',
 })
