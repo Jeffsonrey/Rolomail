@@ -1,18 +1,15 @@
 import { Page } from '@playwright/test';
 import { accounts } from '../../fixtures/accounts';
+import { fakeOrderFlowApi, orderStores } from '../../fixtures/fake-order-api';
 import { expect, startIn, test } from '../../fixtures/pages';
 
-// ROL-29 (RM-ORD-04 Place order): a Business Client places a draft with an item and a pick-up store and sees the
-// order number. ROL-94 extends this file. The API is mocked and answers like the server; the server rules (own
-// company, BR-01, BR-17, BR-19, placed twice, lock on edits, numbers taken at the same time) are covered by
-// OrderPlaceApiTests.
+// ROL-29 (RM-ORD-04 Place order) & ROL-94 (RM-OPS-07 Order flow e2e): a Business Client fills in a needs sheet,
+// chooses a pick-up store and places the order, and sees the order number. The API is mocked and answers like the
+// server; the server rules (own company, BR-01, BR-17, BR-19, placed twice, lock on edits, numbers taken at the same
+// time) are covered by OrderNeedsSheetApiTests, OrderApiTests and OrderPlaceApiTests.
 
 const draftId = 31;
 const orderNumber = 'ORD-2026-037';
-const stores = [
-  { id: 1, name: 'L\'Équipeur Brossard', street: '9700 boulevard Leduc, local 5', city: 'Brossard', postalCode: 'J4Y 0B3', phoneNumber: '450-926-1030' },
-  { id: 2, name: 'L\'Équipeur Longueuil', street: '825 rue Saint-Laurent Ouest', city: 'Longueuil', postalCode: 'J4K 2V1', phoneNumber: '450-679-3840' },
-];
 const polo = {
   id: 1, productId: 4, productName: 'Polo shirt', category: 'TOPS', imageUrl: '/api/products/4/image?v=1', size: 'L',
   colour: 'Navy', quantity: 15, notes: null, embroideryPlace: 'FRONT_TOP_LEFT',
@@ -30,7 +27,7 @@ async function fakeOrderApi(page: Page, items = [polo]) {
     itemCount: items.length, items, createdAt: '2026-12-15T10:00:00Z', updatedAt: '2026-12-15T10:00:00Z',
     submittedAt: status === 'DRAFT' ? null : '2026-12-15T15:00:00Z',
   });
-  await page.route('**/api/stores', (route) => route.fulfill({ json: stores }));
+  await page.route('**/api/stores', (route) => route.fulfill({ json: orderStores }));
   await page.route(`**/api/orders/${draftId}`, (route) => route.fulfill({ json: order() }));
   await page.route(`**/api/orders/${draftId}/pick-up-store`, (route) => route.fulfill({ json: order() }));
   await page.route(`**/api/orders/${draftId}/place`, async (route) => {
@@ -99,3 +96,58 @@ test('the confirmation is in French too', async ({ page, loginPage, pickupStoreP
   await expect(orderPlacedPage.currentStatus()).toHaveText('Soumise');
   await expect(orderPlacedPage.startAnotherOrder('Commencer une autre commande')).toBeVisible();
 });
+
+test('the client fills in a needs sheet, chooses a pick-up store and places the order',
+  async ({ page, loginPage, needsSheetPage, pickupStorePage, orderPlacedPage }) => {
+    const sent = await fakeOrderFlowApi(page, { draftId, orderNumber });
+    await loginPage.signInAs(accounts.client);
+    await loginPage.assertSignedInAs(accounts.client);
+
+    // Step 1: start a new order and fill in the needs sheet.
+    await page.getByRole('navigation').getByRole('link', { name: 'New order' }).click();
+    await expect(needsSheetPage.heading()).toHaveText('New order');
+    await expect(needsSheetPage.reviewButton()).toContainText('Review needs sheet (0)');
+
+    await needsSheetPage.openAddWindow('Polo shirt');
+    await needsSheetPage.fillItem({ size: 'L', colour: 'Navy', quantity: '15', notes: 'Logo 8 cm wide' });
+    await needsSheetPage.confirmAdd();
+    await expect(needsSheetPage.addedMessage()).toContainText('Polo shirt was added to your needs sheet.');
+    await expect(needsSheetPage.reviewButton()).toContainText('Review needs sheet (1)');
+
+    await needsSheetPage.openAddWindow('Cap');
+    await needsSheetPage.fillItem({ size: 'M', colour: 'Black', quantity: '25' });
+    await needsSheetPage.confirmAdd();
+    await expect(needsSheetPage.reviewButton()).toContainText('Review needs sheet (2)');
+
+    // Step 2: review the needs sheet and continue to pickup.
+    await needsSheetPage.reviewButton().click();
+    await expect(page).toHaveURL('/orders/draft');
+    await expect(needsSheetPage.heading()).toHaveText('Your needs sheet');
+    await needsSheetPage.assertItem(0, ['Polo shirt', 'Navy', 'L', '15', 'Front top left', 'Logo 8 cm wide']);
+    await needsSheetPage.assertItem(1, ['Cap', 'Black', 'M', '25', 'Big front']);
+    await page.getByRole('link', { name: 'Continue to pickup' }).click();
+
+    // Step 3: choose a pick-up store and place the order.
+    await expect(page).toHaveURL(`/orders/${draftId}/pickup`);
+    await expect(pickupStorePage.heading()).toHaveText('Pickup at a store');
+    await pickupStorePage.choose('L\'Équipeur Brossard');
+    await pickupStorePage.placeOrder();
+
+    // Confirmation: order number, status, items and chosen store.
+    await expect(page).toHaveURL(`/orders/${draftId}/placed`);
+    await expect(orderPlacedPage.heading()).toHaveText(`Order ${orderNumber} placed`);
+    await expect(orderPlacedPage.submittedNotice()).toContainText('Order submitted');
+    await expect(orderPlacedPage.submittedNotice()).toContainText(`${orderNumber} is Submitted and can no longer be changed.`);
+    await expect(orderPlacedPage.currentStatus()).toHaveText('Submitted');
+    await expect(orderPlacedPage.items()).toContainText('15 × Polo shirt');
+    await expect(orderPlacedPage.items()).toContainText('25 × Cap');
+    await expect(orderPlacedPage.store()).toHaveText('L\'Équipeur Brossard');
+    await expect(orderPlacedPage.startAnotherOrder()).toHaveAttribute('href', '/orders/new');
+
+    expect(sent.addedItems).toEqual([
+      { productId: 4, size: 'L', colour: 'Navy', quantity: 15, notes: 'Logo 8 cm wide' },
+      { productId: 5, size: 'M', colour: 'Black', quantity: 25, notes: null },
+    ]);
+    expect(sent.chosenStores).toEqual([1]);
+    expect(sent.placed).toEqual(['POST']);
+  });
