@@ -214,6 +214,7 @@
     "requestAccount.addressRequired": "Address is required.",
     "requestAccount.invalidEmail": "Enter a valid email.",
     "requestAccount.invalidPhone": "Enter 10 digits.",
+    "requestAccount.invalidText": "Remove angle brackets and control characters.",
     "requestAccount.used": "This email is already used.",
     "requestAccount.emailHint": "name@company.ca",
     "requestAccount.addressHint": "Street, city, postal code",

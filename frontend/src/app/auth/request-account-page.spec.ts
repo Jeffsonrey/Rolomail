@@ -38,6 +38,32 @@ describe('RequestAccountPage', () => {
     expect(page.querySelector('#address-error')?.textContent).toContain('Address is required.');
   });
 
+  it('shows localized server errors in form order and clears only the edited field', () => {
+    const { page, fixture, submit, http } = setup();
+    submit({ ...valid, companyName: 'ABC <West>', email: 'a..b@example.ca' });
+    http.expectOne(url).flush({
+      code: 'invalid_request', fieldErrors: { email: 'backend email', companyName: 'backend pattern' },
+    }, { status: 400, statusText: 'Bad Request' });
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(page.querySelector('#companyName'));
+    expect(page.querySelector('#companyName-error')?.textContent).toContain('Remove angle brackets');
+    expect(page.textContent).not.toContain('backend');
+    page.querySelector('#companyName')!.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(page.querySelector('#companyName-error')).toBeNull();
+    expect(page.querySelector('#email-error')?.textContent).toContain('Enter a valid email.');
+  });
+
+  it('keeps the generic failure when no server field matches the form', () => {
+    const { page, fixture, submit, http } = setup();
+    submit(valid);
+    http.expectOne(url).flush({
+      code: 'invalid_request', fieldErrors: { unknown: 'invalid' },
+    }, { status: 400, statusText: 'Bad Request' });
+    fixture.detectChanges();
+    expect(page.querySelector('[role=alert]')?.textContent).toContain('Please try again later.');
+  });
+
   it('keeps the duplicate warning until the email changes', () => {
     const { page, fixture, submit, http } = setup();
     submit(valid);

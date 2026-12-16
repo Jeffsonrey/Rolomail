@@ -325,6 +325,7 @@
     "requestAccount.addressRequired": "L’adresse est obligatoire.",
     "requestAccount.invalidEmail": "Entrez un courriel valide.",
     "requestAccount.invalidPhone": "Entrez 10 chiffres.",
+    "requestAccount.invalidText": "Retirez les chevrons et les caractères de contrôle.",
     "requestAccount.used": "Ce courriel est déjà utilisé.",
     "requestAccount.emailHint": "nom@entreprise.ca",
     "requestAccount.addressHint": "Rue, ville, code postal",

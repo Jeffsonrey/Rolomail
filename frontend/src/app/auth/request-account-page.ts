@@ -16,6 +16,7 @@ const messages = {
   addressRequired: $localize`:@@requestAccount.addressRequired:Address is required.`,
   invalidEmail: $localize`:@@requestAccount.invalidEmail:Enter a valid email.`,
   invalidPhone: $localize`:@@requestAccount.invalidPhone:Enter 10 digits.`,
+  invalidText: $localize`:@@requestAccount.invalidText:Remove angle brackets and control characters.`,
   used: $localize`:@@requestAccount.used:This email is already used.`,
   emailHint: $localize`:@@requestAccount.emailHint:name@company.ca`,
   addressHint: $localize`:@@requestAccount.addressHint:Street, city, postal code`,
@@ -41,6 +42,15 @@ const fields = [
 ] as const;
 
 type Field = typeof fields[number]['key'];
+type FieldErrors = Partial<Record<Field, string>>;
+
+const validationMessages: Record<Field, string> = {
+  companyName: messages.invalidText,
+  contactName: messages.invalidText,
+  address: messages.invalidText,
+  email: messages.invalidEmail,
+  phone: messages.invalidPhone,
+};
 
 @Component({
   selector: 'app-request-account-page',
@@ -53,7 +63,7 @@ export class RequestAccountPage {
   protected readonly fields = fields;
   protected readonly text = messages;
   protected readonly state = signal<'editing' | 'sending' | 'sent' | 'duplicate' | 'failed'>('editing');
-  protected readonly errors = signal<Partial<Record<Field, string>>>({});
+  protected readonly errors = signal<FieldErrors>({});
   protected readonly geocodingWarning = signal(false);
 
   protected edit(key: Field) {
@@ -67,6 +77,15 @@ export class RequestAccountPage {
     return Object.values(this.errors()).some(Boolean);
   }
 
+  private showErrors(form: HTMLFormElement, errors: FieldErrors) {
+    this.errors.set(errors);
+    const first = fields.find(({ key }) => errors[key]);
+    if (!first) return false;
+    this.state.set('editing');
+    form.querySelector<HTMLInputElement>(`[name="${first.key}"]`)?.focus();
+    return true;
+  }
+
   protected submit(event: Event) {
     event.preventDefault();
     if (this.state() === 'sending') return;
@@ -74,7 +93,7 @@ export class RequestAccountPage {
     const form = event.target as HTMLFormElement;
     const data = new FormData(form);
     const body = {} as Record<Field, string>;
-    const errors: Partial<Record<Field, string>> = {};
+    const errors: FieldErrors = {};
     for (const { key } of fields) {
       const raw = String(data.get(key) ?? '');
       const value = raw.trim();
@@ -86,12 +105,7 @@ export class RequestAccountPage {
         errors.phone = messages.invalidPhone;
       }
     }
-    this.errors.set(errors);
-    if (this.hasErrors()) {
-      this.state.set('editing');
-      form.querySelector<HTMLInputElement>(`[name="${Object.keys(errors)[0]}"]`)?.focus();
-      return;
-    }
+    if (this.showErrors(form, errors)) return;
 
     this.state.set('sending');
     this.http.post<{ geocodingWarning: boolean }>('/api/account-requests', body).subscribe({
@@ -100,6 +114,13 @@ export class RequestAccountPage {
         this.state.set('sent');
       },
       error: error => {
+        if (error.status === 400 && error.error?.code === 'invalid_request') {
+          const serverErrors: FieldErrors = {};
+          for (const { key } of fields) {
+            if (error.error.fieldErrors?.[key]) serverErrors[key] = validationMessages[key];
+          }
+          if (this.showErrors(form, serverErrors)) return;
+        }
         if (error.status === 409) {
           this.errors.set({ email: messages.used });
           this.state.set('duplicate');
