@@ -1,61 +1,14 @@
-import { Page } from '@playwright/test';
 import { accounts } from '../../fixtures/accounts';
+import { fakeOrderFlowApi } from '../../fixtures/fake-order-api';
 import { expect, startIn, test } from '../../fixtures/pages';
 
 // ROL-74: a Business Client adds products to the needs sheet and reopens it. The API is mocked and answers like
 // the server; the server rules (own company, BR-13, BR-20, size, colour, limits) are covered by OrderNeedsSheetApiTests.
 
-const product = (id: number, name: string, category: string, embroideryPlace: string, colours: string[]) => ({
-  id, name, category, embroideryPlace, colours, description: null, styleNumber: `NS-${id}`, basePrice: 24,
-  imageUrl: `/api/products/${id}/image?v=1`, standardDiscount: 0, active: true,
-  sizes: [{ name: 'M', extraPrice: 0, standardClientPrice: 24 }, { name: 'L', extraPrice: 0, standardClientPrice: 24 }],
-});
-const polo = product(4, 'Polo shirt', 'TOPS', 'FRONT_TOP_LEFT', ['Navy', 'Black']);
-const cap = product(5, 'Cap', 'ACCESSORIES', 'BIG_FRONT', ['Black']);
-const onePixelPng = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jC1sAAAAASUVORK5CYII=', 'base64');
-
-type Sent = Record<string, unknown>;
-
-/**
- * Answers like the server: no draft until the first product, a draft that keeps its lines, the place taken from the
- * product. Products in `inactive` are refused (BR-13), as if they were switched off after the list was loaded.
- */
-async function fakeOrderApi(page: Page, inactive: number[] = []) {
-  const sent: Sent[] = [];
-  let draft: { id: number; items: Sent[] } | null = null;
-  const answer = () => draft && {
-    id: draft.id, status: 'DRAFT', companyId: 1, pickUpStoreId: null, itemCount: draft.items.length,
-    items: draft.items, createdAt: '2026-12-14T10:00:00Z', updatedAt: '2026-12-14T10:00:00Z',
-  };
-  await page.route('**/api/products/active', (route) => route.fulfill({ json: [cap, polo] }));
-  await page.route('**/api/products/*/image*', (route) => route.fulfill({ contentType: 'image/png', body: onePixelPng }));
-  await page.route('**/api/orders/drafts/current', (route) => draft
-    ? route.fulfill({ json: answer() })
-    : route.fulfill({ status: 404, json: { code: 'order_not_found', fieldErrors: {} } }));
-  await page.route('**/api/orders/drafts', (route) => {
-    draft = { id: 21, items: [] };
-    return route.fulfill({ status: 201, json: answer() });
-  });
-  await page.route('**/api/orders/21/items', (route) => {
-    const body = route.request().postDataJSON() as Sent;
-    sent.push(body);
-    if (inactive.includes(body.productId as number)) {
-      return route.fulfill({ status: 400, json: { code: 'product_inactive', fieldErrors: { productId: 'inactive' } } });
-    }
-    const chosen = [polo, cap].find((item) => item.id === body.productId)!;
-    draft!.items.push({
-      id: draft!.items.length + 1, productId: chosen.id, productName: chosen.name, category: chosen.category,
-      imageUrl: chosen.imageUrl, size: body.size, colour: body.colour, quantity: body.quantity, notes: body.notes,
-      embroideryPlace: chosen.embroideryPlace,
-    });
-    return route.fulfill({ status: 201, json: answer() });
-  });
-  return sent;
-}
+const draftId = 21;
 
 test('the client adds products to the needs sheet and reopens it', async ({ page, loginPage, needsSheetPage }) => {
-  const sent = await fakeOrderApi(page);
+  const { addedItems: sent } = await fakeOrderFlowApi(page, { draftId });
   await loginPage.signInAs(accounts.client);
   await loginPage.assertSignedInAs(accounts.client);
 
@@ -97,7 +50,7 @@ test('the client adds products to the needs sheet and reopens it', async ({ page
 });
 
 test('an inactive product is refused and nothing is added', async ({ page, loginPage, needsSheetPage }) => {
-  const sent = await fakeOrderApi(page, [4]);
+  const { addedItems: sent } = await fakeOrderFlowApi(page, { draftId, inactive: [4] });
   await loginPage.signInAs(accounts.client);
   await loginPage.assertSignedInAs(accounts.client);
   await needsSheetPage.gotoNewOrder();
@@ -116,7 +69,7 @@ test('an inactive product is refused and nothing is added', async ({ page, login
 });
 
 test('a wrong quantity is refused before anything is sent', async ({ page, loginPage, needsSheetPage }) => {
-  const sent = await fakeOrderApi(page);
+  const { addedItems: sent } = await fakeOrderFlowApi(page, { draftId });
   await loginPage.signInAs(accounts.client);
   await loginPage.assertSignedInAs(accounts.client);
   await needsSheetPage.gotoNewOrder();
@@ -131,7 +84,7 @@ test('a wrong quantity is refused before anything is sent', async ({ page, login
 });
 
 test('the needs sheet works in French too', async ({ page, loginPage, needsSheetPage }) => {
-  await fakeOrderApi(page);
+  await fakeOrderFlowApi(page, { draftId });
   await startIn(page, 'fr');
   await loginPage.signInAs(accounts.client);
   await expect(page).toHaveURL(accounts.client.home);

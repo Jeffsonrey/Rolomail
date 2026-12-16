@@ -1,5 +1,6 @@
 import { Page } from '@playwright/test';
 import { accounts } from '../../fixtures/accounts';
+import { fakeOrderFlowApi, orderStores } from '../../fixtures/fake-order-api';
 import { expect, startIn, test } from '../../fixtures/pages';
 
 // ROL-29 (RM-ORD-04 Place order) & ROL-94 (RM-OPS-07 Order flow e2e): a Business Client fills in a needs sheet,
@@ -9,26 +10,6 @@ import { expect, startIn, test } from '../../fixtures/pages';
 
 const draftId = 31;
 const orderNumber = 'ORD-2026-037';
-const stores = [
-  { id: 1, name: 'L\'Équipeur Brossard', street: '9700 boulevard Leduc, local 5', city: 'Brossard', postalCode: 'J4Y 0B3', phoneNumber: '450-926-1030' },
-  { id: 2, name: 'L\'Équipeur Longueuil', street: '825 rue Saint-Laurent Ouest', city: 'Longueuil', postalCode: 'J4K 2V1', phoneNumber: '450-679-3840' },
-];
-const catalogProducts = [
-  {
-    id: 4, name: 'Polo shirt', category: 'TOPS', embroideryPlace: 'FRONT_TOP_LEFT', colours: ['Navy', 'Black'],
-    description: null, styleNumber: 'NS-4', basePrice: 24, imageUrl: '/api/products/4/image?v=1',
-    standardDiscount: 0, active: true,
-    sizes: [{ name: 'M', extraPrice: 0, standardClientPrice: 24 }, { name: 'L', extraPrice: 0, standardClientPrice: 24 }],
-  },
-  {
-    id: 5, name: 'Cap', category: 'ACCESSORIES', embroideryPlace: 'BIG_FRONT', colours: ['Black'],
-    description: null, styleNumber: 'NS-5', basePrice: 18, imageUrl: '/api/products/5/image?v=1',
-    standardDiscount: 0, active: true,
-    sizes: [{ name: 'M', extraPrice: 0, standardClientPrice: 18 }, { name: 'L', extraPrice: 0, standardClientPrice: 18 }],
-  },
-];
-const onePixelPng = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jC1sAAAAASUVORK5CYII=', 'base64');
 const polo = {
   id: 1, productId: 4, productName: 'Polo shirt', category: 'TOPS', imageUrl: '/api/products/4/image?v=1', size: 'L',
   colour: 'Navy', quantity: 15, notes: null, embroideryPlace: 'FRONT_TOP_LEFT',
@@ -46,7 +27,7 @@ async function fakeOrderApi(page: Page, items = [polo]) {
     itemCount: items.length, items, createdAt: '2026-12-15T10:00:00Z', updatedAt: '2026-12-15T10:00:00Z',
     submittedAt: status === 'DRAFT' ? null : '2026-12-15T15:00:00Z',
   });
-  await page.route('**/api/stores', (route) => route.fulfill({ json: stores }));
+  await page.route('**/api/stores', (route) => route.fulfill({ json: orderStores }));
   await page.route(`**/api/orders/${draftId}`, (route) => route.fulfill({ json: order() }));
   await page.route(`**/api/orders/${draftId}/pick-up-store`, (route) => route.fulfill({ json: order() }));
   await page.route(`**/api/orders/${draftId}/place`, async (route) => {
@@ -116,82 +97,9 @@ test('the confirmation is in French too', async ({ page, loginPage, pickupStoreP
   await expect(orderPlacedPage.startAnotherOrder('Commencer une autre commande')).toBeVisible();
 });
 
-/**
- * Answers like the server across the full order flow: active products, no draft until the first product is added,
- * pick-up store selection, and placing the order.
- */
-async function fakeFullOrderFlowApi(page: Page) {
-  const addedItems: Record<string, unknown>[] = [];
-  const chosenStores: (number | null)[] = [];
-  const placed: string[] = [];
-  let draft: {
-    status: 'DRAFT' | 'SUBMITTED';
-    pickUpStoreId: number | null;
-    items: Record<string, unknown>[];
-  } | null = null;
-
-  const order = () => draft && {
-    id: draftId,
-    status: draft.status,
-    orderNumber: draft.status === 'DRAFT' ? null : orderNumber,
-    companyId: 1,
-    pickUpStoreId: draft.pickUpStoreId,
-    itemCount: draft.items.length,
-    items: draft.items,
-    createdAt: '2026-12-15T10:00:00Z',
-    updatedAt: '2026-12-15T10:00:00Z',
-    submittedAt: draft.status === 'DRAFT' ? null : '2026-12-15T15:00:00Z',
-  };
-
-  await page.route('**/api/products/active', (route) => route.fulfill({ json: catalogProducts }));
-  await page.route('**/api/products/*/image*', (route) => route.fulfill({ contentType: 'image/png', body: onePixelPng }));
-  await page.route('**/api/stores', (route) => route.fulfill({ json: stores }));
-  await page.route('**/api/orders/drafts/current', (route) => (draft?.status === 'DRAFT'
-    ? route.fulfill({ json: order() })
-    : route.fulfill({ status: 404, json: { code: 'order_not_found', fieldErrors: {} } })));
-  await page.route('**/api/orders/drafts', (route) => {
-    draft = { status: 'DRAFT', pickUpStoreId: null, items: [] };
-    return route.fulfill({ status: 201, json: order() });
-  });
-  await page.route(`**/api/orders/${draftId}`, (route) => (draft
-    ? route.fulfill({ json: order() })
-    : route.fulfill({ status: 404, json: { code: 'order_not_found', fieldErrors: {} } })));
-  await page.route(`**/api/orders/${draftId}/items`, (route) => {
-    const body = route.request().postDataJSON() as Record<string, unknown>;
-    addedItems.push(body);
-    const chosen = catalogProducts.find((product) => product.id === body.productId)!;
-    draft!.items.push({
-      id: draft!.items.length + 1,
-      productId: chosen.id,
-      productName: chosen.name,
-      category: chosen.category,
-      imageUrl: chosen.imageUrl,
-      size: body.size,
-      colour: body.colour,
-      quantity: body.quantity,
-      notes: body.notes,
-      embroideryPlace: chosen.embroideryPlace,
-    });
-    return route.fulfill({ status: 201, json: order() });
-  });
-  await page.route(`**/api/orders/${draftId}/pick-up-store`, (route) => {
-    const { storeId } = route.request().postDataJSON() as { storeId: number | null };
-    chosenStores.push(storeId);
-    draft!.pickUpStoreId = storeId;
-    return route.fulfill({ json: order() });
-  });
-  await page.route(`**/api/orders/${draftId}/place`, (route) => {
-    placed.push(route.request().method());
-    draft!.status = 'SUBMITTED';
-    return route.fulfill({ json: order() });
-  });
-
-  return { addedItems, chosenStores, placed };
-}
-
 test('the client fills in a needs sheet, chooses a pick-up store and places the order',
   async ({ page, loginPage, needsSheetPage, pickupStorePage, orderPlacedPage }) => {
-    const sent = await fakeFullOrderFlowApi(page);
+    const sent = await fakeOrderFlowApi(page, { draftId, orderNumber });
     await loginPage.signInAs(accounts.client);
     await loginPage.assertSignedInAs(accounts.client);
 
